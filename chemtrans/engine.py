@@ -5,8 +5,11 @@ from itertools import product
 from .chemistry import (
     atom_inventory, execute_reaction, parse_molecule, validate_molecules,
 )
+from dataclasses import replace
+
 from .models import (
     Molecule, ReactionTemplate, ProductPrediction, SynthesisRoute, ReactionStep,
+    TemplateFailure,
 )
 
 
@@ -53,7 +56,17 @@ class ChemTransEngine:
     def molecule(self, smiles: str) -> Molecule:
         return parse_molecule(smiles)
 
-    def predict(self, reactants: list[str], top_k: int = 20) -> list[ProductPrediction]:
+    def predict(self, reactants: list[str], top_k: int = 20,
+                failures: list[TemplateFailure] | None = None
+                ) -> list[ProductPrediction]:
+        """Apply every template to one reactant set.
+
+        Pass a list as `failures` to be told which templates matched and
+        then produced something unusable. Without it, a template that fires
+        and builds an impossible molecule is indistinguishable from one that
+        never matched: both contribute nothing to the result. See
+        `diagnose` for the convenient form.
+        """
         if top_k < 1:
             raise ValueError("top_k must be >= 1")
         molecules = [parse_molecule(s) for s in reactants]
@@ -68,10 +81,25 @@ class ChemTransEngine:
         reactant_atoms = atom_inventory(molecules)
         predictions: list[ProductPrediction] = []
         for template in self._templates.values():
+            local_failures: list[TemplateFailure] = []
             try:
-                product_sets = execute_reaction(template.reaction_smarts, molecules)
-            except Exception:
+                product_sets = execute_reaction(
+                    template.reaction_smarts, molecules,
+                    failures=local_failures,
+                )
+            except Exception as exc:
+                if failures is not None:
+                    failures.append(TemplateFailure(
+                        template_name=template.name,
+                        stage="reaction_setup",
+                        detail=f"{type(exc).__name__}: {exc}",
+                    ))
                 continue
+            if failures is not None:
+                failures.extend(
+                    replace(f, template_name=template.name)
+                    for f in local_failures
+                )
             for products in product_sets:
                 validation = validate_molecules(
                     products,
@@ -268,6 +296,32 @@ class ChemTransEngine:
                     remaining.pop(i)
                     break
         return remaining
+
+    def diagnose(self, reactants: list[str], top_k: int = 20) -> dict:
+        """Why did `predict` return what it returned?
+
+        Returns the predictions alongside the templates that matched and
+        then failed, which is the distinction `predict` alone cannot make:
+        an empty `predictions` with an empty `failures` means nothing
+        matched, while an empty `predictions` with failures listed means a
+        template fired and its products could not be sanitized. The two
+        call for completely different fixes and used to look identical.
+        """
+        failures: list[TemplateFailure] = []
+        predictions = self.predict(reactants, top_k=top_k, failures=failures)
+        return {
+            "reactants": list(reactants),
+            "predictions": predictions,
+            "failures": [f.to_dict() for f in failures],
+            "matched_nothing": not predictions and not failures,
+            "limitations": [
+                "A template that produced nothing and failed nothing simply "
+                "did not match these reactants.",
+                "A failure means the template matched and built a product "
+                "that could not be sanitized; the SMARTS is wrong, not the "
+                "reactants.",
+            ],
+        }
 
     def analyze(self, reactants: list[str], product: str) -> dict:
         """Compare a proposed product to known forward template applications."""

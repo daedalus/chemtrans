@@ -54,6 +54,27 @@ class ValidationReport:
     atom_delta: dict[str, int] | None = None
 
 
+@dataclass(frozen=True)
+class TemplateFailure:
+    """A template that matched but could not produce usable products.
+
+    This is the diagnosis for the case that otherwise looks exactly like a
+    non-match: `predict` returns nothing either way, and a curator has no
+    way to tell a template that did not apply from one that applied and
+    produced an impossible molecule.
+
+    `raw_smiles` is the unsanitized product as RDKit built it, which is
+    normally the fastest way to see the problem -- a five-valent carbon, say.
+    """
+    template_name: str
+    stage: str
+    detail: str
+    raw_smiles: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
 @dataclass
 class ProductPrediction:
     products: list[Molecule]

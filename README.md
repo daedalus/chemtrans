@@ -235,6 +235,29 @@ and every check are content. **The filter removes results that break
 conservation laws; it cannot remove results that obey them and are still
 wrong.**
 
+## Diagnosing a template
+
+`predict` returns nothing both when no template matched and when a template
+matched and built a product that could not be sanitized. Those call for
+opposite responses -- write a template, or fix the one you have -- and
+collapsing them cost real time while this suite was being written.
+`diagnose` separates them:
+
+```python
+report = engine.diagnose(["OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"])
+report["matched_nothing"]            # False: something did match
+report["failures"][0]["stage"]       # 'product_sanitization'
+report["failures"][0]["raw_smiles"]  # ['C(O)[C@H](=O)...'] -- the five-valent carbon
+```
+
+The unsanitized product is included, which is usually the fastest way to see
+the defect. `predict(..., failures=[...])` is the underlying plumbing;
+collecting diagnostics is opt-in and the existing signatures are unchanged.
+
+An unparseable SMARTS never gets this far: `register_template` parses it up
+front and refuses, so a broken template fails loudly at registration rather
+than silently at search time.
+
 ## Stereochemistry matching
 
 `RunReactants` does not match on stereochemistry, which would make substrate
@@ -498,11 +521,8 @@ selective only in so far as its author wrote the constraints in:
   because the reactant side discriminates first;
 - nothing represents Km, kcat, pH optimum or temperature.
 
-One observability gap surfaced while writing these, pinned as a test: a
-template whose reactant pattern *matches* can still return nothing, with no
-error, when the product fails sanitization -- `execute_reaction` catches the
-exception per product set, so `predict` returns an empty list indistinguishable
-from "no match".
+One observability gap surfaced while writing these and has since been fixed;
+see "Diagnosing a template" below.
 
 ## Multi-molecule disconnections
 

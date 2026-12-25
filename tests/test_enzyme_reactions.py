@@ -321,15 +321,16 @@ def test_kinetics_and_conditions_are_not_modelled():
     assert out and not hasattr(out[0], "rate")
 
 
-def test_a_matching_template_can_still_return_nothing_without_an_error():
-    """An observability gap worth knowing about, found while writing these.
+def test_a_matching_template_returns_nothing_but_can_be_diagnosed():
+    """Found while writing these, and since fixed.
 
     This aldose-to-ketose SMARTS matches glucose, and `RunReactants` does
     produce a product set -- but the product has a five-valent carbon,
     because the stereocentre keeps its implicit hydrogen while becoming a
-    carbonyl. `execute_reaction` catches the sanitization error per product
-    set and moves on, so `predict` returns an empty list that is
-    indistinguishable from 'the template did not match'.
+    carbonyl. `predict` still returns an empty list, since there is no
+    usable product; what has changed is that `diagnose` says why, instead
+    of leaving it indistinguishable from "the template did not match".
+    See `tests/test_diagnostics.py`.
     """
     smarts = ("[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]"
               ">>[CH2:1]([OH0:2])[C:3](=[OH0:4])[#6:5]")
@@ -344,8 +345,11 @@ def test_a_matching_template_can_still_return_nothing_without_an_error():
     # Which cannot be sanitized.
     with pytest.raises(Exception):
         Chem.SanitizeMol(raw[0][0])
-    # So the engine reports nothing at all, with no error and no warning.
+    # So the engine has no product to report -- but it can say why.
     engine = ChemTransEngine([ReactionTemplate(
         name="glucose_isomerase_attempt", reaction_smarts=smarts,
         evidence="computational", confidence=0.3)])
     assert engine.predict([GLUCOSE], top_k=5) == []
+    report = engine.diagnose([GLUCOSE])
+    assert report["matched_nothing"] is False
+    assert report["failures"][0]["stage"] == "product_sanitization"

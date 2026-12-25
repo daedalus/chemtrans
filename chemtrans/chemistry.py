@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from .models import Molecule, ValidationReport
+from .models import Molecule, TemplateFailure, ValidationReport
 
 try:
     from rdkit import Chem
@@ -199,6 +199,15 @@ def reaction_arity(reaction_smarts: str) -> int:
     return rxn.GetNumReactantTemplates()
 
 
+def _raw_smiles(mol) -> str:
+    """The product as RDKit built it, before sanitization, so that a broken
+    template can be read off the diagnosis directly."""
+    try:
+        return Chem.MolToSmiles(mol, canonical=False)
+    except Exception:
+        return "<unrepresentable>"
+
+
 def _specifies_stereochemistry(pattern) -> bool:
     """Whether a reactant template asks for any stereochemistry at all.
 
@@ -218,7 +227,9 @@ def _specifies_stereochemistry(pattern) -> bool:
 
 
 def execute_reaction(reaction_smarts: str, reactants: list[Molecule],
-                     max_products: int = 100) -> list[list[Molecule]]:
+                     max_products: int = 100,
+                     failures: list[TemplateFailure] | None = None
+                     ) -> list[list[Molecule]]:
     """Apply a reaction SMARTS to an ordered list of reactants.
 
     `RunReactants` does not match on stereochemistry: a template written for
@@ -227,6 +238,12 @@ def execute_reaction(reaction_smarts: str, reactants: list[Molecule],
     reactant template does specify stereochemistry, each reactant is
     therefore checked against it with `useChirality=True` before the
     reaction is run, and a reactant that cannot match that way is refused.
+
+    Pass a list as `failures` to be told about product sets that were
+    built and then discarded because they would not sanitize. Without it
+    those are dropped silently, and an empty result is indistinguishable
+    from the template not matching at all -- which is how a curator loses an
+    afternoon to a template that was firing the whole time.
 
     Two honest limits on that filter. It is per reactant rather than per
     match, so a template with several possible matches, one of them
@@ -262,7 +279,14 @@ def execute_reaction(reaction_smarts: str, reactants: list[Molecule],
                 Chem.SanitizeMol(product)
                 smi = Chem.MolToSmiles(product, canonical=True, isomericSmiles=True)
                 products.append(parse_molecule(smi))
-        except Exception:
+        except Exception as exc:
+            if failures is not None:
+                failures.append(TemplateFailure(
+                    template_name="",
+                    stage="product_sanitization",
+                    detail=f"{type(exc).__name__}: {exc}",
+                    raw_smiles=[_raw_smiles(p) for p in product_set],
+                ))
             continue
         key = tuple(sorted(p.canonical_smiles for p in products))
         if products and key not in seen:
