@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field, asdict
+from typing import Any
+
+
+@dataclass(frozen=True)
+class Molecule:
+    input_smiles: str
+    canonical_smiles: str
+    formula: str | None = None
+    formal_charge: int | None = None
+    atom_count: int | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ReactionTemplate:
+    name: str
+    reaction_smarts: str
+    reaction_class: str = "unspecified"
+    reversible: bool = False
+    reverse_smarts: str | None = None
+    evidence: str = "hypothesis"
+    confidence: float = 0.1
+    conditions: dict[str, Any] = field(default_factory=dict)
+    notes: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("Template name cannot be empty")
+        if not 0.0 <= self.confidence <= 1.0:
+            raise ValueError("confidence must be between 0 and 1")
+        if self.reversible and not self.reverse_smarts:
+            raise ValueError("reversible templates require explicit reverse_smarts")
+
+
+@dataclass
+class ValidationReport:
+    valid: bool
+    checks: dict[str, bool] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+
+@dataclass
+class ProductPrediction:
+    products: list[Molecule]
+    template_name: str
+    reaction_class: str
+    confidence: float
+    evidence: str
+    conditions: dict[str, Any] = field(default_factory=dict)
+    validation: ValidationReport | None = None
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class ReactionStep:
+    template_name: str
+    reaction_class: str
+    reactants: list[Molecule]
+    products: list[Molecule]
+    confidence: float
+    evidence: str
+    conditions: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class SynthesisRoute:
+    target: Molecule
+    steps: list[ReactionStep]
+    starting_materials: list[Molecule]
+    score: float
+    complete: bool
+    warnings: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "target": self.target.to_dict(),
+            "steps": [
+                {
+                    "template_name": s.template_name,
+                    "reaction_class": s.reaction_class,
+                    "reactants": [m.to_dict() for m in s.reactants],
+                    "products": [m.to_dict() for m in s.products],
+                    "confidence": s.confidence,
+                    "evidence": s.evidence,
+                    "conditions": s.conditions,
+                } for s in self.steps
+            ],
+            "starting_materials": [m.to_dict() for m in self.starting_materials],
+            "score": self.score,
+            "complete": self.complete,
+            "warnings": self.warnings,
+        }
