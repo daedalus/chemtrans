@@ -18,11 +18,15 @@ below separate what holds from what does not:
 - cofactors *can*, being stoichiometric, and they carry charge correctly;
 - substrate stereochemistry survives parsing, and a stereo-aware
   substructure query does discriminate E from Z;
-- but `RunReactants`, which drives `execute_reaction`, ignores that: a
-  template written for the E isomer fires on the Z isomer too;
-- and product stereochemistry is applied unconditionally, so a template can
-  hand back a single named enantiomer from a substrate it should have
-  rejected. That is the sharp edge here, and it is pinned below;
+- `RunReactants` itself still ignores that, so a template written for the E
+  isomer fires on the Z isomer at the RDKit level;
+- but `execute_reaction` now filters: where a reactant template specifies
+  stereochemistry, each reactant is checked against it with
+  `useChirality=True` first, and a reactant that cannot match that way is
+  refused. Fumarase can express its substrate specificity;
+- which also settles product stereochemistry, since a template can no
+  longer hand back a named enantiomer from a substrate it should have
+  rejected;
 - nothing represents Km, kcat, pH optimum or temperature.
 """
 import pytest
@@ -193,37 +197,63 @@ def test_a_stereo_aware_query_does_discriminate_the_isomers():
     assert maleate.HasSubstructMatch(e_query)
 
 
-def test_reaction_templates_do_not_discriminate_stereoisomers():
-    """A documented limitation, and the main one for enzymes.
+STEREO_SPECIFIC = "[C:1]/[C:2]=[C:3]/[C:4].[OH2:5]>>[C:1][C:2]([O:5])[C:3][C:4]"
 
-    `execute_reaction` runs `RunReactants`, which does not match on
-    stereochemistry. A template written for the E isomer therefore fires on
-    the Z isomer just the same. Fumarase accepts fumarate and not maleate;
-    no reaction SMARTS written for this engine can express that difference.
-    """
-    stereo_specific = "[C:1]/[C:2]=[C:3]/[C:4].[OH2:5]>>[C:1][C:2]([O:5])[C:3][C:4]"
-    rxn = rdChemReactions.ReactionFromSmarts(stereo_specific)
+
+def test_rdkit_itself_still_ignores_stereochemistry():
+    """Worth keeping separate, because this is what the engine works
+    around rather than something it fixed. `RunReactants` fires the
+    E-specific template on the Z isomer just the same."""
+    rxn = rdChemReactions.ReactionFromSmarts(STEREO_SPECIFIC)
     water = Chem.MolFromSmiles("O")
     assert rxn.RunReactants((Chem.MolFromSmiles(FUMARIC), water))
-    # The Z isomer is not a substrate, yet the template fires on it.
     assert rxn.RunReactants((Chem.MolFromSmiles(MALEIC), water))
 
+
+def test_execute_reaction_discriminates_stereoisomers():
+    """Fumarase's substrate specificity, expressible at last.
+
+    Where a reactant template specifies stereochemistry, each reactant is
+    checked against it with `useChirality=True` before the reaction runs.
+    Fumarate is hydrated; maleate is refused outright, as the enzyme
+    refuses it.
+    """
     engine = ChemTransEngine([ReactionTemplate(
-        name="fumarase_stereo_attempt", reaction_smarts=stereo_specific,
+        name="fumarase_stereospecific", reaction_smarts=STEREO_SPECIFIC,
         evidence="literature", confidence=0.6)])
+    assert engine.predict([FUMARIC, "O"], top_k=3)
+    assert engine.predict([MALEIC, "O"], top_k=3) == []
+
+
+def test_templates_without_stereochemistry_still_match_every_isomer():
+    """The filter costs nothing for templates that say nothing about
+    stereo, which is nearly all of them. FUMARASE is written that way and
+    still accepts both isomers -- correctly, since it does not claim
+    otherwise."""
+    engine = ChemTransEngine([FUMARASE])
     assert engine.predict([FUMARIC, "O"], top_k=3)
     assert engine.predict([MALEIC, "O"], top_k=3)
 
 
-def test_a_template_can_fabricate_stereochemistry_it_has_not_earned():
-    """The sharp edge.
+def test_the_filter_is_per_reactant_not_per_match():
+    """An honest limit. The check asks whether a reactant can match the
+    template stereochemically at all, not whether the particular match
+    `RunReactants` used was the stereochemically valid one. A substrate
+    with two candidate sites, one of them valid, admits the application.
+    """
+    from chemtrans.chemistry import _specifies_stereochemistry
+    rxn = rdChemReactions.ReactionFromSmarts(STEREO_SPECIFIC)
+    rxn.Initialize()
+    assert _specifies_stereochemistry(rxn.GetReactantTemplate(0))
+    assert not _specifies_stereochemistry(rxn.GetReactantTemplate(1))  # water
 
-    Product stereochemistry *is* honoured: writing [C@@H:2] into the product
-    yields L-malate rather than an undefined centre. But it is applied
-    unconditionally, and the reactant side cannot discriminate, so the
-    template hands back enantiopure L-malate from maleate -- a substrate the
-    enzyme rejects outright. The output looks more authoritative than the
-    input justifies, which is worse than returning nothing.
+
+def test_product_stereochemistry_is_no_longer_fabricated():
+    """Product stereochemistry is honoured -- writing [C@@H:2] yields
+    L-malate rather than an undefined centre -- and it is now earned. The
+    same template refuses maleate rather than handing back enantiopure
+    L-malate from a substrate the enzyme rejects, which was the sharpest
+    edge in this file before the reactant side could discriminate.
     """
     engine = ChemTransEngine([ReactionTemplate(
         name="fumarase_with_product_stereo",
@@ -235,12 +265,9 @@ def test_a_template_can_fabricate_stereochemistry_it_has_not_earned():
     from_fumarate = {m.canonical_smiles
                      for p in engine.predict([FUMARIC, "O"], top_k=3)
                      for m in p.products}
-    assert l_malate in from_fumarate          # correct, by luck of the writing
+    assert l_malate in from_fumarate          # the real substrate, L-malate
 
-    from_maleate = {m.canonical_smiles
-                    for p in engine.predict([MALEIC, "O"], top_k=3)
-                    for m in p.products}
-    assert l_malate in from_maleate           # wrong, and silently so
+    assert engine.predict([MALEIC, "O"], top_k=3) == []
 
 
 def test_the_naive_template_leaves_the_centre_undefined():

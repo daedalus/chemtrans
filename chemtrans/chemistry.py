@@ -199,8 +199,43 @@ def reaction_arity(reaction_smarts: str) -> int:
     return rxn.GetNumReactantTemplates()
 
 
+def _specifies_stereochemistry(pattern) -> bool:
+    """Whether a reactant template asks for any stereochemistry at all.
+
+    Checked so that the filter in `execute_reaction` costs nothing for the
+    overwhelming majority of templates, which say nothing about stereo and
+    must keep matching every stereoisomer.
+    """
+    for bond in pattern.GetBonds():
+        if bond.GetStereo() != Chem.BondStereo.STEREONONE:
+            return True
+        if bond.GetBondDir() != Chem.BondDir.NONE:
+            return True
+    for atom in pattern.GetAtoms():
+        if atom.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED:
+            return True
+    return False
+
+
 def execute_reaction(reaction_smarts: str, reactants: list[Molecule],
                      max_products: int = 100) -> list[list[Molecule]]:
+    """Apply a reaction SMARTS to an ordered list of reactants.
+
+    `RunReactants` does not match on stereochemistry: a template written for
+    the E isomer fires on the Z isomer just the same, which makes substrate
+    specificity -- the whole of what an enzyme does -- inexpressible. Where a
+    reactant template does specify stereochemistry, each reactant is
+    therefore checked against it with `useChirality=True` before the
+    reaction is run, and a reactant that cannot match that way is refused.
+
+    Two honest limits on that filter. It is per reactant rather than per
+    match, so a template with several possible matches, one of them
+    stereochemically valid, admits the whole application. And tetrahedral
+    chirality only discriminates when the query fixes enough neighbours for
+    a parity to be determined; double-bond geometry is reliable, atom
+    chirality written loosely is not. Templates that say nothing about
+    stereochemistry are untouched and still match every stereoisomer.
+    """
     require_rdkit()
     rxn = rdChemReactions.ReactionFromSmarts(reaction_smarts)
     if rxn is None:
@@ -210,6 +245,13 @@ def execute_reaction(reaction_smarts: str, reactants: list[Molecule],
     expected = rxn.GetNumReactantTemplates()
     if len(reactant_mols) != expected:
         return []
+    for index in range(expected):
+        pattern = rxn.GetReactantTemplate(index)
+        if not _specifies_stereochemistry(pattern):
+            continue
+        if not reactant_mols[index].HasSubstructMatch(pattern,
+                                                      useChirality=True):
+            return []
     raw_sets = rxn.RunReactants(reactant_mols, maxProducts=max_products)
     output: list[list[Molecule]] = []
     seen: set[tuple[str, ...]] = set()

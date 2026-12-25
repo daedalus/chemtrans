@@ -26,8 +26,10 @@ What is still missing is most of the chemistry that makes it work:
 - **Ligands.** A real catalyst is PdL2 or PdL4, and the phosphine decides the
   rate, the selectivity and whether it works at all. `[Pd]` is a bare atom.
 - **Asymmetric induction.** A chiral ligand setting product configuration is
-  doubly out of reach, since reaction templates cannot match on
-  stereochemistry either (see `tests/test_enzyme_reactions.py`).
+  harder still: `execute_reaction` can now filter on a reactant's
+  stereochemistry (see `tests/test_enzyme_reactions.py`), but the ligand
+  doing the inducing is not represented at all, so there is nothing for
+  that filter to act on.
 
 That the three steps form a cycle is, as in `tests/test_krebs_cycle.py`,
 something a reader supplies and the engine cannot.

@@ -235,6 +235,27 @@ and every check are content. **The filter removes results that break
 conservation laws; it cannot remove results that obey them and are still
 wrong.**
 
+## Stereochemistry matching
+
+`RunReactants` does not match on stereochemistry, which would make substrate
+specificity -- the whole of what an enzyme does -- inexpressible. Where a
+reactant template specifies stereochemistry, `execute_reaction` therefore
+checks each reactant against it with `useChirality=True` before running the
+reaction, and refuses a reactant that cannot match that way.
+
+Two honest limits:
+
+- the check is **per reactant, not per match**, so a template with several
+  candidate matches, one of them stereochemically valid, admits the whole
+  application;
+- **double-bond geometry is reliable; loosely written atom chirality is not.**
+  A tetrahedral query only discriminates when it fixes enough neighbours for a
+  parity to be determined.
+
+Templates that say nothing about stereochemistry are untouched and still match
+every stereoisomer, which is nearly all of them and is the correct behaviour:
+a template that makes no claim should not be held to one.
+
 ## Validation: mass balance
 
 `validate_molecules` compares the product atoms against the reactants'
@@ -350,7 +371,8 @@ Pd(0)/Pd(II) shuttle *is* the mechanism, and both are an uncharged `[Pd]`),
 **turnover** (one metal runs thousands of cycles; the engine reads it as a
 stoichiometric reagent), **ligands** (the phosphine decides rate and
 selectivity; `[Pd]` is a bare atom), and **asymmetric induction**, which is
-doubly out of reach given that templates cannot match on stereochemistry.
+harder still: the chiral ligand that induces it is not represented at all,
+so there is nothing for the stereochemistry filter to act on.
 Olefin metathesis is included as a second system: the metal alkylidene is
 representable.
 
@@ -379,9 +401,11 @@ Step 7 is fumarase, already covered in the enzyme tests. What the cycle adds:
   therefore not wholly out of reach, but any check that goes through `formula`
   or `atom_inventory` -- as several in this suite do -- silently drops the
   label.
-- Succinate dehydrogenase shows the stereochemistry gap again mid-cycle: the
-  real enzyme yields fumarate and never maleate, while the template produces
-  an unspecified double bond and so does not produce fumarate at all.
+- Succinate dehydrogenase shows the remaining stereochemistry gap, which is on
+  the *product* side: the real enzyme yields fumarate and never maleate, while
+  the template leaves the new double bond unspecified and so does not produce
+  fumarate at all. Matching on stereochemistry is filtered now; writing it
+  into a product is still the curator's job.
 
 ## The Birkeland-Eyde process
 
@@ -462,15 +486,16 @@ selective only in so far as its author wrote the constraints in:
   being stoichiometric, and carries its charge correctly;
 - substrate stereochemistry survives parsing, and a stereo-aware substructure
   query does tell fumarate from maleate;
-- **but reaction templates do not.** `RunReactants`, which drives
-  `execute_reaction`, ignores stereochemistry, so a template written for the E
-  isomer fires on the Z isomer too. Fumarase accepts fumarate and rejects
-  maleate; no reaction SMARTS written for this engine can express that;
-- product stereochemistry *is* honoured, and applied unconditionally. Combined
-  with the point above, a template will hand back enantiopure L-malate from a
-  substrate the enzyme rejects. The output looks more authoritative than the
-  input justifies, which is worse than returning nothing. A template that
-  leaves the centre undefined is the honest one;
+- **`RunReactants` itself does not**, so at the RDKit level a template written
+  for the E isomer fires on the Z isomer too. `execute_reaction` therefore
+  filters: where a reactant template specifies stereochemistry, each reactant
+  is checked against it with `useChirality=True` first and refused if it
+  cannot match that way. Fumarase can express its substrate specificity --
+  fumarate is hydrated, maleate is turned away. See "Stereochemistry
+  matching" below for the filter's two honest limits;
+- product stereochemistry is honoured, and now earned: a template can no
+  longer hand back enantiopure L-malate from a substrate the enzyme rejects,
+  because the reactant side discriminates first;
 - nothing represents Km, kcat, pH optimum or temperature.
 
 One observability gap surfaced while writing these, pinned as a test: a

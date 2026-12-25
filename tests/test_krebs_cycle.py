@@ -189,8 +189,9 @@ def test_malate_dehydrogenase_closes_the_cycle():
 def test_succinate_dehydrogenase_does_not_specify_the_alkene_geometry():
     """The real enzyme yields fumarate (E) and never maleate (Z). The
     template produces an unspecified double bond, so it does not in fact
-    produce fumarate -- the stereochemistry gap from the enzyme tests,
-    showing up again in the middle of the cycle."""
+    produce fumarate. Matching on stereochemistry is filtered now; writing
+    it into a product is still the curator's job, and this template does
+    not."""
     out = ChemTransEngine([SUCCINATE_DH]).predict([SUCCINATE], top_k=5)
     assert out
     products = {m.canonical_smiles for p in out for m in p.products}
