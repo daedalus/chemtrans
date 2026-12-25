@@ -138,6 +138,17 @@ good charge-check case, being charge-separated (`[C-]#[O+]`) yet neutral.
 (Two unrelated Fischers now appear in the suite: `fischer_esterification` and
 Fischer-Tropsch share only a surname.)
 
+`tests/test_electrolysis.py` covers water electrolysis, where the reagent is a
+voltage. Two limits meet here. The reaction runs uphill and the engine cannot
+tell that from a spontaneous one -- energetics are outside what a graph edit
+expresses. And the half-reactions are unrepresentable rather than merely
+unrepresented, because a free electron has no SMILES.
+
+That second point has a useful consequence: write a half-reaction without its
+electrons and the charge check rejects it, with the size of the imbalance equal
+to the number of electrons missing. The anode half-reaction comes out at +4 and
+needs four; the cathode at -2 and needs two.
+
 `tests/test_gold_chloride.py` covers gold chloride chemistry, as a deliberate
 stress test of chemistry this engine is *not* built for. Dissolving gold in
 aqua regia is a four-electron redox process, and a reaction SMARTS is a graph
