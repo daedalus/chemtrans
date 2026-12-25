@@ -1,3 +1,4 @@
+from .discovery import Discovery, explore, find_gaps, summarize
 from .engine import ChemTransEngine
 from .models import (
     Molecule, ReactionTemplate, ProductPrediction, SynthesisRoute,
@@ -5,7 +6,8 @@ from .models import (
 )
 
 __all__ = [
-    "ChemTransEngine", "Molecule", "ReactionTemplate",
+    "ChemTransEngine", "Discovery", "explore", "find_gaps", "summarize",
+    "Molecule", "ReactionTemplate",
     "ProductPrediction", "SynthesisRoute", "ReactionStep",
     "ValidationReport",
 ]

@@ -189,6 +189,52 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## Reaction discovery
+
+`chemtrans/discovery.py` answers the question the rest of the API does not.
+`predict` takes one specific reactant set, `synthesize` works backwards from a
+target, and `analyze` checks a proposed product; none of them asks *what can
+this shelf of reagents make?* `explore` does, by enumerating reactant
+combinations and applying the library to each. It is forward search where
+`synthesize` is backward search.
+
+```python
+from chemtrans import ChemTransEngine, explore, summarize
+
+engine = ChemTransEngine([esterification, imine_formation])
+found = explore(engine, ["CC(=O)O", "CCO"], max_reactants=2)
+summarize(found)["products"]       # ['CC(=O)OC(C)=O', 'CCOC(C)=O', 'O', ...]
+```
+
+Combinations are ordered and allow repetition, for two reasons this codebase
+has met before: a reaction SMARTS matches its reactant templates positionally,
+so A + B and B + A are different inputs; and a molecule may react with another
+copy of itself -- two acetic acids give the anhydride, which is the sort of
+thing a person scanning a shelf by hand overlooks. Deduplication then collapses
+the orderings, so each finding is reported once.
+
+`require_valid` (default true) keeps only applications that pass validation,
+so the charge and mass-balance checks do the filtering. Setting it false is how
+you find out a template is wrong: the filtered view is for using a library, the
+unfiltered view is for debugging one. `find_gaps` is the complement, reporting
+which transformations the library *cannot* reach -- the question that tells a
+curator what to write next.
+
+The enumeration is bounded up front and **refuses rather than truncating**: an
+answer to "is there anything here?" that stopped early without saying so would
+be worse than no answer.
+
+**What discovery means here.** Every result is a template application, which is
+a graph-level hypothesis and nothing more. Enumerating hypotheses
+systematically is not discovering chemistry, and `novel` means only "absent
+from the declared known set". What the module genuinely offers is coverage and
+filtering. The boundary is pinned as a test: the imine template matches any
+C=O, including a carboxylic acid's, so exploring acetic acid with methylamine
+"discovers" an imine where the real reaction gives an amide -- and charge, mass
+and every check are content. **The filter removes results that break
+conservation laws; it cannot remove results that obey them and are still
+wrong.**
+
 ## Validation: mass balance
 
 `validate_molecules` compares the product atoms against the reactants'
