@@ -1,0 +1,324 @@
+"""Enzyme-catalysed reactions, and what the engine can and cannot say about them.
+
+Four reactions with known outcomes, one per EC class the engine can express:
+
+| enzyme                | EC class      | reaction                                  |
+|-----------------------|---------------|-------------------------------------------|
+| fumarase              | 4.2.1.2 lyase | fumarate + H2O -> malate                  |
+| a protease            | 3.4 hydrolase | Gly-Ala + H2O -> glycine + alanine        |
+| pyruvate decarboxylase| 4.1.1.1 lyase | pyruvate + H+ -> acetaldehyde + CO2       |
+| glucose isomerase     | 5.3.1.5       | glucose -> fructose (representation only) |
+
+Enzymes press harder on this engine than the earlier reactions did, because
+what makes an enzyme an enzyme is *selectivity*, and a reaction SMARTS is
+selective only in so far as its author wrote the constraints in. The tests
+below separate what holds from what does not:
+
+- the enzyme itself cannot appear, being a catalyst (as for V2O5);
+- cofactors *can*, being stoichiometric, and they carry charge correctly;
+- substrate stereochemistry survives parsing, and a stereo-aware
+  substructure query does discriminate E from Z;
+- but `RunReactants`, which drives `execute_reaction`, ignores that: a
+  template written for the E isomer fires on the Z isomer too;
+- and product stereochemistry is applied unconditionally, so a template can
+  hand back a single named enantiomer from a substrate it should have
+  rejected. That is the sharp edge here, and it is pinned below;
+- nothing represents Km, kcat, pH optimum or temperature.
+"""
+import pytest
+
+pytest.importorskip("rdkit")
+
+from rdkit import Chem
+from rdkit.Chem import rdChemReactions
+
+from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans.chemistry import atom_inventory, parse_molecule
+
+# --- substrates -----------------------------------------------------------
+FUMARIC = "OC(=O)/C=C/C(=O)O"        # trans (E) -- the real substrate
+MALEIC = r"OC(=O)/C=C\C(=O)O"        # cis  (Z) -- not a substrate
+L_MALIC = "O[C@@H](CC(=O)O)C(=O)O"   # (S), the biological product
+D_MALIC = "O[C@H](CC(=O)O)C(=O)O"    # (R)
+GLY_ALA = "C[C@@H](NC(=O)CN)C(=O)O"
+GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
+FRUCTOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)C(=O)CO"
+PYRUVATE = "CC(=O)C(=O)[O-]"
+
+# --- templates ------------------------------------------------------------
+# Hydration of the C=C. Written without stereochemistry, which is how a
+# curator would naively write it -- the consequences are tested below.
+FUMARASE = ReactionTemplate(
+    name="fumarase",
+    reaction_smarts="[C:1]=[C:2].[OH2:3]>>[C:1]([O:3])[C:2]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.2.1.2", "enzyme": "fumarase", "medium": "aqueous"},
+)
+
+PROTEASE = ReactionTemplate(
+    name="protease",
+    reaction_smarts="[C:1](=[O:2])[NH:3][C:4].[OH2:5]>>[C:1](=[O:2])[O:5].[NH2:3][C:4]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "3.4", "enzyme": "a protease"},
+)
+
+# Decarboxylation takes a proton; without it the hydrogen count does not
+# balance, which `atom_inventory` catches below. CO2's atoms need explicit
+# +0 or they inherit the carboxylate's charge.
+DECARBOXYLASE = ReactionTemplate(
+    name="pyruvate_decarboxylase",
+    reaction_smarts="[CH3:1][C:2](=[O:3])[C:4](=[O:5])[O-:6].[H+:7]"
+                    ">>[CH3:1][CH:2]=[O:3].[O+0:5]=[C+0:4]=[O+0:6]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.1.1.1", "cofactor": "thiamine pyrophosphate"},
+)
+
+
+# ==========================================================================
+# The reactions
+# ==========================================================================
+
+def test_fumarase_hydrates_fumarate_to_malate():
+    engine = ChemTransEngine([FUMARASE])
+    out = engine.predict([FUMARIC, "O"], top_k=5)
+    assert out
+    products = {m.canonical_smiles for p in out for m in p.products}
+    assert parse_molecule("OC(CC(=O)O)C(=O)O").canonical_smiles in products
+
+
+def test_fumarase_conserves_atoms():
+    left = atom_inventory([parse_molecule(FUMARIC), parse_molecule("O")])
+    right = atom_inventory([parse_molecule("OC(CC(=O)O)C(=O)O")])
+    assert left == right == {"C": 4, "H": 6, "O": 5}
+
+
+def test_protease_hydrolyses_the_peptide_bond():
+    engine = ChemTransEngine([PROTEASE])
+    out = engine.predict([GLY_ALA, "O"], top_k=5)
+    assert out
+    products = {m.canonical_smiles for p in out for m in p.products}
+    assert parse_molecule("NCC(=O)O").canonical_smiles in products   # glycine
+    assert parse_molecule("C[C@@H](N)C(=O)O").canonical_smiles in products
+
+
+def test_hydrolysis_preserves_a_stereocentre_it_does_not_touch():
+    """The alanine centre is untouched by the template and comes back
+    intact, as L-alanine rather than an undefined centre. Stereochemistry is
+    carried through faithfully where the template leaves it alone; the
+    trouble, below, is only with matching on it."""
+    engine = ChemTransEngine([PROTEASE])
+    products = {m.canonical_smiles
+                for p in engine.predict([GLY_ALA, "O"], top_k=5)
+                for m in p.products}
+    assert parse_molecule("C[C@@H](N)C(=O)O").canonical_smiles in products
+    assert parse_molecule("C[C@H](N)C(=O)O").canonical_smiles not in products
+    assert parse_molecule("CC(N)C(=O)O").canonical_smiles not in products
+
+
+def test_peptide_hydrolysis_conserves_atoms():
+    left = atom_inventory([parse_molecule(GLY_ALA), parse_molecule("O")])
+    right = atom_inventory([parse_molecule("NCC(=O)O"),
+                            parse_molecule("C[C@@H](N)C(=O)O")])
+    assert left == right
+
+
+def test_decarboxylase_gives_acetaldehyde_and_carbon_dioxide():
+    engine = ChemTransEngine([DECARBOXYLASE])
+    out = engine.predict([PYRUVATE, "[H+]"], top_k=5)
+    assert out
+    products = sorted(m.canonical_smiles for m in out[0].products)
+    assert products == ["CC=O", "O=C=O"]
+    assert sorted(m.formula for m in out[0].products) == ["C2H4O", "CO2"]
+
+
+def test_decarboxylation_conserves_charge_and_atoms():
+    """Pyruvate is -1 and the proton +1, so the neutral products balance."""
+    engine = ChemTransEngine([DECARBOXYLASE])
+    report = engine.predict([PYRUVATE, "[H+]"], top_k=1)[0].validation
+    assert report.net_charge == 0
+    assert report.valid
+    left = atom_inventory([parse_molecule(PYRUVATE), parse_molecule("[H+]")])
+    right = atom_inventory([parse_molecule("CC=O"), parse_molecule("O=C=O")])
+    assert left == right
+
+
+def test_decarboxylation_without_the_proton_does_not_balance():
+    """Why the template takes [H+]: the hydrogen count is otherwise short by
+    one, which is the sort of slip `atom_inventory` exists to catch."""
+    left = atom_inventory([parse_molecule(PYRUVATE)])
+    right = atom_inventory([parse_molecule("CC=O"), parse_molecule("O=C=O")])
+    assert left != right
+    assert right["H"] - left["H"] == 1
+
+
+# ==========================================================================
+# Isomerase: same formula, different molecule
+# ==========================================================================
+
+def test_glucose_and_fructose_share_a_formula_but_are_not_the_same_molecule():
+    """Glucose isomerase interconverts two C6H12O6 sugars. The pair is a
+    standing reminder that a molecular formula does not identify a molecule,
+    so `formula` is never enough to decide that a route has arrived."""
+    glucose, fructose = parse_molecule(GLUCOSE), parse_molecule(FRUCTOSE)
+    assert glucose.formula == fructose.formula == "C6H12O6"
+    assert atom_inventory([glucose]) == atom_inventory([fructose])
+    assert glucose.canonical_smiles != fructose.canonical_smiles
+
+
+# ==========================================================================
+# Stereochemistry: the heart of enzyme selectivity
+# ==========================================================================
+
+def test_substrate_stereochemistry_survives_parsing():
+    fumarate, maleate = parse_molecule(FUMARIC), parse_molecule(MALEIC)
+    assert fumarate.formula == maleate.formula == "C4H4O4"
+    assert fumarate.canonical_smiles != maleate.canonical_smiles
+    assert parse_molecule(L_MALIC).canonical_smiles != \
+           parse_molecule(D_MALIC).canonical_smiles
+
+
+def test_a_stereo_aware_query_does_discriminate_the_isomers():
+    """The information is present and RDKit can act on it -- but only when
+    the match is asked to, which is what the next test is about."""
+    e_query = Chem.MolFromSmarts("[C]/[C]=[C]/[C]")
+    fumarate = Chem.MolFromSmiles(FUMARIC)
+    maleate = Chem.MolFromSmiles(MALEIC)
+    assert fumarate.HasSubstructMatch(e_query, useChirality=True)
+    assert not maleate.HasSubstructMatch(e_query, useChirality=True)
+    # Without useChirality the two are indistinguishable.
+    assert fumarate.HasSubstructMatch(e_query)
+    assert maleate.HasSubstructMatch(e_query)
+
+
+def test_reaction_templates_do_not_discriminate_stereoisomers():
+    """A documented limitation, and the main one for enzymes.
+
+    `execute_reaction` runs `RunReactants`, which does not match on
+    stereochemistry. A template written for the E isomer therefore fires on
+    the Z isomer just the same. Fumarase accepts fumarate and not maleate;
+    no reaction SMARTS written for this engine can express that difference.
+    """
+    stereo_specific = "[C:1]/[C:2]=[C:3]/[C:4].[OH2:5]>>[C:1][C:2]([O:5])[C:3][C:4]"
+    rxn = rdChemReactions.ReactionFromSmarts(stereo_specific)
+    water = Chem.MolFromSmiles("O")
+    assert rxn.RunReactants((Chem.MolFromSmiles(FUMARIC), water))
+    # The Z isomer is not a substrate, yet the template fires on it.
+    assert rxn.RunReactants((Chem.MolFromSmiles(MALEIC), water))
+
+    engine = ChemTransEngine([ReactionTemplate(
+        name="fumarase_stereo_attempt", reaction_smarts=stereo_specific,
+        evidence="literature", confidence=0.6)])
+    assert engine.predict([FUMARIC, "O"], top_k=3)
+    assert engine.predict([MALEIC, "O"], top_k=3)
+
+
+def test_a_template_can_fabricate_stereochemistry_it_has_not_earned():
+    """The sharp edge.
+
+    Product stereochemistry *is* honoured: writing [C@@H:2] into the product
+    yields L-malate rather than an undefined centre. But it is applied
+    unconditionally, and the reactant side cannot discriminate, so the
+    template hands back enantiopure L-malate from maleate -- a substrate the
+    enzyme rejects outright. The output looks more authoritative than the
+    input justifies, which is worse than returning nothing.
+    """
+    engine = ChemTransEngine([ReactionTemplate(
+        name="fumarase_with_product_stereo",
+        reaction_smarts="[C:1]/[C:2]=[C:3]/[C:4].[OH2:5]"
+                        ">>[C:1][C@@H:2]([O:5])[C:3][C:4]",
+        evidence="literature", confidence=0.6)])
+    l_malate = parse_molecule(L_MALIC).canonical_smiles
+
+    from_fumarate = {m.canonical_smiles
+                     for p in engine.predict([FUMARIC, "O"], top_k=3)
+                     for m in p.products}
+    assert l_malate in from_fumarate          # correct, by luck of the writing
+
+    from_maleate = {m.canonical_smiles
+                    for p in engine.predict([MALEIC, "O"], top_k=3)
+                    for m in p.products}
+    assert l_malate in from_maleate           # wrong, and silently so
+
+
+def test_the_naive_template_leaves_the_centre_undefined():
+    """Without stereo in the product template the centre is unspecified, so
+    the engine claims neither enantiomer. That is the honest output, and it
+    is not L-malate."""
+    engine = ChemTransEngine([FUMARASE])
+    products = {m.canonical_smiles
+                for p in engine.predict([FUMARIC, "O"], top_k=5)
+                for m in p.products}
+    assert parse_molecule("OC(CC(=O)O)C(=O)O").canonical_smiles in products
+    assert parse_molecule(L_MALIC).canonical_smiles not in products
+
+
+# ==========================================================================
+# The enzyme, its cofactors, and what is not modelled
+# ==========================================================================
+
+def test_the_enzyme_itself_cannot_appear_in_the_template():
+    """A catalyst is not consumed, so it has no place in a reaction SMARTS.
+    It survives only as free text in `conditions`, which nothing checks."""
+    assert FUMARASE.conditions["enzyme"] == "fumarase"
+    assert "ec_number" in FUMARASE.conditions
+    for name in ("fumarase", "enzyme", "4.2.1.2"):
+        assert name not in FUMARASE.reaction_smarts
+
+
+def test_a_cofactor_is_representable_because_it_is_stoichiometric():
+    """Unlike the enzyme, a cofactor is consumed and regenerated, so it can
+    be written as a molecule. Here the nicotinamide core of NAD+ -- a
+    truncation, not the whole dinucleotide -- which carries its +1 correctly.
+    """
+    nad_core = parse_molecule("NC(=O)c1ccc[n+](C)c1")
+    assert nad_core.formal_charge == 1
+    assert nad_core.formula == "C7H9N2O+"
+    nadh_core = parse_molecule("NC(=O)C1=CN(C)C=CC1")
+    assert nadh_core.formal_charge == 0
+
+
+def test_kinetics_and_conditions_are_not_modelled():
+    """No Km, kcat, pH optimum or temperature anywhere in the data model:
+    `conditions` is an unvalidated dict, and `confidence` is a scalar that
+    says nothing about rate."""
+    template = ReactionTemplate(
+        name="fumarase_kinetics", reaction_smarts=FUMARASE.reaction_smarts,
+        conditions={"km_mM": "0.5", "kcat_s": "1000", "ph_optimum": "7.3"},
+        evidence="literature", confidence=0.6)
+    assert template.conditions["km_mM"] == "0.5"
+    # Nothing consumes any of it; it is carried, not checked.
+    out = ChemTransEngine([template]).predict([FUMARIC, "O"], top_k=1)
+    assert out and not hasattr(out[0], "rate")
+
+
+def test_a_matching_template_can_still_return_nothing_without_an_error():
+    """An observability gap worth knowing about, found while writing these.
+
+    This aldose-to-ketose SMARTS matches glucose, and `RunReactants` does
+    produce a product set -- but the product has a five-valent carbon,
+    because the stereocentre keeps its implicit hydrogen while becoming a
+    carbonyl. `execute_reaction` catches the sanitization error per product
+    set and moves on, so `predict` returns an empty list that is
+    indistinguishable from 'the template did not match'.
+    """
+    smarts = ("[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]"
+              ">>[CH2:1]([OH0:2])[C:3](=[OH0:4])[#6:5]")
+    glucose = Chem.MolFromSmiles(GLUCOSE)
+
+    # The reactant side matches.
+    assert glucose.HasSubstructMatch(
+        Chem.MolFromSmarts("[CH1](=O)[CH1]([OH])[#6]"))
+    # And the reaction produces a raw product set.
+    raw = rdChemReactions.ReactionFromSmarts(smarts).RunReactants((glucose,))
+    assert len(raw) == 1
+    # Which cannot be sanitized.
+    with pytest.raises(Exception):
+        Chem.SanitizeMol(raw[0][0])
+    # So the engine reports nothing at all, with no error and no warning.
+    engine = ChemTransEngine([ReactionTemplate(
+        name="glucose_isomerase_attempt", reaction_smarts=smarts,
+        evidence="computational", confidence=0.3)])
+    assert engine.predict([GLUCOSE], top_k=5) == []

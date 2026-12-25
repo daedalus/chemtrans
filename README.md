@@ -233,6 +233,40 @@ atom_inventory([parse_molecule(s) for s in lhs]) \
 A balanced inventory means the atoms match. It says nothing about charge
 balance, oxidation state, or whether the transformation is chemically real.
 
+## Enzyme-catalysed reactions
+
+`tests/test_enzyme_reactions.py` covers four reactions, one per EC class the
+engine can express: fumarase (hydration of fumarate), a protease (peptide bond
+hydrolysis), pyruvate decarboxylase, and glucose isomerase as a representation
+case. Decarboxylation consumes a proton, without which the hydrogen count does
+not balance.
+
+Enzymes press harder on the engine than the earlier reactions did, because
+selectivity is what makes an enzyme an enzyme, and a reaction SMARTS is
+selective only in so far as its author wrote the constraints in:
+
+- the enzyme itself cannot appear, being a catalyst, and survives only as free
+  text in `conditions`, which nothing checks. A cofactor *can* be written,
+  being stoichiometric, and carries its charge correctly;
+- substrate stereochemistry survives parsing, and a stereo-aware substructure
+  query does tell fumarate from maleate;
+- **but reaction templates do not.** `RunReactants`, which drives
+  `execute_reaction`, ignores stereochemistry, so a template written for the E
+  isomer fires on the Z isomer too. Fumarase accepts fumarate and rejects
+  maleate; no reaction SMARTS written for this engine can express that;
+- product stereochemistry *is* honoured, and applied unconditionally. Combined
+  with the point above, a template will hand back enantiopure L-malate from a
+  substrate the enzyme rejects. The output looks more authoritative than the
+  input justifies, which is worse than returning nothing. A template that
+  leaves the centre undefined is the honest one;
+- nothing represents Km, kcat, pH optimum or temperature.
+
+One observability gap surfaced while writing these, pinned as a test: a
+template whose reactant pattern *matches* can still return nothing, with no
+error, when the product fails sanitization -- `execute_reaction` catches the
+exception per product set, so `predict` returns an empty list indistinguishable
+from "no match".
+
 ## Multi-molecule disconnections
 
 A reverse template of arity 1 is handed the molecule being expanded. Above
