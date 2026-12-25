@@ -122,15 +122,32 @@ product's connectivity.
 Both files end with tests that pin down limitations rather than hide them:
 regioselectivity is not modelled, a graph match does not imply feasibility, and
 notably `validation.valid` means only that RDKit could sanitize the graph -- a
-charge-broken product set passes it. Two findings are recorded there as
-executable tests:
+charge-broken product set passes it. One further limitation is recorded there
+as an executable test:
 
-- `atom_inventory` counts explicit hydrogens but not implicit ones, so a
-  correctly balanced equation can appear unbalanced and does so silently. Use
-  it for heavy-element accounting only.
 - Templates that map hydrogen atoms never match, because the parser keeps
   hydrogens implicit and the engine does not add them. Proton transfers are out
   of reach for the current template format.
+
+## Atom accounting
+
+`atom_inventory` counts every element across a list of molecules, hydrogen
+included, whether a SMILES leaves hydrogen implicit (`Cl` for HCl) or writes it
+as an atom (`[H+]`). Counts agree with RDKit's own molecular formula, so the
+two sides of an equation can be compared even when they spell hydrogen
+differently:
+
+```python
+from chemtrans.chemistry import atom_inventory, parse_molecule
+
+lhs = ["[Au]", "O[N+](=O)[O-]", "Cl", "Cl", "Cl", "Cl"]
+rhs = ["[H+].Cl[Au-](Cl)(Cl)Cl", "[N]=O", "O", "O"]
+atom_inventory([parse_molecule(s) for s in lhs]) \
+    == atom_inventory([parse_molecule(s) for s in rhs])   # True
+```
+
+A balanced inventory means the atoms match. It says nothing about charge
+balance, oxidation state, or whether the transformation is chemically real.
 
 ## Formal specification
 

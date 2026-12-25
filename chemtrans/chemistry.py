@@ -74,12 +74,30 @@ def validate_molecules(molecules: list[Molecule]) -> ValidationReport:
 
 
 def atom_inventory(molecules: list[Molecule]) -> Counter:
-    """Count elements across molecules; hydrogens implicit in SMILES are not expanded."""
+    """Count elements across molecules, hydrogen included.
+
+    Hydrogen is counted whether a SMILES leaves it implicit (``Cl`` for HCl) or
+    writes it as an atom (``[H+]``), so inventories are comparable across the
+    two sides of an equation however each side happens to spell its hydrogens.
+    The counts agree with RDKit's own molecular formula.
+
+    Note for callers: a balanced inventory means the atoms on each side match.
+    It says nothing about charge balance, oxidation state or whether the
+    transformation is chemically real.
+    """
     require_rdkit()
     total = Counter()
     for item in molecules:
         mol = to_rdkit(item)
-        total.update(a.GetSymbol() for a in mol.GetAtoms())
+        for atom in mol.GetAtoms():
+            total[atom.GetSymbol()] += 1
+            # Hydrogens carried as a count on a heavy atom. Hydrogens that are
+            # graph nodes in their own right are already counted by the line
+            # above, which is why includeNeighbors stays at its default of
+            # False here -- passing True would count those twice.
+            hydrogens = atom.GetTotalNumHs()
+            if hydrogens:
+                total["H"] += hydrogens
     return total
 
 

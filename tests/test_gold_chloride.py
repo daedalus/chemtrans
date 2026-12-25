@@ -17,11 +17,18 @@ is wrong or silent. Several of them pin down limitations; if one starts failing
 because the engine got stricter, that is an improvement and the test should be
 updated to match.
 
+The hydrogen-counting tests at the end were originally of that kind: they
+recorded `atom_inventory` counting explicit hydrogens but not implicit ones.
+That is now fixed, and they assert correct behaviour instead.
+
 Safety note, since this file names a real reagent: aqua regia is strongly
 corrosive, evolves nitrosyl chloride and chlorine, and must never be stored in
 a closed container because it decomposes and builds pressure. Nothing here is a
 procedure, and the engine supplies no conditions.
 """
+import re
+from collections import Counter
+
 import pytest
 
 pytest.importorskip("rdkit")
@@ -158,30 +165,63 @@ REFERENCE_LHS = ["[Au]", "O[N+](=O)[O-]", "Cl", "Cl", "Cl", "Cl"]
 REFERENCE_RHS = ["[H+].Cl[Au-](Cl)(Cl)Cl", "[N]=O", "O", "O"]
 
 
-def test_heavy_atoms_balance_for_the_reference_equation():
-    """Au + HNO3 + 4 HCl -> HAuCl4 + NO + 2 H2O balances on every heavy
-    element, which is the most atom_inventory can confirm."""
-    lhs = atom_inventory([parse_molecule(s) for s in REFERENCE_LHS])
-    rhs = atom_inventory([parse_molecule(s) for s in REFERENCE_RHS])
-    heavy = lambda inv: {k: v for k, v in inv.items() if k != "H"}
-    assert heavy(lhs) == heavy(rhs) == {"Au": 1, "N": 1, "O": 3, "Cl": 4}
+def test_reference_equation_balances_including_hydrogen():
+    """Au + HNO3 + 4 HCl -> HAuCl4 + NO + 2 H2O balances on every element.
 
-
-def test_atom_inventory_mixes_implicit_and_explicit_hydrogen():
-    """A trap worth pinning: implicit hydrogens are never counted, but an
-    explicit [H+] is. So the correctly balanced reference equation above
-    appears UNBALANCED if hydrogen is included -- the only H counted is the
-    explicit proton written into chloroauric acid.
-
-    Any hydrogen balance built on atom_inventory is therefore meaningless,
-    and it fails silently rather than raising.
+    The two sides spell hydrogen differently -- implicit in HCl and HNO3 on the
+    left, an explicit [H+] in chloroauric acid on the right -- so this only
+    holds because atom_inventory normalises the two.
     """
-    assert atom_inventory([parse_molecule("Cl")]) == {"Cl": 1}          # H absent
-    assert atom_inventory([parse_molecule("O")]) == {"O": 1}            # H absent
-    assert atom_inventory([parse_molecule("[H+]")]) == {"H": 1}         # H present
-
     lhs = atom_inventory([parse_molecule(s) for s in REFERENCE_LHS])
     rhs = atom_inventory([parse_molecule(s) for s in REFERENCE_RHS])
-    assert "H" not in lhs
-    assert rhs["H"] == 1
-    assert lhs != rhs, "if this now passes, hydrogen handling was fixed"
+    assert lhs == rhs == {"Au": 1, "N": 1, "O": 3, "Cl": 4, "H": 5}
+
+
+@pytest.mark.parametrize(
+    "smiles,expected",
+    [
+        ("Cl", {"Cl": 1, "H": 1}),                      # implicit
+        ("O", {"O": 1, "H": 2}),                        # implicit
+        ("[H+]", {"H": 1}),                             # explicit, no neighbours
+        ("[H][H]", {"H": 2}),                           # explicit pair
+        ("O[N+](=O)[O-]", {"N": 1, "O": 3, "H": 1}),
+        ("[H+].Cl[Au-](Cl)(Cl)Cl", {"Au": 1, "Cl": 4, "H": 1}),
+        ("CCO", {"C": 2, "O": 1, "H": 6}),
+    ],
+)
+def test_atom_inventory_counts_hydrogen_however_it_is_written(smiles, expected):
+    """Implicit and explicit hydrogens are counted alike, and counted once."""
+    assert dict(atom_inventory([parse_molecule(smiles)])) == expected
+
+
+@pytest.mark.parametrize(
+    "smiles",
+    ["Cl", "O", "CCO", "O[N+](=O)[O-]", "[H+].Cl[Au-](Cl)(Cl)Cl",
+     "Cl[Au-](Cl)(Cl)Cl", "c1ccccc1", "CC(=O)OCC"],
+)
+def test_atom_inventory_agrees_with_rdkit_formula(smiles):
+    """The inventory reproduces RDKit's own molecular formula, which is the
+    independent check that hydrogen is neither dropped nor double counted."""
+    from rdkit import Chem
+    from rdkit.Chem import rdMolDescriptors
+
+    mol = Chem.MolFromSmiles(smiles)
+    formula = rdMolDescriptors.CalcMolFormula(mol)
+    inventory = atom_inventory([parse_molecule(smiles)])
+
+    # Parse the element counts back out of e.g. "C2H6O" / "HAuCl4" / "AuCl4-".
+    parsed = {}
+    for element, count in re.findall(r"([A-Z][a-z]?)(\d*)", formula.rstrip("+-")):
+        if element:
+            parsed[element] = parsed.get(element, 0) + int(count or 1)
+    assert dict(inventory) == parsed
+
+
+def test_explicit_hydrogens_do_not_change_the_inventory():
+    """Adding explicit Hs to a molecule must not change its atom counts."""
+    from rdkit import Chem
+
+    implicit = atom_inventory([parse_molecule("CCO")])
+    with_hs = Chem.MolToSmiles(Chem.AddHs(Chem.MolFromSmiles("CCO")))
+    explicit = atom_inventory([parse_molecule(with_hs)])
+    assert implicit == explicit == Counter({"H": 6, "C": 2, "O": 1})
