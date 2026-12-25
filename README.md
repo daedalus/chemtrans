@@ -104,6 +104,34 @@ works.
 CI runs the suite on Python 3.10, 3.11 and 3.12, plus the example script and
 the CLI, in `.github/workflows/tests.yml`.
 
+## Known-reaction tests
+
+`tests/test_known_reactions.py` checks the engine against textbook organic
+reactions -- Fischer esterification, amide condensation, Diels-Alder, Williamson
+ether synthesis, Suzuki coupling, ester hydrolysis and ketone reduction -- in
+both the forward and, where a reverse template is curated, the retrosynthetic
+direction. Expected products were confirmed against RDKit, not asserted from
+memory.
+
+`tests/test_gold_chloride.py` covers gold chloride chemistry, as a deliberate
+stress test of chemistry this engine is *not* built for. Dissolving gold in
+aqua regia is a four-electron redox process, and a reaction SMARTS is a graph
+edit with no notion of oxidation state, so the engine can at best reproduce the
+product's connectivity.
+
+Both files end with tests that pin down limitations rather than hide them:
+regioselectivity is not modelled, a graph match does not imply feasibility, and
+notably `validation.valid` means only that RDKit could sanitize the graph -- a
+charge-broken product set passes it. Two findings are recorded there as
+executable tests:
+
+- `atom_inventory` counts explicit hydrogens but not implicit ones, so a
+  correctly balanced equation can appear unbalanced and does so silently. Use
+  it for heavy-element accounting only.
+- Templates that map hydrogen atoms never match, because the parser keeps
+  hydrogens implicit and the engine does not add them. Proton transfers are out
+  of reach for the current template format.
+
 ## Formal specification
 
 `specs/` holds a TLA+ model of the bounded retrosynthesis search in
