@@ -233,6 +233,35 @@ atom_inventory([parse_molecule(s) for s in lhs]) \
 A balanced inventory means the atoms match. It says nothing about charge
 balance, oxidation state, or whether the transformation is chemically real.
 
+## The Krebs cycle
+
+`tests/test_krebs_cycle.py` covers all eight steps, with coenzyme A truncated
+to a thiol and the four reducing equivalents (3 NADH + 1 FADH2) carried as H2,
+both clearly surrogates. Every step balances, and so does the net:
+
+    acetyl-S + 3 H2O  ->  2 CO2 + HS + 4 [2H]
+
+Step 7 is fumarase, already covered in the enzyme tests. What the cycle adds:
+
+- **It is a cycle.** Oxaloacetate is consumed in step 1 and regenerated in
+  step 8, making it a catalytic intermediate rather than a reactant. The
+  engine holds eight unrelated templates and cannot state the net reaction;
+  that is something a reader works out.
+- **The search terminates on cycles only because it is bounded** -- by depth
+  and node budget, not by detecting the cycle. This is exactly what
+  `specs/Retrosynthesis.tla` models with its cyclic rule.
+- **Prochirality (the Ogston problem).** Citrate is achiral and its two
+  -CH2COOH arms are constitutionally identical, yet aconitase acts only on the
+  arm derived from oxaloacetate. The engine returns one indistinguishable
+  product and cannot express the distinction.
+- **Isotopic labels survive in SMILES but not in `formula`.** Atom tracing is
+  therefore not wholly out of reach, but any check that goes through `formula`
+  or `atom_inventory` -- as several in this suite do -- silently drops the
+  label.
+- Succinate dehydrogenase shows the stereochemistry gap again mid-cycle: the
+  real enzyme yields fumarate and never maleate, while the template produces
+  an unspecified double bond and so does not produce fumarate at all.
+
 ## The Birkeland-Eyde process
 
 `tests/test_birkeland_eyde.py` covers arc nitrogen fixation -- the first
