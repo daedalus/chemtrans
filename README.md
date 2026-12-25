@@ -126,6 +126,18 @@ memory. Currently covered:
 The last four involve ions, which is deliberate: they exercise charge
 conservation at a non-zero total.
 
+`tests/test_fischer_tropsch.py` covers syngas chemistry -- methanation, chain
+growth to ethane, and the competing water-gas shift. Fischer-Tropsch is chain
+growth, and a real run gives a distribution of chain lengths set by the
+Anderson-Schulz-Flory parameter. A reaction SMARTS fixes the chain length when
+it is written and consumes an exact number of reactant molecules, so each n
+needs its own template and no distribution can emerge; the tests show the n=1
+template refusing an n=2 feed and the reverse. Carbon monoxide also makes a
+good charge-check case, being charge-separated (`[C-]#[O+]`) yet neutral.
+
+(Two unrelated Fischers now appear in the suite: `fischer_esterification` and
+Fischer-Tropsch share only a surname.)
+
 `tests/test_gold_chloride.py` covers gold chloride chemistry, as a deliberate
 stress test of chemistry this engine is *not* built for. Dissolving gold in
 aqua regia is a four-electron redox process, and a reaction SMARTS is a graph
