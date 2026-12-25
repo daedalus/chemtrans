@@ -233,6 +233,39 @@ atom_inventory([parse_molecule(s) for s in lhs]) \
 A balanced inventory means the atoms match. It says nothing about charge
 balance, oxidation state, or whether the transformation is chemically real.
 
+## The Birkeland-Eyde process
+
+`tests/test_birkeland_eyde.py` covers arc nitrogen fixation -- the first
+industrial route, displaced by Haber-Bosch on energy cost, and now revived as
+plasma fixation because it needs only air and electricity:
+
+    N2 + O2 -> 2 NO -> 2 NO2 -> HNO3 -> Ca(NO3)2
+
+This chemistry is unusually hostile to the engine, and most of the file says
+why:
+
+- **Radicals need forcing.** NO, NO2 and the atomic N and O of the Zeldovich
+  chain all carry unpaired electrons. RDKit satisfies an open valence with
+  implicit hydrogen unless told not to, so `[NH0:]` is load-bearing in every
+  template here. Written the obvious way, the arc gives HNO where it meant NO.
+- **Mass balance is never checked.** That substitution invents two hydrogen
+  atoms from a feedstock containing none, and `validate_molecules` still
+  returns `valid=True` -- it checks sanitization and charge, and nothing
+  compares reactant atoms with product atoms. `atom_inventory` would catch it;
+  nothing calls it. This is the sharpest gap found so far.
+- **`N=O` is nitroxyl, not nitric oxide**, silently. And NO2's textbook
+  spellings (`O=[N]=O`, `[N](=O)=O`) are both rejected: it must be written
+  charge-separated.
+- **Resonance forms are distinct molecules.** Two valid depictions of NO2 give
+  two canonical SMILES, so a route producing one will not match a target
+  written as the other. Likewise O2: the ordinary `O=O` is the closed-shell
+  singlet, not the triplet diradical that ground-state oxygen actually is.
+- **The quench is the process.** NO is unstable at room temperature and
+  survives only because the gas is cooled within milliseconds. Nothing
+  represents kinetic trapping, so the engine models the easy half of a process
+  whose difficulty lay entirely in the other half -- and will equally happily
+  apply the reverse edit.
+
 ## Biological nitrogen fixation
 
 `tests/test_nitrogenase.py` covers nitrogenase, the same net transformation as
