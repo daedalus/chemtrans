@@ -4,3 +4,8 @@ __pycache__/
 .venv/
 dist/
 build/
+
+# TLC model-checker scratch output
+specs/states/
+specs/*.log
+tla2tools.jar

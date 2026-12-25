@@ -94,7 +94,46 @@ A reverse reaction should be curated explicitly. Automatically reversing arbitra
 ## Tests
 
 ```bash
-pytest -q
+pytest -q --timeout=15
 ```
 
-Tests requiring RDKit are skipped when it is unavailable.
+Tests requiring RDKit are skipped when it is unavailable. The per-test timeout
+needs `pytest-timeout`, which is in the `dev` extra; plain `pytest -q` also
+works.
+
+CI runs the suite on Python 3.10, 3.11 and 3.12, plus the example script and
+the CLI, in `.github/workflows/tests.yml`.
+
+## Formal specification
+
+`specs/` holds a TLA+ model of the bounded retrosynthesis search in
+`ChemTransEngine.synthesize`. Chemistry is abstracted away: molecules are
+opaque identities and a reverse template is an uninterpreted relation from a
+product to a sequence of precursors. What the model covers is the search's
+control structure -- the FIFO frontier queue, the node budget, the order of the
+checks after a pop, the multiset `visited` key, and the no-op guard.
+
+Checked properties:
+
+- `NodesBounded`, `RoutesBounded` -- the `max_nodes` and `top_k` budgets hold;
+- `DepthBounded`, `RouteDepthSound` -- no state is enqueued past `max_steps`,
+  and a route's step count equals the depth it was found at;
+- `RouteComplete` -- a route is recorded only when *every* molecule left on its
+  frontier is a starting material, so a disconnection into two fragments must
+  have resolved both;
+- `Termination` -- the search always stops, including with cyclic reverse
+  rules, where it is the node budget that makes it stop.
+
+`MCRetrosynthesis.tla` is the finite instance CI checks. Its rule set is chosen
+to exercise the awkward cases (a two-fragment disconnection, a cycle, a
+duplicate precursor, a self-edge, a dead end), not to be chemically meaningful.
+
+```bash
+curl -fsSLO https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+cd specs && java -XX:+UseParallelGC -cp ../tla2tools.jar tlc2.TLC \
+    -workers auto -cleanup MCRetrosynthesis
+```
+
+The model is a statement about the search loop, not about the chemistry. It
+cannot tell you that a route is chemically sound; it tells you the loop does
+not lose a fragment, exceed its budgets, or fail to terminate.

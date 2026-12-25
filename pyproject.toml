@@ -14,7 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 chemistry = ["rdkit>=2023.9"]
-dev = ["pytest>=7", "rdkit>=2023.9"]
+dev = ["pytest>=7", "pytest-timeout>=2.1", "rdkit>=2023.9"]
 
 [project.scripts]
 chemtrans = "chemtrans.cli:main"
