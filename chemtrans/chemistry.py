@@ -139,6 +139,20 @@ def atom_inventory(molecules: list[Molecule]) -> Counter:
     return total
 
 
+def reaction_arity(reaction_smarts: str) -> int:
+    """How many reactant molecules a reaction SMARTS consumes.
+
+    `execute_reaction` returns nothing unless it is handed exactly this many
+    molecules, so callers that assemble reactant sets need to know it up
+    front rather than discovering it as an empty result.
+    """
+    require_rdkit()
+    rxn = rdChemReactions.ReactionFromSmarts(reaction_smarts)
+    if rxn is None:
+        raise ValueError(f"Invalid reaction SMARTS: {reaction_smarts}")
+    return rxn.GetNumReactantTemplates()
+
+
 def execute_reaction(reaction_smarts: str, reactants: list[Molecule],
                      max_products: int = 100) -> list[list[Molecule]]:
     require_rdkit()

@@ -31,15 +31,20 @@ CONSTANTS
     Reverse,      \* Curated reverse rules, see ReverseOK below.
     MaxSteps,     \* Disconnection depth bound (`max_steps`).
     MaxNodes,     \* Node budget (`max_nodes`).
+    MaxArity,     \* Widest reverse rule tried (`MAX_REVERSE_ARITY`).
     TopK,         \* Route cap (`top_k`); the loop stops at TopK * 4 routes.
     MaxFrontier   \* Model-only bound, see FrontierConstraint below.
 
 (***************************************************************************)
-(* A reverse rule is a record: applying `rule.rev` to the molecule          *)
-(* `rule.product` yields the precursor sequence `rule.precursors`.  In the  *)
-(* implementation one template can return several precursor sets for one    *)
-(* molecule, so several rules may share a product.  `rev` names the         *)
-(* template the rule came from, which is what a ReactionStep records.       *)
+(* A reverse rule is a record: applying `rule.rev` to the molecules          *)
+(* `rule.consumes` yields the precursor sequence `rule.precursors`.  In the  *)
+(* implementation one template can return several precursor sets for one     *)
+(* input, so several rules may share a `consumes`.  `rev` names the template *)
+(* the rule came from, which is what a ReactionStep records.                 *)
+(*                                                                          *)
+(* `consumes` is a sequence because a reverse template matches its reactant *)
+(* templates positionally, and it may repeat a molecule: a disconnection    *)
+(* taking two equivalents of one species has consumes = <<m, m>>.           *)
 (***************************************************************************)
 Range(s) == {s[i] : i \in 1..Len(s)}
 
@@ -52,8 +57,9 @@ Count(s, x) == Cardinality({i \in 1..Len(s) : s[i] = x})
 ReverseOK ==
     /\ IsFiniteSet(Reverse)
     /\ \A r \in Reverse :
-         /\ DOMAIN r = {"rev", "product", "precursors"}
-         /\ r.product \in Mol
+         /\ DOMAIN r = {"rev", "consumes", "precursors"}
+         /\ r.consumes # <<>>
+         /\ Range(r.consumes) \subseteq Mol
          /\ Range(r.precursors) \subseteq Mol
 
 ASSUME /\ IsFiniteSet(Mol)
@@ -62,6 +68,7 @@ ASSUME /\ IsFiniteSet(Mol)
        /\ ReverseOK
        /\ MaxSteps \in Nat \ {0}
        /\ MaxNodes \in Nat \ {0}
+       /\ MaxArity \in Nat \ {0}
        /\ TopK \in Nat \ {0}
        /\ MaxFrontier \in Nat \ {0}
 
@@ -87,6 +94,16 @@ RemoveFirst(s, x) ==
     LET idx == CHOOSE i \in 1..Len(s) : /\ s[i] = x
                                         /\ \A j \in 1..(i-1) : s[j] # x
     IN SubSeq(s, 1, idx - 1) \o SubSeq(s, idx + 1, Len(s))
+
+(* Remove one occurrence of `x` if there is one, else leave the sequence as
+   it is.  A molecule asked for more often than the frontier holds it takes
+   only what is there: the rest is surplus from the same step, which is the
+   `_without` helper's rule. *)
+RemoveOne(s, x) == IF \E i \in 1..Len(s) : s[i] = x THEN RemoveFirst(s, x) ELSE s
+
+RECURSIVE RemoveConsumed(_, _)
+RemoveConsumed(s, c) ==
+    IF c = <<>> THEN s ELSE RemoveConsumed(RemoveOne(s, Head(c)), Tail(c))
 
 (* The unresolved frontier: molecules that are not starting materials. *)
 Unresolved(s) == SelectSeq(s, LAMBDA m : m \notin Available)
@@ -163,17 +180,24 @@ DropVisited ==
 (*-------------------------------------------------------------------------*)
 Current == Head(Unresolved(Head_.frontier))
 
-(* Rules the implementation would actually enqueue a successor for: the
-   product must be the molecule under expansion, the precursor set must be
-   non-empty, and the no-op self-edge is skipped. *)
+(* Rules the implementation would actually enqueue a successor for.
+
+   The rule must consume the molecule under expansion, so that the step does
+   something about it.  Every species it consumes must be on the frontier:
+   reactant tuples are drawn from there, so a rule naming a molecule that is
+   absent can never be assembled.  Repetition inside `consumes` is fine and
+   needs no second frontier copy.  Rules wider than MaxArity are not tried,
+   and a disconnection handing back exactly what it took is skipped. *)
 Applicable ==
     { r \in Reverse :
-        /\ r.product = Current
+        /\ Len(r.consumes) <= MaxArity
+        /\ \E i \in 1..Len(r.consumes) : r.consumes[i] = Current
+        /\ Range(r.consumes) \subseteq Range(Head_.frontier)
         /\ r.precursors # <<>>
-        /\ ~(Len(r.precursors) = 1 /\ r.precursors[1] = Current) }
+        /\ MultisetKey(r.precursors) # MultisetKey(r.consumes) }
 
 Successor(r) ==
-    [ frontier |-> RemoveFirst(Head_.frontier, Current) \o r.precursors,
+    [ frontier |-> RemoveConsumed(Head_.frontier, r.consumes) \o r.precursors,
       steps    |-> Append(Head_.steps, r.rev),
       depth    |-> Head_.depth + 1 ]
 

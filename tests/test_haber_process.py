@@ -21,9 +21,9 @@ None of temperature, pressure, catalyst, equilibrium position or rate has any
 representation here. The engine applies the graph edit and reports a product,
 the same way it would for a reaction that goes to completion unaided.
 
-This file also pins a structural limit of the retrosynthesis search that this
-reaction happens to expose: a reverse template is applied to exactly one
-molecule, so a disconnection needing two copies of the target can never fire.
+This reaction also exercises a bimolecular disconnection: reversing it
+consumes two ammonia molecules at once. `synthesize` assembles reactant tuples
+up to a reverse template's arity, so that is reachable.
 """
 import pytest
 
@@ -192,30 +192,46 @@ def test_hydrogen_mapping_works_one_way_only():
     assert ChemTransEngine([HABER]).predict([N2, H2, H2, H2])
 
 
-def test_retrosynthesis_cannot_use_a_bimolecular_reverse_template():
-    """A structural limit of `synthesize`, not of this reaction.
+HABER_REVERSIBLE = ReactionTemplate(
+    name="haber_reversible",
+    reaction_smarts=HABER.reaction_smarts,
+    reversible=True,
+    reverse_smarts=AMMONIA_DECOMPOSITION.reaction_smarts,  # arity 2
+    evidence="literature",
+    confidence=0.6,
+)
 
-    The search expands one molecule at a time: it calls the reverse template
-    with exactly `[current]`, and `execute_reaction` returns nothing when the
-    template expects a different number of reactants. So a disconnection that
-    consumes two copies of the target -- here two ammonia molecules -- can
-    never fire, however well curated it is.
 
-    Any retrosynthesis that would need two equivalents of the target to come
-    together is therefore out of reach, dimerisations included.
+def test_retrosynthesis_uses_a_bimolecular_reverse_template():
+    """The disconnection consumes two ammonia molecules.
+
+    `synthesize` assembles reactant tuples up to the reverse template's
+    arity, so a reverse rule needing two molecules is reachable. The search
+    starts from a single ammonia, which is enough: two equivalents are drawn
+    from the one frontier entry, because the step that makes one makes both.
     """
-    reversible = ReactionTemplate(
-        name="haber_reversible",
-        reaction_smarts=HABER.reaction_smarts,
-        reversible=True,
-        reverse_smarts=AMMONIA_DECOMPOSITION.reaction_smarts,  # arity 2
-        evidence="literature",
-        confidence=0.6,
-    )
-    engine = ChemTransEngine([reversible])
-    # The reverse template works perfectly well when given two molecules.
-    assert ChemTransEngine([AMMONIA_DECOMPOSITION]).predict([NH3, NH3])
-    # But the retrosynthesis search only ever offers it one.
-    assert engine.synthesize(
+    engine = ChemTransEngine([HABER_REVERSIBLE])
+    routes = engine.synthesize(
         starting_materials=[N2, H2], target=NH3, max_steps=3
+    )
+    assert routes
+    route = routes[0]
+    assert route.complete
+    assert len(route.steps) == 1
+
+    step = route.steps[0]
+    assert step.template_name == "haber_reversible"
+    # Both ammonia molecules are recorded as products of the step.
+    assert [m.canonical_smiles for m in step.products] == ["N", "N"]
+    assert sorted(m.formula for m in step.reactants) == ["H2", "H2", "H2", "N2"]
+    assert {m.canonical_smiles for m in route.starting_materials} == {N2, H2}
+
+
+def test_bimolecular_disconnection_still_needs_its_starting_materials():
+    """The capability does not weaken completeness: without hydrogen there
+    is no route, because the frontier still has to resolve to the declared
+    starting materials."""
+    engine = ChemTransEngine([HABER_REVERSIBLE])
+    assert engine.synthesize(
+        starting_materials=[N2], target=NH3, max_steps=3
     ) == []

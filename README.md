@@ -158,10 +158,8 @@ and the real process is the compromise between them. The engine reports the
 forward and reverse directions identically, with nothing to say which is
 favoured.
 
-It also pins a structural limit of `synthesize` that this reaction exposes: a
-reverse template is applied to exactly one molecule, so a disconnection needing
-two copies of the target -- two ammonia molecules here -- can never fire, and
-dimerisations are out of reach retrosynthetically.
+It also exercises a bimolecular disconnection, since reversing it consumes two
+ammonia molecules at once (see below).
 
 `tests/test_contact_process.py` covers sulfuric acid, and records a different
 kind of gap from the rest. On paper `SO3 + H2O -> H2SO4` is the obvious step,
@@ -235,6 +233,29 @@ atom_inventory([parse_molecule(s) for s in lhs]) \
 A balanced inventory means the atoms match. It says nothing about charge
 balance, oxidation state, or whether the transformation is chemically real.
 
+## Multi-molecule disconnections
+
+A reverse template of arity 1 is handed the molecule being expanded. Above
+that it needs several molecules at once, because reversing a reaction that
+produced two things consumes both: reversing the Haber equilibrium consumes two
+ammonia molecules. `synthesize` assembles reactant tuples from the frontier up
+to the template's arity, so those disconnections are reachable.
+
+The semantics, each pinned in `tests/test_retrosynthesis_arity.py`:
+
+- every tuple contains the molecule being expanded, so a step always does
+  something about it;
+- repetition is allowed, which makes a two-equivalent disconnection reachable
+  from a frontier holding a single copy;
+- in that case only one frontier entry is consumed. The step that makes one
+  equivalent makes both, so the surplus is left implicit -- the search plans
+  connectivity, not stoichiometry;
+- orderings are tried, because a reaction SMARTS matches its reactant templates
+  positionally;
+- arity above `ChemTransEngine.MAX_REVERSE_ARITY` (3) is skipped. Candidate
+  tuples grow as `pool ** arity`, so this is a brake on the search rather than
+  a claim about chemistry.
+
 ## Formal specification
 
 `specs/` holds a TLA+ model of the bounded retrosynthesis search in
@@ -254,6 +275,11 @@ Checked properties:
   have resolved both;
 - `Termination` -- the search always stops, including with cyclic reverse
   rules, where it is the node budget that makes it stop.
+
+The model covers multi-molecule reverse rules too, including the arity cap.
+Its rule set was checked for reachability: the two-equivalent and
+two-distinct-molecule rules both fire, and the over-wide rule provably never
+does. Checking takes around 40 seconds.
 
 `MCRetrosynthesis.tla` is the finite instance CI checks. Its rule set is chosen
 to exercise the awkward cases (a two-fragment disconnection, a cycle, a

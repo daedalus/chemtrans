@@ -16,6 +16,14 @@
 (*                             which the multiset visited key must keep     *)
 (*   t_noop    m2 -> m2        the self-edge the implementation skips       *)
 (*   t_dead    m1 -> m5        a precursor nothing can resolve              *)
+(*                                                                          *)
+(* and three that exercise multi-molecule reverse rules:                    *)
+(*                                                                          *)
+(*   t_pair    2 m2 -> m3      two equivalents of one molecule, reachable   *)
+(*                             from a frontier holding a single copy        *)
+(*   t_mixed   m1 + m2 -> m4   two distinct molecules, so both must be on   *)
+(*                             the frontier before it can fire              *)
+(*   t_wide    m1+m2+m3+m4     arity 4, above MaxArity, never tried         *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets
 
@@ -26,13 +34,17 @@ MCTarget    == m1
 MCAvailable == {m3, m4}
 
 MCReverse ==
-    { [rev |-> "t_split",  product |-> m1, precursors |-> <<m3, m4>>],
-      [rev |-> "t_chain",  product |-> m1, precursors |-> <<m2>>],
-      [rev |-> "t_finish", product |-> m2, precursors |-> <<m3>>],
-      [rev |-> "t_cycle",  product |-> m2, precursors |-> <<m1>>],
-      [rev |-> "t_dup",    product |-> m1, precursors |-> <<m2, m2>>],
-      [rev |-> "t_noop",   product |-> m2, precursors |-> <<m2>>],
-      [rev |-> "t_dead",   product |-> m1, precursors |-> <<m5>>] }
+    { [rev |-> "t_split",  consumes |-> <<m1>>,     precursors |-> <<m3, m4>>],
+      [rev |-> "t_chain",  consumes |-> <<m1>>,     precursors |-> <<m2>>],
+      [rev |-> "t_finish", consumes |-> <<m2>>,     precursors |-> <<m3>>],
+      [rev |-> "t_cycle",  consumes |-> <<m2>>,     precursors |-> <<m1>>],
+      [rev |-> "t_dup",    consumes |-> <<m1>>,     precursors |-> <<m2, m2>>],
+      [rev |-> "t_noop",   consumes |-> <<m2>>,     precursors |-> <<m2>>],
+      [rev |-> "t_dead",   consumes |-> <<m1>>,     precursors |-> <<m5>>],
+      [rev |-> "t_pair",   consumes |-> <<m2, m2>>, precursors |-> <<m3>>],
+      [rev |-> "t_mixed",  consumes |-> <<m1, m2>>, precursors |-> <<m4>>],
+      [rev |-> "t_wide",   consumes |-> <<m1, m2, m3, m4>>,
+                           precursors |-> <<m3>>] }
 
 VARIABLES queue, routes, visited, nodes
 
@@ -42,6 +54,7 @@ INSTANCE Retrosynthesis WITH
     Available   <- MCAvailable,
     Reverse     <- MCReverse,
     MaxSteps    <- 3,
+    MaxArity    <- 3,
     MaxNodes    <- 40,
     TopK        <- 2,
     MaxFrontier <- 4
