@@ -259,6 +259,55 @@ atom_inventory([parse_molecule(s) for s in lhs]) \
 A balanced inventory means the atoms match. It says nothing about charge
 balance, oxidation state, or whether the transformation is chemically real.
 
+## Metal chelation
+
+`tests/test_metal_chelation.py` covers coordination chemistry, where the news
+is better than expected in places:
+
+- **Coordinate bonds exist.** RDKit's SMILES extension writes them as `->`,
+  and a chelation template can form them, so complexation is expressible as a
+  graph edit. Chelate rings can be written too, with ring-closure notation,
+  and conserve mass and charge.
+- **But the chelate ring is not perceived as a ring.** A bidentate chelate has
+  five atoms and five bonds -- one cycle by any count -- and RDKit reports no
+  rings and no ring bonds, because dative bonds are left out of ring
+  perception. "Chelate" means exactly the formation of that ring, so the
+  defining feature is invisible to anything that asks about rings. Covalent
+  controls confirm ring perception is otherwise fine.
+- **An ionic complex is indistinguishable from a mixture.** `[Ca+2].[EDTA4-]`
+  has the same atoms and charge as the free ion beside the free ligand, and
+  nothing says the metal is bound -- which is the difference between a
+  sequestered metal and a toxic one.
+- **Denticity, stability constants and pH dependence have no representation**,
+  and they are most of what a coordination chemist needs. Each protonation
+  state of EDTA is a separate, unlinked molecule.
+
+The mass balance check earned its keep here immediately: the obvious way to
+write a bidentate chelate names the metal twice in the product and silently
+produces two nickel atoms from one. That is now rejected.
+
+## Metal catalysis
+
+`tests/test_metal_catalysis.py` covers the Suzuki-Miyaura cycle, and it is the
+first catalyst in the suite the engine can genuinely represent. Every earlier
+one -- V2O5, iron, FeMo-co -- is heterogeneous or enzymatic, not consumed, and
+so has no place in a reaction SMARTS. A homogeneous organometallic catalyst is
+a species with bonds, and all three steps are ordinary graph edits that
+conserve mass and charge:
+
+    1 oxidative addition     Pd(0) + Ph-Br        -> Ph-Pd-Br
+    2 transmetalation        Ph-Pd-Br + Ph'B(OH)2 -> Ph-Pd-Ph' + BrB(OH)2
+    3 reductive elimination  Ph-Pd-Ph'            -> Ph-Ph' + Pd(0)
+
+Still missing is most of what makes it work: **oxidation states** (the
+Pd(0)/Pd(II) shuttle *is* the mechanism, and both are an uncharged `[Pd]`),
+**turnover** (one metal runs thousands of cycles; the engine reads it as a
+stoichiometric reagent), **ligands** (the phosphine decides rate and
+selectivity; `[Pd]` is a bare atom), and **asymmetric induction**, which is
+doubly out of reach given that templates cannot match on stereochemistry.
+Olefin metathesis is included as a second system: the metal alkylidene is
+representable.
+
 ## The Krebs cycle
 
 `tests/test_krebs_cycle.py` covers all eight steps, with coenzyme A truncated
