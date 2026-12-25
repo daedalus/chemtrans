@@ -53,7 +53,8 @@ def to_rdkit(molecule: Molecule | str):
 
 
 def validate_molecules(molecules: list[Molecule],
-                       expected_charge: int | None = None) -> ValidationReport:
+                       expected_charge: int | None = None,
+                       expected_atoms: Counter | None = None) -> ValidationReport:
     """Check a set of molecules, and optionally that it conserves charge.
 
     `expected_charge` is the total formal charge the set ought to carry --
@@ -66,10 +67,29 @@ def validate_molecules(molecules: list[Molecule],
     sanitization, because a product set on its own carries no information
     about what its charge should have been.
 
-    Conserving charge is necessary, not sufficient. A template can balance
-    charge across the arrow and still produce chemically wrong species; see
-    `tests/test_gold_chloride.py` for a worked example that passes every
-    check here.
+    `expected_atoms` is the element count the set ought to carry -- for a
+    template application, `atom_inventory` of the reactants. Pass it and the
+    two are compared, which is the only way to notice that a template has
+    conjured atoms out of nothing or quietly dropped them.
+
+    The two directions are not treated alike, because they are not alike:
+
+    - **Atoms appearing** is recorded as an error and makes the report
+      invalid. Nothing justifies it. The usual cause is RDKit satisfying an
+      open valence with implicit hydrogen, which turns NO into HNO without
+      a word (see `tests/test_birkeland_eyde.py`).
+    - **Atoms going missing** is recorded as a warning only. A template that
+      omits a spectator or a leaving group -- an unmapped halide, say -- is
+      a deliberate and common piece of curation, not a mistake, so it would
+      be wrong to call the result invalid.
+
+    `checks["atoms_conserved"]` reports the strict question either way;
+    `checks["no_atoms_created"]` is the one that governs validity.
+
+    Conserving charge and mass is necessary, not sufficient. A template can
+    balance both across the arrow and still produce chemically wrong
+    species; see `tests/test_gold_chloride.py` for a worked example that
+    passes every check here.
     """
     errors: list[str] = []
     warnings: list[str] = []
@@ -102,12 +122,38 @@ def validate_molecules(molecules: list[Molecule],
                 f"by {net_charge - expected_charge:+d}, so a counter-ion, "
                 f"leaving group or redox partner is unaccounted for."
             )
+    atom_delta: dict[str, int] | None = None
+    atoms_created: dict[str, int] = {}
+    if expected_atoms is not None and sanitized:
+        delta = Counter(atom_inventory(molecules))
+        delta.subtract(expected_atoms)
+        atom_delta = {el: n for el, n in sorted(delta.items()) if n}
+        atoms_created = {el: n for el, n in atom_delta.items() if n > 0}
+        atoms_lost = {el: -n for el, n in atom_delta.items() if n < 0}
+        checks["atoms_conserved"] = not atom_delta
+        checks["no_atoms_created"] = not atoms_created
+        if atoms_created:
+            appeared = ", ".join(f"{n} {el}" for el, n in atoms_created.items())
+            errors.append(
+                f"Atoms appeared that no reactant supplied: {appeared}. A "
+                f"template cannot create matter; the usual cause is an open "
+                f"valence being filled with implicit hydrogen."
+            )
+        if atoms_lost:
+            missing = ", ".join(f"{n} {el}" for el, n in atoms_lost.items())
+            warnings.append(
+                f"Atoms are unaccounted for in the products: {missing}. This "
+                f"is a warning, not an error: a template may legitimately "
+                f"omit a spectator or leaving group."
+            )
+
     return ValidationReport(
-        valid=sanitized and charge_conserved,
+        valid=sanitized and charge_conserved and not atoms_created,
         checks=checks,
         warnings=warnings,
         errors=errors,
         net_charge=net_charge,
+        atom_delta=atom_delta,
     )
 
 

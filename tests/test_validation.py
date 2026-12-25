@@ -3,7 +3,9 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans.chemistry import parse_molecule, validate_molecules
+from chemtrans.chemistry import (
+    atom_inventory, parse_molecule, validate_molecules,
+)
 from chemtrans.models import Molecule
 
 
@@ -102,3 +104,93 @@ def test_wildcard_atoms_warn_without_invalidating():
     report = validate_molecules(mols("*CCO"), expected_charge=0)
     assert report.valid
     assert any("Wildcard" in w for w in report.warnings)
+
+
+# ==========================================================================
+# Mass balance
+# ==========================================================================
+
+def test_without_expected_atoms_nothing_is_checked():
+    """A product set on its own says nothing about which atoms it should
+    have contained, so the check is opt-in, as the charge check is."""
+    report = validate_molecules([parse_molecule("CCO")])
+    assert report.atom_delta is None
+    assert "atoms_conserved" not in report.checks
+    assert report.valid
+
+
+def test_a_balanced_set_conserves_atoms():
+    reactants = [parse_molecule("CC(=O)O"), parse_molecule("CCO")]
+    products = [parse_molecule("CCOC(C)=O"), parse_molecule("O")]
+    report = validate_molecules(
+        products, expected_atoms=atom_inventory(reactants))
+    assert report.valid
+    assert report.atom_delta == {}
+    assert report.checks["atoms_conserved"] is True
+    assert report.checks["no_atoms_created"] is True
+
+
+def test_atoms_appearing_is_an_error():
+    """Nothing justifies matter being created."""
+    report = validate_molecules(
+        [parse_molecule("N=O"), parse_molecule("N=O")],
+        expected_atoms=atom_inventory([parse_molecule("N#N"),
+                                       parse_molecule("O=O")]))
+    assert not report.valid
+    assert report.atom_delta == {"H": 2}
+    assert report.checks["no_atoms_created"] is False
+    assert any("no reactant supplied" in e for e in report.errors)
+    assert report.warnings == [] or all(
+        "unaccounted" not in w for w in report.warnings)
+
+
+def test_atoms_going_missing_is_only_a_warning():
+    """A template that omits a spectator or leaving group -- here the
+    halide of a Williamson ether synthesis -- is ordinary curation, not a
+    defect, so the report stays valid and says so in a warning."""
+    reactants = [parse_molecule("CC[O-]"), parse_molecule("CI")]
+    report = validate_molecules(
+        [parse_molecule("CCOC")], expected_atoms=atom_inventory(reactants))
+    assert report.valid                       # not an error
+    assert report.checks["atoms_conserved"] is False
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {"I": -1}
+    assert any("unaccounted for" in w for w in report.warnings)
+    assert report.errors == []
+
+
+def test_atoms_can_be_both_gained_and_lost():
+    reactants = [parse_molecule("CI")]       # CH3I
+    report = validate_molecules(
+        [parse_molecule("CO")],              # CH3OH: loses I, gains O and H
+        expected_atoms=atom_inventory(reactants))
+    assert report.atom_delta == {"H": 1, "I": -1, "O": 1}
+    assert not report.valid                   # the gain is fatal
+    assert any("unaccounted for" in w for w in report.warnings)
+    assert any("no reactant supplied" in e for e in report.errors)
+
+
+def test_the_delta_is_unknown_when_sanitization_fails():
+    """As with charge, a set that will not sanitize cannot be counted, so
+    no mass-balance verdict is claimed rather than a wrong one."""
+    broken = Molecule(input_smiles="!!bogus!!", canonical_smiles="!!bogus!!")
+    report = validate_molecules(
+        [broken], expected_atoms=atom_inventory([parse_molecule("CCO")]))
+    assert not report.valid
+    assert report.atom_delta is None
+    assert "atoms_conserved" not in report.checks
+    assert "no_atoms_created" not in report.checks
+
+
+def test_mass_balance_is_necessary_not_sufficient():
+    """Conserving every atom says nothing about whether the arrangement is
+    chemically sensible; the gold chloride case still passes."""
+    reactants = [parse_molecule("CCO")]      # ethanol
+    report = validate_molecules(
+        [parse_molecule("COC")],             # dimethyl ether, also C2H6O
+        expected_atoms=atom_inventory(reactants))
+    assert report.atom_delta == {}
+    assert report.valid
+    # Every atom accounted for, and the "transformation" is still nonsense.
+    assert parse_molecule("CCO").canonical_smiles != \
+        parse_molecule("COC").canonical_smiles

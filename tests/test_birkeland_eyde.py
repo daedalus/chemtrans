@@ -158,14 +158,11 @@ def test_the_zeldovich_chain_runs_through_atomic_radicals():
 # Mass balance is not checked
 # ==========================================================================
 
-def test_a_template_can_invent_atoms_and_still_be_reported_valid():
-    """The sharpest limitation in this file.
-
-    Written the obvious way, without [NH0:], the arc template produces two
-    HNO from N2 and O2 -- two hydrogen atoms conjured from a feedstock that
-    contains none. `validate_molecules` reports `valid=True`, because it
-    checks sanitization and charge and nothing else. No check compares the
-    reactant atoms with the product atoms.
+def test_inventing_atoms_is_caught_by_the_mass_balance_check():
+    """Written the obvious way, without [NH0:], the arc template produces
+    two HNO from N2 and O2 -- two hydrogen atoms conjured from a feedstock
+    that contains none. `validate_molecules` compares the product atoms
+    against the reactants' and rejects it.
     """
     naive = ReactionTemplate(
         name="arc_without_h0",
@@ -180,16 +177,21 @@ def test_a_template_can_invent_atoms_and_still_be_reported_valid():
     assert products == {"N": 2, "O": 2, "H": 2}     # two hydrogens from nowhere
     assert reactants != products
 
-    # And none of that is caught.
-    assert prediction.validation.valid
-    assert prediction.validation.errors == []
-    assert "mass_balance" not in prediction.validation.checks
-    assert "atoms_conserved" not in prediction.validation.checks
+    # And it is caught.
+    report = prediction.validation
+    assert not report.valid
+    assert report.atom_delta == {"H": 2}
+    assert report.checks["atoms_conserved"] is False
+    assert report.checks["no_atoms_created"] is False
+    assert any("no reactant supplied" in e for e in report.errors)
+    # Charge alone would have waved it through.
+    assert report.checks["charge_conserved"] is True
 
 
-def test_atom_inventory_would_have_caught_it():
-    """The tool to catch the above exists; nothing wires it into validation."""
+def test_atom_inventory_underpins_the_check():
+    """The comparison the check performs, done by hand."""
     assert inventory(N2, O2) != inventory("N=O", "N=O")
+    assert inventory(N2, O2) == inventory(NO, NO)
 
 
 # ==========================================================================

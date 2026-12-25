@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from collections import deque
 from itertools import product
-from .chemistry import parse_molecule, execute_reaction, validate_molecules
+from .chemistry import (
+    atom_inventory, execute_reaction, parse_molecule, validate_molecules,
+)
 from .models import (
     Molecule, ReactionTemplate, ProductPrediction, SynthesisRoute, ReactionStep,
 )
@@ -61,6 +63,9 @@ class ChemTransEngine:
         reactant_charge = sum(
             0 if m.formal_charge is None else m.formal_charge for m in molecules
         )
+        # Likewise the element counts: a product set cannot say on its own
+        # which atoms it ought to have contained.
+        reactant_atoms = atom_inventory(molecules)
         predictions: list[ProductPrediction] = []
         for template in self._templates.values():
             try:
@@ -69,7 +74,9 @@ class ChemTransEngine:
                 continue
             for products in product_sets:
                 validation = validate_molecules(
-                    products, expected_charge=reactant_charge
+                    products,
+                    expected_charge=reactant_charge,
+                    expected_atoms=reactant_atoms,
                 )
                 predictions.append(ProductPrediction(
                     products=products,

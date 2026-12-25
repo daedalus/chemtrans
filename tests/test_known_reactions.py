@@ -82,15 +82,30 @@ ESTER_HYDROLYSIS = ReactionTemplate(
     confidence=0.6,
 )
 
+# The reductant is written out. An earlier version left the hydride source
+# implicit, so the two hydrogens of the product came from nowhere; the mass
+# balance check now rejects that, and KETONE_REDUCTION_IMPLICIT_HYDRIDE below
+# keeps it as a worked example.
 KETONE_REDUCTION = ReactionTemplate(
     name="ketone_reduction",
-    reaction_smarts="[C:1][C:2](=[O:3])[C:4]>>[C:1][CH1:2]([OH:3])[C:4]",
+    reaction_smarts="[C:1][C:2](=[O:3])[C:4].[H:5][H:6]"
+                    ">>[C:1][C:2]([H:5])([O:3][H:6])[C:4]",
     reaction_class="reduction",
     reversible=True,
     reverse_smarts="[C:1][CH1:2]([OH:3])[C:4]>>[C:1][C:2](=[O:3])[C:4]",
     evidence="literature",
     confidence=0.5,
-    notes="Hydride source is implicit; stereochemistry is not modelled.",
+    notes="Stereochemistry is not modelled.",
+)
+
+KETONE_REDUCTION_IMPLICIT_HYDRIDE = ReactionTemplate(
+    name="ketone_reduction_implicit_hydride",
+    reaction_smarts="[C:1][C:2](=[O:3])[C:4]>>[C:1][CH1:2]([OH:3])[C:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    notes="Not usable: the hydride source is implicit, so the product's two "
+          "hydrogens have no origin.",
 )
 
 IMINE_FORMATION = ReactionTemplate(
@@ -234,7 +249,7 @@ KNOWN_REACTIONS = [
         id="ethyl_acetate+water->acetic_acid+ethanol",
     ),
     pytest.param(
-        KETONE_REDUCTION, ["CC(C)=O"], {"CC(C)O"},
+        KETONE_REDUCTION, ["CC(C)=O", "[H][H]"], {"CC(C)O"},
         id="acetone->isopropanol",
     ),
     pytest.param(
@@ -512,3 +527,25 @@ def test_conditions_are_never_invented():
     engine = ChemTransEngine([FISCHER_ESTERIFICATION])
     for prediction in engine.predict(["CC(=O)O", "CCO"]):
         assert prediction.conditions == {}
+
+
+def test_implicit_hydride_source_is_caught_by_the_mass_balance_check():
+    """A reduction whose reductant is not written produces two hydrogens
+    from nothing. The template's own notes used to admit this in prose; the
+    check now makes it machine-visible."""
+    engine = ChemTransEngine([KETONE_REDUCTION_IMPLICIT_HYDRIDE])
+    prediction = engine.predict(["CC(C)=O"], top_k=1)[0]
+    report = prediction.validation
+    assert not report.valid
+    assert report.atom_delta == {"H": 2}
+    assert report.checks["no_atoms_created"] is False
+    assert any("no reactant supplied" in e for e in report.errors)
+
+
+def test_the_balanced_reduction_passes():
+    """With H2 written out, the same transformation conserves mass."""
+    engine = ChemTransEngine([KETONE_REDUCTION])
+    prediction = engine.predict(["CC(C)=O", "[H][H]"], top_k=1)[0]
+    assert prediction.validation.valid
+    assert prediction.validation.atom_delta == {}
+    assert {m.canonical_smiles for m in prediction.products} == {"CC(C)O"}

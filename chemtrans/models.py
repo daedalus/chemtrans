@@ -47,6 +47,11 @@ class ValidationReport:
     #: Total formal charge of the molecules examined, or None if one of them
     #: could not be sanitized and the total is therefore unknown.
     net_charge: int | None = None
+    #: Element counts of the molecules examined minus the counts expected,
+    #: keeping only non-zero entries: positive means atoms appeared,
+    #: negative means atoms went missing. None when no expectation was
+    #: supplied, or when sanitization failed and the counts are unknowable.
+    atom_delta: dict[str, int] | None = None
 
 
 @dataclass

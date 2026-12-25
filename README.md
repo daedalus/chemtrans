@@ -189,6 +189,32 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## Validation: mass balance
+
+`validate_molecules` compares the product atoms against the reactants'
+(`expected_atoms`, which `predict` supplies from `atom_inventory`). The two
+directions are deliberately not treated alike:
+
+- **Atoms appearing** is an error and makes the report invalid. Nothing
+  justifies creating matter. The usual cause is RDKit filling an open valence
+  with implicit hydrogen, which turns NO into HNO without a word.
+- **Atoms going missing** is a warning only. A template that omits a spectator
+  or leaving group -- an unmapped halide, say -- is deliberate curation, not a
+  defect.
+
+`checks["atoms_conserved"]` reports the strict question; the narrower
+`checks["no_atoms_created"]` governs validity. `ValidationReport.atom_delta`
+gives the element-by-element difference, positive for appeared and negative
+for missing, or `None` when sanitization failed and the counts are unknowable.
+
+Turning this on caught a real defect in this repo's own templates: the ketone
+reduction left its hydride source implicit, so the product's two hydrogens
+came from nowhere. Its notes had admitted as much in prose. The template now
+writes H2 out, and the implicit-hydride form is kept as a worked example.
+
+Mass balance is necessary, not sufficient: ethanol "becoming" dimethyl ether
+conserves every atom and is still nonsense.
+
 ## Validation and charge
 
 `validate_molecules` parses and sanitizes each molecule, and reports the set's
@@ -277,11 +303,9 @@ why:
   chain all carry unpaired electrons. RDKit satisfies an open valence with
   implicit hydrogen unless told not to, so `[NH0:]` is load-bearing in every
   template here. Written the obvious way, the arc gives HNO where it meant NO.
-- **Mass balance is never checked.** That substitution invents two hydrogen
-  atoms from a feedstock containing none, and `validate_molecules` still
-  returns `valid=True` -- it checks sanitization and charge, and nothing
-  compares reactant atoms with product atoms. `atom_inventory` would catch it;
-  nothing calls it. This is the sharpest gap found so far.
+- **Mass balance is now checked**, and this is the case that prompted it:
+  the substitution invents two hydrogen atoms from a feedstock containing
+  none, and is rejected. See "Validation" below.
 - **`N=O` is nitroxyl, not nitric oxide**, silently. And NO2's textbook
   spellings (`O=[N]=O`, `[N](=O)=O`) are both rejected: it must be written
   charge-separated.
