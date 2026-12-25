@@ -94,16 +94,24 @@ def test_complexation_gives_the_right_aurate_connectivity():
     assert predictions[0].products[0].formula == "AuCl4-"
 
 
-def test_complexation_template_omits_the_oxidant_entirely():
+def test_complexation_template_is_caught_by_the_charge_check():
     """The template balances no electrons: four neutral HCl and one neutral Au
     become a single anion, with the missing oxidant and protons unrepresented.
-    The engine reports this as a valid product set, because graph sanitization
-    is all `validate_molecules` does."""
+
+    Charge conservation catches exactly this. The product set is reported
+    invalid, with the shortfall named, even though every species sanitizes.
+    """
     engine = ChemTransEngine([GOLD_CHLORIDE_COMPLEXATION])
     prediction = engine.predict(["[Au]", "Cl", "Cl", "Cl", "Cl"])[0]
-    assert prediction.validation.valid
+
     assert prediction.products[0].formal_charge == -1
-    # Nothing in the result mentions the redox gap; only the generic warning.
+    assert prediction.validation.net_charge == -1
+    assert prediction.validation.checks["rdkit_parse_and_sanitize"] is True
+    assert prediction.validation.checks["charge_conserved"] is False
+    assert not prediction.validation.valid
+    assert any("-1" in e and "unaccounted for" in e
+               for e in prediction.validation.errors)
+    # The prediction is still returned, not suppressed: the engine reports.
     assert any("hypothesis" in w for w in prediction.warnings)
 
 
@@ -117,8 +125,11 @@ def test_sanitization_success_does_not_mean_chemically_correct():
     a protonated nitrosyl cation and a hydroxide, rather than neutral ClNO
     and water. Every product sanitizes, so `validation.valid` is True.
 
-    This is the sharpest limitation in the file: `valid=True` means "RDKit
-    could parse and sanitize this graph", not "this is real chemistry".
+    This is the sharpest limitation in the file, and it survives the charge
+    check: the broken set is a cation plus an anion, so its net charge is
+    zero and matches the neutral reactants. Charge conservation is necessary
+    but not sufficient, and `valid=True` still means only "RDKit could
+    sanitize these graphs and the totals add up", not "this is real".
     """
     engine = ChemTransEngine([ReactionTemplate(
         name="aqua_regia_formation_attempt",
@@ -138,6 +149,9 @@ def test_sanitization_success_does_not_mean_chemically_correct():
     assert "O=NCl" not in products, "unexpectedly produced neutral ClNO"
     # Charge-broken species, accepted as valid.
     assert products == {"O=[NH+]Cl", "ClCl", "O", "[OH-]"}
+    # Cation and anion cancel, so the charge check is satisfied.
+    assert predictions[0].validation.net_charge == 0
+    assert predictions[0].validation.checks["charge_conserved"] is True
     assert predictions[0].validation.valid
     assert predictions[0].validation.errors == []
 

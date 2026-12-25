@@ -93,6 +93,115 @@ KETONE_REDUCTION = ReactionTemplate(
     notes="Hydride source is implicit; stereochemistry is not modelled.",
 )
 
+IMINE_FORMATION = ReactionTemplate(
+    name="imine_formation",
+    reaction_smarts="[C:1]=[O:2].[NH2:3][C:4]>>[C:1]=[N:3][C:4].[OH2:2]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.5,
+    notes="Schiff base. Acid catalysis and the carbinolamine step are absent.",
+)
+
+ACETAL_FORMATION = ReactionTemplate(
+    name="acetal_formation",
+    reaction_smarts="[C:1]=[O:2].[OH1:3][C:4].[OH1:5][C:6]"
+                    ">>[C:1]([O:3][C:4])[O:5][C:6].[OH2:2]",
+    reaction_class="protection",
+    evidence="literature",
+    confidence=0.5,
+    notes="Both alcohol equivalents must be supplied; the hemiacetal is skipped.",
+)
+
+ALKENE_HYDROGENATION = ReactionTemplate(
+    name="alkene_hydrogenation",
+    # H2 must be given as [H][H]: the hydrogens have to be graph nodes for
+    # the mapped hydrogens in this template to match anything.
+    reaction_smarts="[C:1]=[C:2].[H:3][H:4]>>[H:3][C:1][C:2][H:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    notes="Catalyst and syn addition are not represented.",
+)
+
+ALKENE_BROMINATION = ReactionTemplate(
+    name="alkene_bromination",
+    reaction_smarts="[C:1]=[C:2].[Br:3][Br:4]>>[Br:3][C:1][C:2][Br:4]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.6,
+    notes="Anti addition via the bromonium ion is not modelled.",
+)
+
+MARKOVNIKOV_HYDRATION = ReactionTemplate(
+    name="markovnikov_hydration",
+    reaction_smarts="[CH2:1]=[C:2].[OH2:3]>>[CH3:1][C:2][OH:3]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.5,
+    notes="Regiochemistry is baked into the SMARTS, not derived.",
+)
+
+PRIMARY_ALCOHOL_OXIDATION = ReactionTemplate(
+    name="primary_alcohol_oxidation",
+    reaction_smarts="[CH2:1][OH:2]>>[CH1:1]=[O:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.5,
+    notes="Stops at the aldehyde by construction; over-oxidation to the acid "
+          "is a separate template, and the oxidant is not represented.",
+)
+
+FRIEDEL_CRAFTS_ACYLATION = ReactionTemplate(
+    name="friedel_crafts_acylation",
+    reaction_smarts="[cH:1].[C:2](=[O:3])[Cl]>>[c:1][C:2]=[O:3]",
+    reaction_class="electrophilic_aromatic_substitution",
+    evidence="literature",
+    confidence=0.5,
+    notes="Lewis acid is absent, and directing effects are not modelled.",
+)
+
+PEPTIDE_BOND_FORMATION = ReactionTemplate(
+    name="peptide_bond_formation",
+    reaction_smarts="[C:1](=[O:2])[OH:3].[NH2:4][C:5]>>[C:1](=[O:2])[NH:4][C:5].[OH2:3]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.4,
+    notes="Same disconnection as amide formation. With two bifunctional amino "
+          "acids it has no sense of which end should react.",
+)
+
+# --- Reactions of charged species -----------------------------------------
+# These matter because they exercise charge conservation at a non-zero total.
+
+SN2_CYANIDE = ReactionTemplate(
+    name="sn2_cyanide_displacement",
+    # The bromide leaves as an ion and is written out, so charge balances.
+    reaction_smarts="[C:1][Br:2].[C-:3]#[N:4]>>[C:1][C+0:3]#[N:4].[Br-:2]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.6,
+    notes="The product carbon must be given +0 explicitly, or RDKit carries "
+          "the cyanide's negative charge into the nitrile.",
+)
+
+SAPONIFICATION = ReactionTemplate(
+    name="saponification",
+    reaction_smarts="[C:1](=[O:2])[O:3][C:4].[OH-:5]>>[C:1](=[O:2])[O-:5].[OH1:3][C:4]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.6,
+    notes="Irreversible in practice because the carboxylate is deprotonated.",
+)
+
+ACID_BASE_NEUTRALIZATION = ReactionTemplate(
+    name="acid_base_neutralization",
+    reaction_smarts="[C:1](=[O:2])[OH:3].[OH-:4]>>[C:1](=[O:2])[O-:3].[OH2+0:4]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="The water oxygen needs +0 explicitly, or it stays hydroxide.",
+)
+
 
 # --------------------------------------------------------------------------
 # Forward enumeration
@@ -127,6 +236,51 @@ KNOWN_REACTIONS = [
     pytest.param(
         KETONE_REDUCTION, ["CC(C)=O"], {"CC(C)O"},
         id="acetone->isopropanol",
+    ),
+    pytest.param(
+        IMINE_FORMATION, ["CC=O", "CN"], {"CC=NC", "O"},
+        id="acetaldehyde+methylamine->imine",
+    ),
+    pytest.param(
+        ACETAL_FORMATION, ["CC=O", "CO", "CO"], {"COC(C)OC", "O"},
+        id="acetaldehyde+2_methanol->dimethyl_acetal",
+    ),
+    pytest.param(
+        ALKENE_HYDROGENATION, ["C=C", "[H][H]"], {"CC"},
+        id="ethene+H2->ethane",
+    ),
+    pytest.param(
+        ALKENE_BROMINATION, ["C=C", "BrBr"], {"BrCCBr"},
+        id="ethene+Br2->1,2-dibromoethane",
+    ),
+    pytest.param(
+        MARKOVNIKOV_HYDRATION, ["CC=C", "O"], {"CC(C)O"},
+        id="propene+water->propan-2-ol",
+    ),
+    pytest.param(
+        PRIMARY_ALCOHOL_OXIDATION, ["CCO"], {"CC=O"},
+        id="ethanol->acetaldehyde",
+    ),
+    pytest.param(
+        FRIEDEL_CRAFTS_ACYLATION, ["c1ccccc1", "CC(=O)Cl"], {"CC(=O)c1ccccc1"},
+        id="benzene+acetyl_chloride->acetophenone",
+    ),
+    pytest.param(
+        PEPTIDE_BOND_FORMATION, ["NCC(=O)O", "CC(N)C(=O)O"],
+        {"CC(NC(=O)CN)C(=O)O", "O"},
+        id="glycine+alanine->Gly-Ala",
+    ),
+    pytest.param(
+        SN2_CYANIDE, ["CBr", "[C-]#N"], {"CC#N", "[Br-]"},
+        id="bromomethane+cyanide->acetonitrile+bromide",
+    ),
+    pytest.param(
+        SAPONIFICATION, ["CC(=O)OCC", "[OH-]"], {"CC(=O)[O-]", "CCO"},
+        id="ethyl_acetate+hydroxide->acetate+ethanol",
+    ),
+    pytest.param(
+        ACID_BASE_NEUTRALIZATION, ["CC(=O)O", "[OH-]"], {"CC(=O)[O-]", "O"},
+        id="acetic_acid+hydroxide->acetate+water",
     ),
 ]
 
@@ -170,6 +324,54 @@ def test_wrong_arity_is_rejected_not_guessed():
     """A two-reactant template given one reactant yields nothing."""
     engine = ChemTransEngine([FISCHER_ESTERIFICATION])
     assert engine.predict(["CC(=O)O"]) == []
+
+
+# --------------------------------------------------------------------------
+# Charge conservation
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "template,reactants,charge",
+    [
+        pytest.param(SN2_CYANIDE, ["CBr", "[C-]#N"], -1, id="sn2_cyanide"),
+        pytest.param(SAPONIFICATION, ["CC(=O)OCC", "[OH-]"], -1, id="saponification"),
+        pytest.param(ACID_BASE_NEUTRALIZATION, ["CC(=O)O", "[OH-]"], -1,
+                     id="neutralization"),
+        pytest.param(FISCHER_ESTERIFICATION, ["CC(=O)O", "CCO"], 0, id="neutral_case"),
+    ],
+)
+def test_ionic_reactions_conserve_charge(template, reactants, charge):
+    """Charge is carried across the arrow, at a non-zero total where the
+    reaction involves ions."""
+    engine = ChemTransEngine([template])
+    for prediction in engine.predict(reactants):
+        assert prediction.validation.net_charge == charge
+        assert prediction.validation.checks["charge_conserved"] is True
+        assert prediction.validation.valid
+
+
+def test_dropped_counter_ion_is_caught():
+    """A template that looks reasonable but lets the bromide vanish.
+
+    Displacing bromide with cyanide is correct chemistry, but if the leaving
+    group is not written out the product set goes from -1 to 0. Nothing about
+    the remaining species is malformed -- acetonitrile sanitizes perfectly --
+    so only the charge check can catch this.
+    """
+    incomplete = ReactionTemplate(
+        name="sn2_cyanide_dropping_the_bromide",
+        reaction_smarts="[C:1][Br].[C-:3]#[N:4]>>[C:1][C+0:3]#[N:4]",
+        evidence="hypothesis",
+        confidence=0.1,
+    )
+    prediction = ChemTransEngine([incomplete]).predict(["CBr", "[C-]#N"])[0]
+
+    assert [m.canonical_smiles for m in prediction.products] == ["CC#N"]
+    assert prediction.validation.checks["rdkit_parse_and_sanitize"] is True
+    assert prediction.validation.checks["charge_conserved"] is False
+    assert not prediction.validation.valid
+    assert prediction.validation.net_charge == 0
+    assert any("+1" in e for e in prediction.validation.errors)
 
 
 # --------------------------------------------------------------------------

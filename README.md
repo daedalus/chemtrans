@@ -106,12 +106,25 @@ the CLI, in `.github/workflows/tests.yml`.
 
 ## Known-reaction tests
 
-`tests/test_known_reactions.py` checks the engine against textbook organic
-reactions -- Fischer esterification, amide condensation, Diels-Alder, Williamson
-ether synthesis, Suzuki coupling, ester hydrolysis and ketone reduction -- in
+`tests/test_known_reactions.py` checks the engine against textbook reactions in
 both the forward and, where a reverse template is curated, the retrosynthetic
 direction. Expected products were confirmed against RDKit, not asserted from
-memory.
+memory. Currently covered:
+
+| | |
+|---|---|
+| Fischer esterification | Amide condensation |
+| Diels-Alder cycloaddition | Williamson ether synthesis |
+| Suzuki coupling | Ester hydrolysis |
+| Ketone reduction | Primary alcohol oxidation |
+| Imine (Schiff base) formation | Acetal formation |
+| Alkene hydrogenation | Alkene bromination |
+| Markovnikov hydration | Friedel-Crafts acylation |
+| Peptide bond formation | SN2 cyanide displacement |
+| Saponification | Acid-base neutralization |
+
+The last four involve ions, which is deliberate: they exercise charge
+conservation at a non-zero total.
 
 `tests/test_gold_chloride.py` covers gold chloride chemistry, as a deliberate
 stress test of chemistry this engine is *not* built for. Dissolving gold in
@@ -121,13 +134,39 @@ product's connectivity.
 
 Both files end with tests that pin down limitations rather than hide them:
 regioselectivity is not modelled, a graph match does not imply feasibility, and
-notably `validation.valid` means only that RDKit could sanitize the graph -- a
-charge-broken product set passes it. One further limitation is recorded there
-as an executable test:
+two further limitations are recorded as executable tests:
 
 - Templates that map hydrogen atoms never match, because the parser keeps
   hydrogens implicit and the engine does not add them. Proton transfers are out
   of reach for the current template format.
+- Charge conservation is necessary but not sufficient. A template can balance
+  charge across the arrow and still produce nonsense; the worked example in
+  `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
+  hydroxide whose charges cancel, and passes every check the engine has.
+
+## Validation and charge
+
+`validate_molecules` parses and sanitizes each molecule, and reports the set's
+total formal charge as `net_charge`. Given an `expected_charge` it also checks
+that the set carries it, recording `checks["charge_conserved"]` and failing the
+report with a specific error when it does not. `ChemTransEngine.predict` passes
+the reactants' total charge automatically, so a template that turns neutral
+reactants into an ion is reported invalid:
+
+```python
+# [Au] + 4 HCl -> [AuCl4]-  : neutral reactants, anionic product
+prediction.validation.net_charge                  # -1
+prediction.validation.checks["charge_conserved"]  # False
+prediction.validation.valid                       # False
+```
+
+That is usually a template with a counter-ion, leaving group or redox partner
+missing -- writing the bromide out of an SN2 displacement, for instance, is the
+difference between a report that passes and one that does not. Predictions that
+fail are still returned rather than suppressed: the engine reports.
+
+If a molecule cannot be sanitized the total is unknowable, so `net_charge` is
+`None` and no charge verdict is claimed.
 
 ## Atom accounting
 

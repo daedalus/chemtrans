@@ -44,6 +44,9 @@ class ValidationReport:
     checks: dict[str, bool] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    #: Total formal charge of the molecules examined, or None if one of them
+    #: could not be sanitized and the total is therefore unknown.
+    net_charge: int | None = None
 
 
 @dataclass

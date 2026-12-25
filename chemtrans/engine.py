@@ -46,6 +46,12 @@ class ChemTransEngine:
         if top_k < 1:
             raise ValueError("top_k must be >= 1")
         molecules = [parse_molecule(s) for s in reactants]
+        # A template application must not change total formal charge. Carry
+        # the reactants' charge through so the product set can be checked
+        # against it; the products alone say nothing about what it should be.
+        reactant_charge = sum(
+            0 if m.formal_charge is None else m.formal_charge for m in molecules
+        )
         predictions: list[ProductPrediction] = []
         for template in self._templates.values():
             try:
@@ -53,7 +59,9 @@ class ChemTransEngine:
             except Exception:
                 continue
             for products in product_sets:
-                validation = validate_molecules(products)
+                validation = validate_molecules(
+                    products, expected_charge=reactant_charge
+                )
                 predictions.append(ProductPrediction(
                     products=products,
                     template_name=template.name,

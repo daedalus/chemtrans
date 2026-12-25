@@ -52,24 +52,62 @@ def to_rdkit(molecule: Molecule | str):
     return mol
 
 
-def validate_molecules(molecules: list[Molecule]) -> ValidationReport:
+def validate_molecules(molecules: list[Molecule],
+                       expected_charge: int | None = None) -> ValidationReport:
+    """Check a set of molecules, and optionally that it conserves charge.
+
+    `expected_charge` is the total formal charge the set ought to carry --
+    for a template application, the total formal charge of the reactants.
+    Pass it and a mismatch is recorded as an error and makes the report
+    invalid: a template that turns neutral reactants into an ion has dropped
+    a counter-ion, a leaving group or a redox partner.
+
+    Without `expected_charge` nothing is checked but parsing and
+    sanitization, because a product set on its own carries no information
+    about what its charge should have been.
+
+    Conserving charge is necessary, not sufficient. A template can balance
+    charge across the arrow and still produce chemically wrong species; see
+    `tests/test_gold_chloride.py` for a worked example that passes every
+    check here.
+    """
     errors: list[str] = []
     warnings: list[str] = []
     sanitized = True
+    net_charge: int | None = 0
     for item in molecules:
         try:
             mol = to_rdkit(item)
             Chem.SanitizeMol(mol)
         except Exception as exc:
             sanitized = False
+            # The total is now unknowable; stop accumulating it.
+            net_charge = None
             errors.append(f"{item.input_smiles}: {exc}")
+            continue
+        if net_charge is not None:
+            net_charge += sum(a.GetFormalCharge() for a in mol.GetAtoms())
     if any("*" in m.canonical_smiles for m in molecules):
         warnings.append("Wildcard atoms are present; chemical identity is underspecified.")
+
+    checks = {"rdkit_parse_and_sanitize": sanitized}
+    charge_conserved = True
+    if expected_charge is not None and net_charge is not None:
+        charge_conserved = net_charge == expected_charge
+        checks["charge_conserved"] = charge_conserved
+        if not charge_conserved:
+            errors.append(
+                f"Net formal charge {net_charge:+d} does not match the expected "
+                f"{expected_charge:+d}; the transformation changes total charge "
+                f"by {net_charge - expected_charge:+d}, so a counter-ion, "
+                f"leaving group or redox partner is unaccounted for."
+            )
     return ValidationReport(
-        valid=sanitized,
-        checks={"rdkit_parse_and_sanitize": sanitized},
+        valid=sanitized and charge_conserved,
+        checks=checks,
         warnings=warnings,
         errors=errors,
+        net_charge=net_charge,
     )
 
 
