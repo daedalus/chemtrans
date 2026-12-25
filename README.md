@@ -233,6 +233,37 @@ atom_inventory([parse_molecule(s) for s in lhs]) \
 A balanced inventory means the atoms match. It says nothing about charge
 balance, oxidation state, or whether the transformation is chemically real.
 
+## Biological nitrogen fixation
+
+`tests/test_nitrogenase.py` covers nitrogenase, the same net transformation as
+Haber-Bosch at ambient temperature and pressure:
+
+    N2 + 8 H+ + 8 e- + 16 ATP  ->  2 NH3 + H2 + 16 ADP + 16 Pi
+
+Three things sit outside what a reaction SMARTS can hold:
+
+- **Eight electrons, not six.** Reducing N2 to two ammonia needs six; the
+  enzyme uses eight and the surplus pair leaves as H2. That H2 is obligatory,
+  a mechanistic requirement rather than an inefficiency, so a model that omits
+  it has quietly become Haber-Bosch. The template uses four H2 where Haber
+  uses three.
+- **Electrons cannot be written** (see the electrolysis section). What is new
+  here is the payoff: write the real stoichiometry, leave the electrons out,
+  and the charge check rejects it with an error whose magnitude is exactly the
+  eight missing electrons. The atoms balance perfectly, so atom accounting
+  alone would have passed it -- which is why both checks exist.
+- **ATP coupling.** ATP, ADP and phosphate are all representable, and ATP
+  hydrolysis is a writable reaction that balances. But nothing ties it to the
+  nitrogen reduction: the engine has no notion of one reaction driving
+  another, and "16 ATP per N2" survives only as unchecked free text. The
+  hydrolysis template also matches both phosphoanhydride bonds, offering
+  AMP + pyrophosphate alongside ADP + Pi, with no way to say which the enzyme
+  does.
+
+The FeMo cofactor is a Fe7MoS9C cluster with homocitrate. Writing something
+that merely looks like one sanitizes without complaint, since the engine
+checks valence, not chemical sense.
+
 ## Enzyme-catalysed reactions
 
 `tests/test_enzyme_reactions.py` covers four reactions, one per EC class the
