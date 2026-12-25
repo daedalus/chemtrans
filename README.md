@@ -149,6 +149,20 @@ electrons and the charge check rejects it, with the size of the imbalance equal
 to the number of electrons missing. The anode half-reaction comes out at +4 and
 needs four; the cathode at -2 and needs two.
 
+`tests/test_haber_process.py` covers ammonia synthesis, an equilibrium handled
+by an engine with no concept of equilibrium. Everything that makes Haber-Bosch
+what it is sits outside a graph edit: single-pass conversion is about 15% and
+the process depends on recycle; the reaction is exothermic so low temperature
+favours ammonia, while the 941 kJ/mol N#N bond needs high temperature for rate,
+and the real process is the compromise between them. The engine reports the
+forward and reverse directions identically, with nothing to say which is
+favoured.
+
+It also pins a structural limit of `synthesize` that this reaction exposes: a
+reverse template is applied to exactly one molecule, so a disconnection needing
+two copies of the target -- two ammonia molecules here -- can never fire, and
+dimerisations are out of reach retrosynthetically.
+
 `tests/test_gold_chloride.py` covers gold chloride chemistry, as a deliberate
 stress test of chemistry this engine is *not* built for. Dissolving gold in
 aqua regia is a four-electron redox process, and a reaction SMARTS is a graph

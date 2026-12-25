@@ -1,0 +1,221 @@
+"""The Haber-Bosch process: an equilibrium, modelled by something with no
+concept of equilibrium.
+
+    N2 + 3 H2  <->  2 NH3        dH = -92 kJ/mol, 4 mol -> 2 mol
+
+The chemistry that matters here is entirely in the things a reaction SMARTS
+cannot hold:
+
+- It is an *equilibrium*, not a conversion. Single-pass conversion is on the
+  order of 15%, and the process works industrially by recycling unreacted
+  syngas, not by driving the reaction to completion.
+- It is run against itself. The reaction is exothermic, so low temperature
+  favours ammonia at equilibrium, but the N#N bond is about 941 kJ/mol and
+  needs high temperature to break at any useful rate. Haber-Bosch is the
+  compromise: ~400-500 C with an iron catalyst, accepting a worse equilibrium
+  to get a usable rate.
+- Four moles become two, so pressure shifts it towards ammonia, hence the
+  ~200 atm.
+
+None of temperature, pressure, catalyst, equilibrium position or rate has any
+representation here. The engine applies the graph edit and reports a product,
+the same way it would for a reaction that goes to completion unaided.
+
+This file also pins a structural limit of the retrosynthesis search that this
+reaction happens to expose: a reverse template is applied to exactly one
+molecule, so a disconnection needing two copies of the target can never fire.
+"""
+import pytest
+
+pytest.importorskip("rdkit")
+
+from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans.chemistry import atom_inventory, parse_molecule
+
+
+N2 = "N#N"
+H2 = "[H][H]"
+NH3 = "N"
+
+
+HABER = ReactionTemplate(
+    name="haber_bosch",
+    reaction_smarts="[N:1]#[N:2].[H:3][H:4].[H:5][H:6].[H:7][H:8]"
+                    ">>[N:1]([H:3])([H:4])[H:5].[N:2]([H:6])([H:7])[H:8]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.6,
+    notes="Equilibrium. Iron catalyst, ~400-500 C, ~200 atm, ~15% single-pass "
+          "conversion with recycle. None of that is represented.",
+)
+
+AMMONIA_DECOMPOSITION = ReactionTemplate(
+    name="ammonia_decomposition",
+    # The reverse direction. Ammonia's hydrogens are implicit, so they cannot
+    # be mapped across; the H2 molecules are created unmapped instead.
+    reaction_smarts="[NH3:1].[NH3:2]>>[N:1]#[N:2].[H][H].[H][H].[H][H]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    notes="Same equilibrium read right to left.",
+)
+
+
+# --------------------------------------------------------------------------
+# Representation and the forward reaction
+# --------------------------------------------------------------------------
+
+def test_dinitrogen_is_just_a_triple_bond_here():
+    """N#N is the strongest bond in common chemistry at about 941 kJ/mol, and
+    breaking it is the entire difficulty of the process. To the engine it is
+    one bond order like any other; there are no bond energies anywhere."""
+    n2 = parse_molecule(N2)
+    assert n2.formula == "N2"
+    assert n2.atom_count == 2
+    assert n2.formal_charge == 0
+
+
+def test_forward_reaction():
+    """N2 + 3 H2 -> 2 NH3."""
+    engine = ChemTransEngine([HABER])
+    predictions = engine.predict([N2, H2, H2, H2])
+    assert predictions
+    products = predictions[0].products
+    assert [m.formula for m in products] == ["H3N", "H3N"]
+    assert all(m.canonical_smiles == "N" for m in products)
+
+
+def test_forward_reaction_balances_and_conserves_charge():
+    engine = ChemTransEngine([HABER])
+    prediction = engine.predict([N2, H2, H2, H2])[0]
+    assert prediction.validation.net_charge == 0
+    assert prediction.validation.checks["charge_conserved"] is True
+    assert prediction.validation.valid
+
+    left = atom_inventory([parse_molecule(s) for s in [N2, H2, H2, H2]])
+    right = atom_inventory([parse_molecule(NH3), parse_molecule(NH3)])
+    assert left == right == {"N": 2, "H": 6}
+
+
+def test_reverse_reaction():
+    """2 NH3 -> N2 + 3 H2."""
+    engine = ChemTransEngine([AMMONIA_DECOMPOSITION])
+    predictions = engine.predict([NH3, NH3])
+    assert predictions
+    assert sorted(m.formula for m in predictions[0].products) == \
+        ["H2", "H2", "H2", "N2"]
+
+
+# --------------------------------------------------------------------------
+# No equilibrium, no rate, no conditions
+# --------------------------------------------------------------------------
+
+def test_both_directions_are_reported_identically():
+    """The forward and reverse templates each fire on their own feed and
+    produce an equally valid report. Nothing distinguishes them: there is no
+    equilibrium constant, no free energy, nothing to say which direction is
+    favoured, or that the answer depends on temperature and pressure.
+
+    Confidence is a bookkeeping number the template author chose, not a
+    thermodynamic quantity, so it cannot carry that information either.
+    """
+    forward = ChemTransEngine([HABER]).predict([N2, H2, H2, H2])[0]
+    reverse = ChemTransEngine([AMMONIA_DECOMPOSITION]).predict([NH3, NH3])[0]
+
+    assert forward.validation.valid and reverse.validation.valid
+    assert forward.confidence == reverse.confidence == 0.6
+    assert forward.conditions == reverse.conditions == {}
+
+
+def test_products_are_reported_as_though_conversion_were_complete():
+    """Single-pass conversion is roughly 15%; the process depends on
+    recycling what did not react. The engine reports the products with no
+    notion of extent, yield or leftover feed."""
+    prediction = ChemTransEngine([HABER]).predict([N2, H2, H2, H2])[0]
+    products = [m.canonical_smiles for m in prediction.products]
+    assert products == ["N", "N"]
+    assert N2 not in products and H2 not in products
+
+
+def test_mole_change_is_visible_but_means_nothing_to_the_engine():
+    """Four molecules in, two out, which is why pressure drives the process.
+    The counts are right there in the result and the engine draws nothing
+    from them, having no representation of pressure."""
+    engine = ChemTransEngine([HABER])
+    reactants = [N2, H2, H2, H2]
+    prediction = engine.predict(reactants)[0]
+    assert len(reactants) == 4
+    assert len(prediction.products) == 2
+    assert prediction.conditions == {}
+
+
+def test_the_temperature_tradeoff_is_unrepresentable():
+    """Low temperature favours ammonia at equilibrium; high temperature is
+    needed for rate. A template cannot hold either side of that, so the
+    conditions the whole process is designed around stay empty unless a
+    curator supplies them by hand."""
+    assert HABER.conditions == {}
+    curated = ReactionTemplate(
+        name="haber_with_curated_conditions",
+        reaction_smarts=HABER.reaction_smarts,
+        evidence="literature",
+        confidence=0.6,
+        conditions={"temperature_C": "400-500", "pressure_atm": 200,
+                    "catalyst": "promoted iron"},
+    )
+    prediction = ChemTransEngine([curated]).predict([N2, H2, H2, H2])[0]
+    # Conditions are carried through untouched, never inferred or checked.
+    assert prediction.conditions == {"temperature_C": "400-500",
+                                     "pressure_atm": 200,
+                                     "catalyst": "promoted iron"}
+
+
+# --------------------------------------------------------------------------
+# Limits this reaction exposes
+# --------------------------------------------------------------------------
+
+def test_hydrogen_mapping_works_one_way_only():
+    """An asymmetry worth naming. The forward template can map hydrogens
+    because H2's atoms must be graph nodes. The reverse cannot, because
+    ammonia's hydrogens are implicit, so it has to create H2 unmapped
+    instead. The same limitation bites in one direction and not the other.
+    """
+    mapped_reverse = ReactionTemplate(
+        name="ammonia_decomposition_mapped_hydrogens",
+        reaction_smarts="[N:1]([H:3])([H:4])[H:5].[N:2]([H:6])([H:7])[H:8]"
+                        ">>[N:1]#[N:2].[H:3][H:4].[H:5][H:6].[H:7][H:8]",
+        evidence="hypothesis",
+        confidence=0.1,
+    )
+    assert ChemTransEngine([mapped_reverse]).predict([NH3, NH3]) == []
+    # while the forward direction, mapping H2's hydrogens, is fine
+    assert ChemTransEngine([HABER]).predict([N2, H2, H2, H2])
+
+
+def test_retrosynthesis_cannot_use_a_bimolecular_reverse_template():
+    """A structural limit of `synthesize`, not of this reaction.
+
+    The search expands one molecule at a time: it calls the reverse template
+    with exactly `[current]`, and `execute_reaction` returns nothing when the
+    template expects a different number of reactants. So a disconnection that
+    consumes two copies of the target -- here two ammonia molecules -- can
+    never fire, however well curated it is.
+
+    Any retrosynthesis that would need two equivalents of the target to come
+    together is therefore out of reach, dimerisations included.
+    """
+    reversible = ReactionTemplate(
+        name="haber_reversible",
+        reaction_smarts=HABER.reaction_smarts,
+        reversible=True,
+        reverse_smarts=AMMONIA_DECOMPOSITION.reaction_smarts,  # arity 2
+        evidence="literature",
+        confidence=0.6,
+    )
+    engine = ChemTransEngine([reversible])
+    # The reverse template works perfectly well when given two molecules.
+    assert ChemTransEngine([AMMONIA_DECOMPOSITION]).predict([NH3, NH3])
+    # But the retrosynthesis search only ever offers it one.
+    assert engine.synthesize(
+        starting_materials=[N2, H2], target=NH3, max_steps=3
+    ) == []
