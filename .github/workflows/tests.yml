@@ -1,0 +1,84 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: pytest (python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[chemistry,dev]"
+
+      - name: Show resolved RDKit version
+        run: python -c "import rdkit; print('rdkit', rdkit.__version__)"
+
+      - name: Run tests
+        run: pytest -q --timeout=15
+
+      - name: Smoke-check the example and the CLI
+        run: |
+          python examples/custom_template.py
+          chemtrans parse CCO c1ccccc1
+
+  tlc:
+    name: TLC model check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Pinned by tag and verified by digest. The `latest` asset is a rolling
+      # master build whose contents change without the URL changing, so it is
+      # not usable as a reproducible CI input.
+      - name: Fetch tla2tools
+        env:
+          TLA_VERSION: v1.7.4
+          TLA_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+        run: |
+          curl -fsSL -o tla2tools.jar \
+            "https://github.com/tlaplus/tlaplus/releases/download/${TLA_VERSION}/tla2tools.jar"
+          echo "${TLA_SHA256}  tla2tools.jar" | sha256sum --check --strict
+
+      # TLC reports invariant and property violations in its output but still
+      # exits non-zero, so the exit status is the gate; the grep below guards
+      # against a future TLC that reports a violation with a zero exit.
+      - name: Check Retrosynthesis
+        working-directory: specs
+        run: |
+          java -XX:+UseParallelGC -cp ../tla2tools.jar tlc2.TLC \
+            -workers auto -cleanup MCRetrosynthesis | tee tlc.log
+          if grep -qiE '^Error:|is violated' tlc.log; then
+            echo "::error::TLC reported a violation"
+            exit 1
+          fi
+          grep -q 'Model checking completed. No error has been found.' tlc.log

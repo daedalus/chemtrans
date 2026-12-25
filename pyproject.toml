@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chemtrans"
+version = "0.1.0"
+description = "Extensible molecular transformation and synthesis-planning engine"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "ChemTrans contributors"}]
+dependencies = []
+
+[project.optional-dependencies]
+chemistry = ["rdkit>=2023.9"]
+dev = ["pytest>=7", "pytest-timeout>=2.1", "rdkit>=2023.9"]
+
+[project.scripts]
+chemtrans = "chemtrans.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["chemtrans*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
