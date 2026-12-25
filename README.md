@@ -163,6 +163,16 @@ reverse template is applied to exactly one molecule, so a disconnection needing
 two copies of the target -- two ammonia molecules here -- can never fire, and
 dimerisations are out of reach retrosynthetically.
 
+`tests/test_contact_process.py` covers sulfuric acid, and records a different
+kind of gap from the rest. On paper `SO3 + H2O -> H2SO4` is the obvious step,
+and as a graph edit it is flawless: balanced, charge-conserving, right product.
+Industry avoids it, because SO3 meeting water is violently exothermic and
+throws an acid mist that absorption towers cannot capture; the real route
+absorbs SO3 into concentrated acid to make oleum and dilutes that instead. The
+engine reports the shortcut and the real route identically. The difference is
+neither thermodynamic nor structural but a question of operability, and nothing
+in a reaction SMARTS can carry it.
+
 `tests/test_gold_chloride.py` covers gold chloride chemistry, as a deliberate
 stress test of chemistry this engine is *not* built for. Dissolving gold in
 aqua regia is a four-electron redox process, and a reaction SMARTS is a graph
