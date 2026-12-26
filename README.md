@@ -144,7 +144,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twenty-one templates curated to be **wrong**, each recorded with the check
+half: twenty-two templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
@@ -157,15 +157,16 @@ invents the proton of its own workup, a conjugate addition that drops the
 nucleophile's charge, a displacement that balances neither side, a catalytic
 cracking that opens a ring and writes the one molecule left as two, a sugar
 ring opened as if it were two molecules, a furan closed on carbons that keep a
-hydrogen too many, and two edits, an aldose-to-ketose isomerization and a
-lignin cleavage, that build a five-valent carbon. `tests/test_decoys.py`
+hydrogen too many, a hydroxylase whose inserted oxygen has no source, and two
+edits, an aldose-to-ketose isomerization and a lignin cleavage, that build a
+five-valent carbon. `tests/test_decoys.py`
 asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
 The furan and the two five-valent carbons fail differently from the rest. The
-other eighteen produce a well-formed product set and are rejected by a validator;
+other nineteen produce a well-formed product set and are rejected by a validator;
 those three are refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
@@ -681,8 +682,9 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
-The `photosynthesis`, `fertilizer`, `wood_pyrolysis` and `syngas` families
-have their own sections: [Photosynthesis](#photosynthesis),
+The `photosynthesis`, `human_hormones`, `fertilizer`, `wood_pyrolysis` and
+`syngas` families have their own sections:
+[Photosynthesis](#photosynthesis), [Human hormones](#human-hormones),
 [Fertilizer production](#fertilizer-production) and
 [Wood pyrolysis and syngas](#wood-pyrolysis-and-syngas).
 
@@ -1249,6 +1251,51 @@ What stays outside the templates:
 - **Most substrate specificity.** Where two sugar phosphates had to be told
   apart, the SMARTS says so. Transketolase and aldolase still accept any
   alpha-hydroxy aldehyde.
+
+## Human hormones
+
+`tests/test_human_hormones.py` covers the `human_hormones` family: three
+endocrine pathways, each carried as far as it is one graph edit.
+
+    tyrosine -> L-DOPA -> dopamine -> norepinephrine -> epinephrine
+    androstenedione -> testosterone -> 5a-DHT     estrone -> estradiol
+    tyrosine -> 3-iodo-L-tyrosine
+
+The catecholamine pathway is complete: four templates, tyrosine in, adrenaline
+out. The other two stop short on purpose. H2 stands in for the two-electron
+reductant each oxygenase and reductase uses (tetrahydrobiopterin, ascorbate,
+NADPH), trimethylsulfonium for S-adenosylmethionine, and I2 for the iodine
+thyroid peroxidase delivers oxidized -- surrogates chosen so the stoichiometry
+balances, as in `krebs_cycle` and `photosynthesis`.
+
+Three templates write a stereocentre they create, which is the opposite choice
+from `fumarase`: dopamine beta-hydroxylase writes (R), 17beta-HSD writes
+17-beta, 5alpha-reductase writes 5-alpha, and each gives the hormone rather
+than a mixture. One template serves two hormones -- the 17-ketone of
+androstenedione and of estrone are the same graph, so testosterone and
+estradiol come from the same edit, which also runs backwards as the family's
+one reverse template.
+
+What stays outside the templates:
+
+- **Aromatase**, so no androgen becomes an estrogen. Three oxidations and a
+  C-C cleavage is not one edit, and estradiol is reachable here only from
+  estrone.
+- **The thyroid hormones.** Iodination runs; joining two iodotyrosines into T4
+  moves a whole ring between residues and is not one edit either. The family
+  reaches no thyroid hormone, and the substrate is really a residue in
+  thyroglobulin rather than the free amino acid.
+- **Substrate specificity.** A template matches a functional group: the
+  decarboxylase decarboxylates alanine, the reductase reduces cyclohexenone
+  and writes "5-alpha" onto a carbon no steroid numbering reaches, and with
+  the family loaded dopamine is hydroxylated on its ring as well as its side
+  chain. Nothing here knows which hormone a substrate is meant to become.
+- **The configuration, where the ring changes.** The tag that pins 17-beta on
+  the D-ring pins nothing on a saturated A-ring: on 5alpha-androstanedione the
+  same template gives both 3-epimers, androsterone and epiandrosterone.
+- **Everything physiological.** No regulation, no tissue, no rate. A template
+  match is a graph-level hypothesis here exactly as everywhere else in this
+  package.
 
 ## Fertilizer production
 
