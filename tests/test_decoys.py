@@ -77,6 +77,7 @@ TRIGGERS = {
     "pyranose_opening_in_two_fragments": [GLUCOPYRANOSE],
     "furan_closure_aromatic_carbons": [XYLOSE],
     "lignin_ketone_implicit_hydrogen": [LIGNIN_DIMER],
+    "ammonium_deprotonation_charge_only": ["C[NH3+]", HYDROXIDE],
     "tyrosine_hydroxylase_without_oxygen": [TYROSINE],
     # The scope decoys: the input each wrongly accepts.
     "friedel_crafts_alkylation_any_chloride": [BENZENE, ACETYL_CHLORIDE],
@@ -258,7 +259,7 @@ def test_the_readme_counts_the_decoys_it_claims():
              16: "sixteen", 17: "seventeen", 18: "eighteen",
              19: "nineteen", 20: "twenty", 21: "twenty-one",
              22: "twenty-two", 23: "twenty-three", 24: "twenty-four",
-             25: "twenty-five", 26: "twenty-six"}
+             25: "twenty-five", 26: "twenty-six", 27: "twenty-seven"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)

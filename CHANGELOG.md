@@ -4,6 +4,20 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Reaction families
+
+- **`acid_base`**: ten proton-transfer templates, as net ionic equations.
+  Phenol, ammonium, alkylammonium, dialkylammonium and trialkylammonium with
+  hydroxide; amine, carboxylate and bicarbonate with a proton; a hydrogen
+  halide with hydroxide; carboxylic acid + amine -> ammonium carboxylate, the
+  salt `amide_formation` skips. Four ammonium templates, not one: RDKit keeps
+  a bracket atom's explicit hydrogen count, so dropping the charge alone does
+  not sanitize. That edit is the `ammonium_deprotonation_charge_only` decoy
+  (`DECOYS` is 27). A family and not part of the organic set, because the
+  templates take bare ions; `default_engine()` is unchanged and
+  `all_templates()` is 267. No pKa is carried: the salt of acetic acid and
+  aniline fires like that of methylamine. `tests/test_acid_base.py`.
+
 ### Known reactions
 
 - **Four more templates, closing the remaining `find_gaps` results on the

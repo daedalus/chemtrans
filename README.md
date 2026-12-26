@@ -183,7 +183,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twenty-six templates curated to be **wrong**, each recorded with the
+half: twenty-seven templates curated to be **wrong**, each recorded with the
 check that rejects it where one does, the input that exposes it, and the stage
 it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
@@ -197,8 +197,9 @@ invents the proton of its own workup, a conjugate addition that drops the
 nucleophile's charge, a displacement that balances neither side, a catalytic
 cracking that opens a ring and writes the one molecule left as two, a sugar
 ring opened as if it were two molecules, a furan closed on carbons that keep a
-hydrogen too many, a hydroxylase whose inserted oxygen has no source, and two
-edits, an aldose-to-ketose isomerization and a lignin cleavage, that build a
+hydrogen too many, an ammonium deprotonation that drops the charge and keeps
+the hydrogens on a neutral nitrogen, a hydroxylase whose inserted oxygen has no
+source, and two edits, an aldose-to-ketose isomerization and a lignin cleavage, that build a
 five-valent carbon -- and three whose substrate scope is wrong: a
 Friedel-Crafts alkylation whose electrophile is any aliphatic carbon on a
 chlorine, so an acyl chloride acylates under the alkylation's name, an
@@ -213,10 +214,10 @@ every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
-The furan and the two five-valent carbons fail differently from the rest. The
-other nineteen produce a well-formed product set and are rejected by a validator;
-those three are refused by RDKit before validation runs, so `predict` returns
-nothing at all and only `diagnose` separates them from a template that matched
+The furan, the ammonium and the two five-valent carbons fail differently from
+the rest. The other nineteen produce a well-formed product set and are rejected
+by a validator; those four are refused by RDKit before validation runs, so
+`predict` returns nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
 
 **The last four are caught by nothing, and their `caught_by` is empty to say
@@ -764,7 +765,7 @@ $ chemtrans query "SELECT ... FROM discoveries" --shelf CCO --family all
 ```
 
 `organic` is the standard set and `all` is everything shipped. The default
-is still the organic set: `all_templates()` is 248 templates, and sweeping a
+is still the organic set: `all_templates()` is 267 templates, and sweeping a
 shelf with every one of them answers a different question from "what can the
 general-purpose set do with this?".
 
@@ -798,7 +799,7 @@ template across the whole library, which `tests/test_library.py` checks --
 before the move, two test files defined different templates both called
 `haber_bosch`.
 
-`basic_chemistry` is the one family that is general rather than specific: the
+`basic_chemistry` is a family that is general rather than specific: the
 introductory set, in three parts. General chemistry (methane combustion,
 silver chloride precipitation, zinc with hydrochloric acid, carbonate
 acidification, H+ with OH-), Bronsted base chemistry (alkoxide formation and
@@ -825,6 +826,23 @@ para to the halide, and that is an electronic property of a substituent
 elsewhere on the ring -- nothing a reaction SMARTS can require. The template
 reports the dead substrate and the activated one identically, and its
 confidence of 0.4 is a curator's number, not a derived one.
+
+`acid_base` is a second general family: proton transfer to and from the bases
+and acids organic chemistry meets, as net ionic equations. Phenol with
+hydroxide; ammonium, alkylammonium, dialkylammonium and trialkylammonium with
+hydroxide, one template each because RDKit keeps the explicit hydrogen count a
+bracket atom was written with; an amine with a proton; a carboxylate with a
+proton; a hydrogen halide with hydroxide; bicarbonate with a proton, to carbon
+dioxide and water; and a carboxylic acid with an amine, to the ammonium
+carboxylate that forms before any amide does. Strong acid with strong base is
+`basic_chemistry`'s `mineral_acid_neutralization` and carboxylic acid with
+hydroxide is the organic set's `acid_base_neutralization`; neither is
+repeated. Nothing in the family carries a pKa, so a template that fires says
+a proton can move, not that it does: acetic acid and methylamine give the salt
+here whatever the solvent, and an amide's nitrogen, which does not protonate
+as an amine does, is excluded by structure rather than by any acidity. It is
+a family for the reason `basic_chemistry` is one: the templates take bare
+ions.
 
 ## Reaction discovery
 

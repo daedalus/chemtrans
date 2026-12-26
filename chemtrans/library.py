@@ -2893,6 +2893,160 @@ CARBOXYLIC_ACID_REDUCTION = ReactionTemplate(
 )
 
 
+# --- acid_base: proton transfer to and from the bases and acids organic
+#     chemistry meets, written for tests/test_acid_base.py.
+#
+# A family, not an addition to `_STANDARD`, for the reason `basic_chemistry`
+# gives: these fire on bare ions (hydroxide, a proton) and folding them in
+# would have every `explore` run sweep those over organic substrates. The
+# one organic-set neighbour, `acid_base_neutralization`, stays where it is.
+#
+# Net ionic equations, as in `basic_chemistry`: a counter-ion has no graph of
+# its own here, so none is written. A proton is a mapped `[H+]` that ends up
+# bonded in the product, the way `mineral_acid_neutralization` does it; an
+# unmapped one would be an atom RDKit deletes. Each direction is its own
+# template, not a `reverse_smarts`: the two sides take different partners (a
+# hydroxide, a proton), so one is not the other run backwards. Strong acid
+# with strong base is `mineral_acid_neutralization`'s and is not repeated.
+#
+# None carries a pKa, an equilibrium constant, a solvent or a counter-ion,
+# and none says the transfer goes to completion.
+
+#: A basic amine nitrogen: neutral, three-coordinate, and not an amide, urea,
+#: sulfonamide or amidine nitrogen, whose lone pair is delocalized and which
+#: protonates on the oxygen or the other nitrogen instead. `+0` also keeps
+#: out a nitro group's nitrogen, which is `X3` and charged. Aniline passes: it
+#: is a base, only a weak one. The map number is appended by the caller, so
+#: this fragment is deliberately left unclosed.
+_AMINE_N = "[NX3+0;!$([N][C,S]=[O,N,S])"
+
+PHENOL_DEPROTONATION = ReactionTemplate(
+    name="phenol_deprotonation",
+    # `[c][OH]` only: an alcohol is not acidic enough for hydroxide to
+    # deprotonate it, and the carboxylic acid is `acid_base_neutralization`'s.
+    reaction_smarts="[c:1][OH1:2].[OH-:3]>>[c:1][O-:2].[OH2+0:3]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="Phenol + hydroxide -> phenoxide + water. A phenol with strongly "
+          "electron-withdrawing groups is far more acidic and a hindered or "
+          "electron-rich one less; the SMARTS does not tell them apart.",
+)
+
+AMMONIUM_DEPROTONATION = ReactionTemplate(
+    name="ammonium_deprotonation",
+    # The four ammonium templates differ only in the hydrogen count. RDKit
+    # keeps the explicit count a bracket atom was written with, so dropping
+    # the charge alone leaves a four-valent neutral nitrogen and the product
+    # does not sanitize (see the ammonium_deprotonation_charge_only decoy);
+    # the product's count is the reactant's minus one.
+    reaction_smarts="[NX4+;H4:1].[OH-:2]>>[NH3+0:1].[OH2+0:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="Ammonium + hydroxide -> ammonia + water. The ammonia stays "
+          "dissolved; its escape as a gas is not represented.",
+)
+
+PRIMARY_AMMONIUM_DEPROTONATION = ReactionTemplate(
+    name="primary_ammonium_deprotonation",
+    reaction_smarts="[NX4+;H3:1].[OH-:2]>>[NH2+0:1].[OH2+0:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="Alkylammonium + hydroxide -> primary amine + water. The same edit "
+          "frees the amine of an amino acid zwitterion.",
+)
+
+SECONDARY_AMMONIUM_DEPROTONATION = ReactionTemplate(
+    name="secondary_ammonium_deprotonation",
+    reaction_smarts="[NX4+;H2:1].[OH-:2]>>[NH1+0:1].[OH2+0:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="Dialkylammonium + hydroxide -> secondary amine + water.",
+)
+
+TERTIARY_AMMONIUM_DEPROTONATION = ReactionTemplate(
+    name="tertiary_ammonium_deprotonation",
+    # A quaternary ammonium has no hydrogen to give and is not matched.
+    reaction_smarts="[NX4+;H1:1].[OH-:2]>>[NH0+0:1].[OH2+0:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="Trialkylammonium + hydroxide -> tertiary amine + water. A "
+          "quaternary ammonium does not match.",
+)
+
+AMINE_PROTONATION = ReactionTemplate(
+    name="amine_protonation",
+    reaction_smarts=f"{_AMINE_N}:1].[H+:2]>>[NX4+:1][H+0:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Amine + proton -> ammonium, ammonia included. Not matched: an "
+          "amide, urea, sulfonamide or amidine nitrogen, a nitro group, and "
+          "a pyridine-type ring nitrogen. An enamine would protonate on "
+          "carbon and is matched on nitrogen here. How strong an acid the "
+          "amine needs, which is what pKa says, is not represented.",
+)
+
+CARBOXYLATE_PROTONATION = ReactionTemplate(
+    name="carboxylate_protonation",
+    reaction_smarts="[C:1](=[O:2])[O-:3].[H+:4]>>[C:1](=[O:2])[O+0:3][H+0:4]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Carboxylate + proton -> acid: what `acid_base_neutralization` "
+          "does, run from the other side. A carbonate matches and gives the "
+          "bicarbonate. A weak acid's carboxylate needs only a weak acid "
+          "to be protonated, and the SMARTS does not say how weak.",
+)
+
+HYDROHALIC_ACID_NEUTRALIZATION = ReactionTemplate(
+    name="hydrohalic_acid_neutralization",
+    reaction_smarts="[F,Cl,Br,I;H1;+0:1].[OH-:2]>>[*-:1].[OH2+0:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Hydrogen halide + hydroxide -> halide + water. Hydrogen fluoride "
+          "is a weak acid and matches all the same; the SMARTS does not say "
+          "which of the four is strong.",
+)
+
+BICARBONATE_ACIDIFICATION = ReactionTemplate(
+    name="bicarbonate_acidification",
+    # The oxygen of the carbon dioxide that leaves is the one that carried
+    # the hydrogen, and the water is built on the other: a mapping choice,
+    # not a mechanism. The carbonic acid in between is skipped.
+    reaction_smarts="[O-:1][C:2](=[O:3])[OH1:4].[H+:5]"
+                    ">>[O:3]=[C:2]=[OH0:4].[OH1+0:1][H+0:5]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Bicarbonate + proton -> carbon dioxide + water, the second step "
+          "of `carbonate_acidification`. Written for the open system: the "
+          "gas leaves, which is what drives it, and nothing here represents "
+          "that or the dissolved CO2 that stays.",
+)
+
+AMMONIUM_CARBOXYLATE_FORMATION = ReactionTemplate(
+    name="ammonium_carboxylate_formation",
+    reaction_smarts=f"[C:1](=[O:2])[OH1:3].{_AMINE_N}:4]"
+                    ">>[C:1](=[O:2])[O-:3].[NX4+:4]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.6,
+    notes="Carboxylic acid + amine -> ammonium carboxylate: the salt that "
+          "forms before any amide, which `amide_formation` and "
+          "`primary_amide_formation` skip and heat then dehydrates. Whether "
+          "the salt or the neutral pair is favoured depends on the pKa of "
+          "each and on the solvent, neither of which is represented. An "
+          "amino acid's own amine matches its own acid, which this does not "
+          "tell from a second molecule's.",
+)
+
+
 # --- petrochemistry: A refinery, from crude fractions to blendstock.
 #     Written for tests/test_petrochemistry.py.
 
@@ -4456,6 +4610,18 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         NUCLEOPHILIC_AROMATIC_SUBSTITUTION,
         CARBOXYLIC_ACID_REDUCTION,
     ),
+    "acid_base": (
+        PHENOL_DEPROTONATION,
+        AMMONIUM_DEPROTONATION,
+        PRIMARY_AMMONIUM_DEPROTONATION,
+        SECONDARY_AMMONIUM_DEPROTONATION,
+        TERTIARY_AMMONIUM_DEPROTONATION,
+        AMINE_PROTONATION,
+        CARBOXYLATE_PROTONATION,
+        HYDROHALIC_ACID_NEUTRALIZATION,
+        BICARBONATE_ACIDIFICATION,
+        AMMONIUM_CARBOXYLATE_FORMATION,
+    ),
     "fertilizer": (
         STEAM_METHANE_REFORMING,
         AMMONIA_OXIDATION,
@@ -5072,6 +5238,29 @@ DECOYS: tuple[Decoy, ...] = (
         counterexample="A beta-O-4 dimer with its stereocentres marked "
         "matches and gives a five-valent carbon: AtomValenceException. "
         "Without the marks it is accepted.",
+        stage="product_sanitization",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="ammonium_deprotonation_charge_only",
+            # Should be [NH2+0:1]. A bracket atom keeps the explicit hydrogen
+            # count it was written with: dropping the charge leaves the three
+            # hydrogens and the carbon on a neutral nitrogen.
+            reaction_smarts="[NX4+;H3:1].[OH-:2]>>[N+0:1].[OH2+0:2]",
+            reaction_class="acid_base",
+            evidence="literature",
+            confidence=0.7,
+            notes="Not usable: the nitrogen keeps its hydrogens. "
+                  "PRIMARY_AMMONIUM_DEPROTONATION ships instead, with the "
+                  "count written out.",
+        ),
+        caught_by="rdkit_parse_and_sanitize",
+        counterexample="Methylammonium C[NH3+] and hydroxide match and the "
+                       "product cannot be sanitized: AtomValenceException, a "
+                       "four-valent neutral nitrogen. The same edit on an "
+                       "amine written with implicit hydrogens is accepted, "
+                       "which is why protonation needs no count and this "
+                       "does.",
         stage="product_sanitization",
     ),
     Decoy(
