@@ -323,6 +323,15 @@ class ChemTransEngine:
             ],
         }
 
+    def redox(self, reactants: list[str], products: list[str]):
+        """Which atoms were oxidized and which reduced.
+
+        A convenience over `chemtrans.oxidation.analyze_redox`, which does
+        the work and documents what the answer is worth.
+        """
+        from .oxidation import analyze_redox
+        return analyze_redox(list(reactants), list(products))
+
     def analyze(self, reactants: list[str], product: str) -> dict:
         """Compare a proposed product to known forward template applications."""
         target = parse_molecule(product)

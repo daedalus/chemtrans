@@ -55,6 +55,47 @@ class ValidationReport:
 
 
 @dataclass(frozen=True)
+class AtomOxidation:
+    """One atom's oxidation state.
+
+    `index` is the atom's index in the molecule graph, or None for an
+    implicit hydrogen, which has no graph index; `attached_to` then gives
+    the heavy atom it hangs off. Implicit hydrogens are reported because
+    without them the states do not sum to the molecule's charge.
+    """
+    symbol: str
+    state: int
+    index: int | None = None
+    attached_to: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class RedoxReport:
+    """What was oxidized and what was reduced.
+
+    `electrons` is the number transferred, counted by pairing each
+    element's reactant states with its product states in sorted order.
+    Without atom mapping that pairing is a heuristic -- the one that
+    assumes the least movement -- and it is the only way to see a
+    disproportionation, where an element's totals cancel out.
+    """
+    is_redox: bool
+    oxidized: list[str] = field(default_factory=list)
+    reduced: list[str] = field(default_factory=list)
+    disproportionated: list[str] = field(default_factory=list)
+    electrons: int | None = None
+    changes: dict[str, Any] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    limitations: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class TemplateFailure:
     """A template that matched but could not produce usable products.
 

@@ -18,7 +18,8 @@ expressible here, and each step conserves mass and charge:
 
 What is still missing is most of the chemistry that makes it work:
 
-- **Oxidation states.** The cycle is Pd(0) -> Pd(II) -> Pd(0), a two-electron
+- **Oxidation states.** (Added since; see `chemtrans/oxidation.py`.) The
+  cycle is Pd(0) -> Pd(II) -> Pd(0), a two-electron
   shuttle, and that is the mechanism. Both species are an uncharged `[Pd]`
   here and are indistinguishable by anything the engine computes.
 - **Turnover.** One palladium runs thousands of cycles. Nothing counts
@@ -140,20 +141,28 @@ def test_the_catalyst_is_consumed_and_regenerated():
 # What is still missing
 # ==========================================================================
 
-def test_the_two_oxidation_states_of_palladium_are_indistinguishable():
-    """Pd(0) and Pd(II) are the whole mechanism and the engine cannot tell
-    them apart: both are an uncharged palladium atom."""
+def test_the_two_oxidation_states_of_palladium_are_distinguishable():
+    """Pd(0) and Pd(II) are the whole mechanism, and formal charge cannot
+    tell them apart -- both are an uncharged palladium atom. Oxidation
+    states can, which is what `chemtrans.oxidation` was added for; the
+    cycle is traced in tests/test_oxidation_states.py."""
+    from chemtrans.oxidation import oxidation_states
+
     pd0 = Chem.MolFromSmiles(PD0)
     pd2 = Chem.MolFromSmiles(ARYL_PD_BROMIDE)
     metal = [a for a in pd2.GetAtoms() if a.GetSymbol() == "Pd"][0]
+    # Formal charge: identical, and useless here.
     assert pd0.GetAtomWithIdx(0).GetFormalCharge() == 0
-    assert metal.GetFormalCharge() == 0        # Pd(II), formally uncharged
+    assert metal.GetFormalCharge() == 0
     assert parse_molecule(PD0).formal_charge == \
         parse_molecule("Cl[Pd]Cl").formal_charge == 0
-    # The oxidation state survives only as free text.
+
+    # Oxidation state: the distinction the mechanism turns on.
+    def palladium(smiles):
+        return [a.state for a in oxidation_states(smiles) if a.symbol == "Pd"]
+    assert palladium(PD0) == [0]
+    assert palladium(ARYL_PD_BROMIDE) == [2]
     assert OXIDATIVE_ADDITION.conditions["oxidation_state_after"] == "II"
-    for token in ("oxidation", "II", "state"):
-        assert token not in OXIDATIVE_ADDITION.reaction_smarts
 
 
 def test_turnover_is_not_represented():

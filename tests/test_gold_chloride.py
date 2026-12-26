@@ -8,7 +8,8 @@ engine was built for. The reference equation is
 
 which is a four-electron redox process: gold goes from Au(0) to Au(III), the
 nitrate is reduced, and the chloride supplies coordination. A reaction SMARTS
-describes a graph edit. It has no notion of oxidation state or electron count,
+describes a graph edit. The template itself has no notion of oxidation state
+or electron count (`chemtrans.oxidation` can compute them separately),
 so the engine can reproduce the *connectivity* of the product and nothing about
 whether the electron bookkeeping works out.
 

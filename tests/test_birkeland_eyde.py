@@ -83,8 +83,9 @@ DISPROPORTIONATION = ReactionTemplate(
                     ".[OH1+0:9][N+:5](=[O:4])[O-:6].[NH0+0:8]=[O+0:7]",
     evidence="literature",
     confidence=0.7,
-    notes="Two nitrogens are oxidised and one reduced. The engine has no "
-          "oxidation states and cannot see that.",
+    notes="Two nitrogens are oxidised to +5 and one reduced to +2. "
+          "chemtrans.oxidation.analyze_redox reports that; the template "
+          "itself still only describes the graph edit.",
 )
 
 # The Zeldovich chain the arc actually proceeds by.
@@ -276,13 +277,21 @@ def test_the_endothermicity_and_energy_cost_are_free_text():
     assert not hasattr(out, "energy")
 
 
-def test_the_engine_cannot_see_the_disproportionation():
-    """Of the three nitrogens, two are oxidised to +5 and one reduced to +2.
-    There is no oxidation-state machinery, so this reads as an ordinary graph
-    edit; only the formulas distinguish the products."""
+def test_the_disproportionation_is_visible_to_the_redox_analysis():
+    """Of the three nitrogens, two are oxidised to +5 and one reduced to
+    +2. The template still describes only a graph edit, and validation
+    still says nothing about it -- but `analyze_redox` reports it, which is
+    what this test used to record as impossible."""
+    from chemtrans import analyze_redox
+
     out = ChemTransEngine([DISPROPORTIONATION]).predict(
         [NO2, NO2, NO2, WATER], top_k=1)[0]
     formulas = sorted(m.formula for m in out.products)
     assert formulas == ["HNO3", "HNO3", "NO"]
     assert out.validation.net_charge == 0
-    assert "oxidation_state" not in out.validation.checks
+    assert "oxidation_state" not in out.validation.checks   # still not a check
+
+    report = analyze_redox([NO2, NO2, NO2, WATER],
+                           [m.canonical_smiles for m in out.products])
+    assert report.disproportionated == ["N"]
+    assert report.changes["N"]["products"] == [2, 5, 5]

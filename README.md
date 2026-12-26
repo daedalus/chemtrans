@@ -235,6 +235,60 @@ and every check are content. **The filter removes results that break
 conservation laws; it cannot remove results that obey them and are still
 wrong.**
 
+## Oxidation states
+
+`chemtrans/oxidation.py` computes oxidation states from the definition --
+each bond assigned to whichever atom is more electronegative, homonuclear
+bonds split evenly -- rather than from the shortcut rules ("hydrogen is +1,
+oxygen is -2") taught alongside it. The rules are easier by hand but have
+ragged exceptions; the definition does not, and a computer has no reason to
+prefer the shortcuts. So peroxide oxygen comes out at -1, carbon monoxide's
+carbon at +2, perchlorate's chlorine at +7, and glucose's six carbons at
+-1, 0, 0, 0, 0 and +1 -- individually various, averaging the zero the
+summary formula implies.
+
+```python
+from chemtrans import oxidation_states, analyze_redox, state_summary
+
+state_summary(["CC(=O)O"])          # {'C': [-3, 3], 'H': [1,1,1,1], 'O': [-2,-2]}
+analyze_redox(["N#N", "[H][H]", "[H][H]", "[H][H]"], ["N", "N"]).electrons   # 6
+```
+
+This closes two gaps recorded elsewhere in the suite as out of reach. The
+**Pd(0) -> Pd(II) -> Pd(0)** catalytic shuttle is now visible, where formal
+charge saw two identical uncharged atoms. And **disproportionation** is
+detected: in `3 NO2 + H2O -> 2 HNO3 + NO` the nitrogen states go
+`[4,4,4] -> [2,5,5]`, two oxidised and one reduced, which an
+element-by-element sum would miss entirely because the totals are equal.
+
+Two conventions, both choices rather than consequences:
+
+- **Dative bonds contribute nothing to either atom**, the standard
+  convention in coordination chemistry. This is what makes the copper of an
+  ethylenediamine complex come out at +2 rather than an artefact of how the
+  ligand was drawn.
+- **Electronegativity is Pauling's**, and a few pairs sit close enough for
+  the ordering to decide what convention decides differently. Phosphorus
+  (2.19) and hydrogen (2.20) are the case: phosphine comes out `P(+3)`
+  where convention says `P(-3)`. The same near-tie in borohydride resolves
+  the other way, and there the ordering gives the conventional answer that
+  the shortcut rules get wrong. No single consistent ordering satisfies
+  both, so the wart is documented and pinned as a test rather than
+  special-cased away.
+
+**What this is not.** Oxidation state is a bookkeeping device, not a
+measurable charge, and says nothing about where electron density actually
+sits. More importantly, **the electron balance is not a new safety check**:
+states sum to total charge, so if charge and atoms are conserved the
+electrons balance automatically -- it follows from what `validate_molecules`
+already enforces. What is genuinely new is *identification* of the redox
+centres, not another conservation law. States are also paired across a
+reaction by sorted order rather than atom mapping, the assignment that
+assumes the least electron movement.
+
+An element outside the electronegativity table raises rather than
+defaulting, since a guessed value would produce a confident wrong answer.
+
 ## Diagnosing a template
 
 `predict` returns nothing both when no template matched and when a template
@@ -389,8 +443,10 @@ conserve mass and charge:
     2 transmetalation        Ph-Pd-Br + Ph'B(OH)2 -> Ph-Pd-Ph' + BrB(OH)2
     3 reductive elimination  Ph-Pd-Ph'            -> Ph-Ph' + Pd(0)
 
-Still missing is most of what makes it work: **oxidation states** (the
-Pd(0)/Pd(II) shuttle *is* the mechanism, and both are an uncharged `[Pd]`),
+Oxidation states have since been added, so the Pd(0) -> Pd(II) -> Pd(0)
+shuttle -- which *is* the mechanism, and which formal charge cannot see,
+both palladiums being uncharged `[Pd]` -- is now visible; see "Oxidation
+states" below. Still missing is the rest of what makes it work:
 **turnover** (one metal runs thousands of cycles; the engine reads it as a
 stoichiometric reagent), **ligands** (the phosphine decides rate and
 selectivity; `[Pd]` is a bare atom), and **asymmetric induction**, which is
