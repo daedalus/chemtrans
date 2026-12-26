@@ -668,7 +668,9 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
-The `photosynthesis` family has [its own section](#photosynthesis).
+The `photosynthesis` and `fertilizer` families have their own sections,
+[Photosynthesis](#photosynthesis) and
+[Fertilizer production](#fertilizer-production).
 
 The `maillard` family was not lifted from a test file either. It holds the
 two steps of non-enzymatic browning that are single graph edits -- the
@@ -1154,6 +1156,43 @@ What stays outside the templates:
 - **Most substrate specificity.** Where two sugar phosphates had to be told
   apart, the SMARTS says so. Transketolase and aldolase still accept any
   alpha-hydroxy aldehyde.
+
+## Fertilizer production
+
+`tests/test_fertilizer.py` covers the `fertilizer` family, eleven templates:
+
+    CH4 + H2O -> CO + 3 H2                      steam reforming
+    2 NH3 + CO2 -> carbamate -> urea + H2O      urea
+    4 NH3 + 5 O2 -> 4 NO + 6 H2O                Ostwald oxidation
+    NH3 + HNO3, 2 NH3 + H2SO4                   ammonium nitrate, sulfate
+    rock + H2SO4 or H3PO4                       phosphoric acid, superphosphates
+    H3PO4 + NH3 -> MAP, + NH3 -> DAP            ammonium phosphates
+
+The steps in between are in other families, so a whole route needs several:
+
+```python
+engine = ChemTransEngine([t for name in ("fertilizer", "haber_process",
+                                         "fischer_tropsch", "contact_process",
+                                         "birkeland_eyde")
+                          for t in library.group(name)])
+```
+
+The tests run three routes from a pool: methane and nitrogen to urea, ammonia
+to ammonium nitrate, and sulfur and rock to diammonium phosphate. The order of
+steps and how often each runs are the test's.
+
+What stays outside the templates:
+
+- **The counter-ions.** Salts come out as separate ions and phosphate rock is
+  bare PO4(3-). Calcium and gypsum are absent. Rock written with its calcium
+  is rejected by the charge check.
+- **Fluoride.** Real rock is mostly fluorapatite and releases HF when
+  acidulated. No template shows it.
+- **Hazard.** Ammonium nitrate is an oxidizer that can detonate. The template's
+  `notes` say so; the validation report does not.
+- **Selectivity and conversion.** Ammonia oxidation competes with N2, urea
+  synthesis is incomplete and forms biuret; neither by-product is written.
+- **Potash**, which is mined rather than made, and nutrient grades.
 
 ## The Birkeland-Eyde process
 
