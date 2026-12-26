@@ -4,6 +4,27 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Coordination chemistry
+
+- **Chelate rings are constructed, not perceived.** `FastFindRings` returns a
+  cycle basis rather than a smallest set, and which cycles it returns depends
+  on atom order, so a ligand binding one centre through many donors came back
+  as macrocycles: the octadentate actinide chelator 3,4,3-LI(1,2-HOPO) on
+  Zr(IV) reported rings of 9, 20, 21 and 29 atoms beside a single correct 5,
+  and a different set again when the same complex was written another way.
+  `chemtrans/chelation.py` now builds each ring from the shortest ligand path
+  between two donors on one centre, keeping it when no third donor lies on
+  that path and the ring is within `MAX_CHELATE_RING_SIZE`. HOPO 14-1 reports
+  its four five-membered rings; ethylenediamine on nickel still reports its
+  one.
+- **`ligand_denticity`.** How many donors *one ligand* binds through, which
+  `denticity` cannot express: it counts bonds arriving at a centre, so one
+  octadentate ligand and eight monodentate ones both read as eight. The
+  distinction is the whole subject of a chelator.
+- **Affinity is now named as absent.** `ChelationReport.limitations` says that
+  denticity is a count and not a stability constant, and that a grip through a
+  macrocycle larger than the cap would be missed.
+
 ### Library
 
 - **`basic_chemistry` family.** Twelve introductory templates, the one
@@ -14,9 +35,16 @@ Notable changes, newest first. Dates are UTC.
   (aldol addition, Grignard addition, aromatic nitration, SNAr, carboxylic
   acid reduction). Enolate formation belongs in the Bronsted part and is
   left out because it ships in `standard_templates()`. Seven are net ionic
-  equations, so they conserve the reactants' charge rather than zero. Kept out of the default engine:
-  half of them fire on bare ions. Two new decoys came out of writing it -- a
-  combustion short an O2, and a deprotonation with no base.
+  equations, so they conserve the reactants' charge rather than zero, and
+  are kept out of the default engine because they fire on bare ions. Two new
+  decoys came out of writing it -- a combustion short an O2, and a
+  deprotonation with no base.
+- **`active_ester_aminolysis`.** An N-hydroxy ester plus an amine, with the
+  activation written out instead of assumed, and reversible for
+  retrosynthesis. Four applications over spermine assemble 3,4,3-LI(1,2-HOPO),
+  C34H38N8O12, atom for atom. The reverse SMARTS run forwards conjures the
+  succinimidyl group out of the amide, so it also ships as the
+  `amide_activation_run_forwards` decoy.
 - **`ozone` family.** Seven templates: the Chapman cycle (O + O2 -> O3, its
   photolysis, and the recombination that closes it), the NOx pair that
   destroys ozone catalytically, and ozonolysis in two steps -- the
@@ -28,6 +56,15 @@ Notable changes, newest first. Dates are UTC.
   that drops one of ozone's charges and carries the other into a carbonyl
   (caught on charge), and a photolysis whose oxygen atom RDKit hydrogenates
   into water (caught on mass balance).
+- **`maillard` family.** The two Maillard steps that are single graph edits:
+  the aldose/amine Schiff base and the Amadori rearrangement. Both require a
+  reducing sugar's alpha-hydroxy carbon, so they are narrower than
+  `imine_formation` rather than a rename of it. The family stops at the
+  Amadori product; the fragmentation, dicarbonyls, Strecker degradation and
+  melanoidins that make up browning are not template applications.
+  `tests/test_maillard.py` also pins a failure mode no validator catches: a
+  template that maps a reactant atom and omits it from the products
+  truncates the molecule, and atoms going missing is only a warning.
 - **`n_methylation`.** Methylation of a primary or secondary amine by a methyl
   halide, shipped in `standard_templates()`. Amide nitrogens are excluded in
   the SMARTS. It stops at one methyl; the real reaction over-alkylates to the

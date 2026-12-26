@@ -29,6 +29,7 @@ ACETONE = "CC(C)=O"
 METHANE = "C"
 O2 = "O=O"
 HYDROXIDE = "[OH-]"
+N_METHYLACETAMIDE = "CNC(C)=O"
 GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
 OZONE = "O=[O+][O-]"
 BUT_2_ENE = "CC=CC"
@@ -37,6 +38,7 @@ BUT_2_ENE = "CC=CC"
 TRIGGERS = {
     "ketone_reduction_implicit_hydride": [ACETONE],
     "reduction_without_a_reductant": [ACETONE],
+    "amide_activation_run_forwards": [N_METHYLACETAMIDE],
     "anode_half_reaction_missing_electrons": [WATER, WATER],
     "cathode_half_reaction_missing_electrons": [WATER, WATER],
     "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,
@@ -107,6 +109,27 @@ def test_every_decoy_is_covered_and_documented(entry: Decoy):
     assert entry.caught_by in {"charge_conserved", "no_atoms_created",
                                "rdkit_parse_and_sanitize"}
     assert entry.stage in {"validation", "product_sanitization"}
+
+
+def test_the_readme_counts_the_decoys_it_claims():
+    """README's decoy paragraph states how many there are and how many fail
+    at validation. Three successive merges each added decoys and left those
+    numbers describing one side's additions only -- the prose said seven,
+    then ten, with eight and eleven in the registry. Nothing caught it,
+    because a count in prose is not a checked fact. Now it is one.
+    """
+    from pathlib import Path
+
+    words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
+             12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen"}
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+
+    total = len(DECOYS)
+    validation = len(VALIDATION_DECOYS)
+    assert f"half: {words[total]} templates curated to be" in readme, \
+        f"README does not say there are {total} decoys"
+    assert f"other {words[validation]} produce a well-formed product set" in readme, \
+        f"README does not say {validation} decoys are caught at validation"
 
 
 def test_both_stages_are_represented():

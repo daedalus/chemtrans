@@ -17,7 +17,7 @@ from __future__ import annotations
 import random
 from collections.abc import Callable
 
-from chemtrans import explore, library
+from chemtrans import explore, library, triage, triage_report
 from chemtrans.chemistry import parse_molecule
 
 from .corpus import CORPUS, engine, molecules, reversible_engine
@@ -271,6 +271,43 @@ def inert_substrates_yield_nothing(rng: random.Random) -> Check:
     return check
 
 
+def triage_is_a_stable_order_over_findings(rng: random.Random) -> Check:
+    """`triage` claims a reading order that does not reshuffle between runs,
+    and a report whose counts describe that order.
+
+    Both are answerable without chemistry. The order must not depend on the
+    order the findings arrived in -- ties are broken by confidence and then
+    the deduplication key for exactly that reason -- and every ranked
+    finding plus every one set aside as invalid must account for the total.
+    """
+    eng = engine(rng)
+    substrates = molecules(rng, rng.randint(2, 4))
+
+    def check() -> str | None:
+        found = explore(eng, substrates, max_reactants=2,
+                        require_valid=False)
+        shuffled = found[:]
+        rng.shuffle(shuffled)
+        first = [t.discovery.key for t in triage(found)]
+        second = [t.discovery.key for t in triage(shuffled)]
+        if first != second:
+            return (f"permuting the findings changed the reading order: "
+                    f"{[str(k) for k in first]} became "
+                    f"{[str(k) for k in second]}")
+        report = triage_report(found, limit=None)
+        if report["ranked"] + report["set_aside_invalid"] != report["total"]:
+            return (f"the counts do not account for the findings: "
+                    f"{report['ranked']} ranked + "
+                    f"{report['set_aside_invalid']} set aside != "
+                    f"{report['total']} total")
+        if len(report["findings"]) != report["ranked"]:
+            return (f"an unlimited report listed {len(report['findings'])} "
+                    f"of {report['ranked']} ranked findings")
+        return None
+
+    return check
+
+
 MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "route_connectivity": route_connectivity,
     "explore_order_invariance": explore_order_invariance,
@@ -279,4 +316,5 @@ MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "search_is_deterministic": search_is_deterministic,
     "validation_reports_agree_with_themselves": validation_reports_agree_with_themselves,
     "inert_substrates_yield_nothing": inert_substrates_yield_nothing,
+    "triage_is_a_stable_order_over_findings": triage_is_a_stable_order_over_findings,
 }

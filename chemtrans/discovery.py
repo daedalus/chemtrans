@@ -10,6 +10,12 @@ actually asks: *what can these make?*
 library to each, then filtering hard. It is forward search where
 `synthesize` is backward search.
 
+`triage` ranks what comes out, because a shelf of ten substrates produces
+more findings than a person will read: it scores each by five criteria that
+are decidable from the finding itself, and `triage_report` and
+`render_report` present the ranking with the arithmetic and the caveats
+attached. A rank is a reading order, never a claim about the chemistry.
+
 **What "discovery" means here, and what it does not.** Every result is a
 template application, which is a graph-level hypothesis and nothing more --
 the same caveat `predict` carries. Enumerating hypotheses systematically is
@@ -266,3 +272,228 @@ def summarize(discoveries: Sequence[Discovery]) -> dict[str, Any]:
             "impossible; it is absent from this template library.",
         ],
     }
+
+
+# ==========================================================================
+# Triage: which findings a person should read first
+# ==========================================================================
+#
+# `explore` over a real shelf returns hundreds of findings and no reading
+# order beyond template confidence. Triage supplies one, from criteria that
+# are checkable without leaving the data: is the product new to the caller,
+# did every atom arrive, is the structure fully specified, does the template
+# cite literature, is its curated confidence high. It is a reading order and
+# nothing else. None of these criteria is evidence that a reaction occurs,
+# and a finding that meets all five is still a template application -- the
+# imine the library "finds" from acetic acid and methylamine meets every one
+# of them and is the wrong reaction.
+
+#: Each criterion: why it argues for a person's attention, and how it is
+#: decided. All five count equally -- weighting them would invent a
+#: precision the inputs do not have.
+TRIAGE_CRITERIA: dict[str, str] = {
+    "novel_product": "a product is absent from the declared known set",
+    "atoms_accounted": "every reactant atom appears in the products",
+    "fully_specified": "no wildcard atoms in the reactants or products",
+    "curated_transformation": "the template cites literature, not a hypothesis",
+    "confident_template": "the template's curated confidence is at least 0.5",
+}
+
+#: The confidence at or above which `confident_template` is met. Curated per
+#: template in `library.py`; it says how far the curator trusts the SMARTS,
+#: not how likely the reaction is.
+CONFIDENT_AT = 0.5
+
+
+def _criteria_met(discovery: Discovery) -> dict[str, bool]:
+    """Decide each criterion for one finding.
+
+    `atoms_accounted` reads the check rather than the validity flag: atoms
+    going missing is a warning, not an error, so a valid finding may still
+    have lost a leaving group. It is unmet when no atom expectation was
+    recorded at all, since an unasked question is not a passed one.
+
+    `fully_specified` asks about wildcards directly rather than reading the
+    validation warnings, because missing atoms raise a warning too: scored
+    off the warning list, one lost leaving group would cost two criteria.
+    """
+    checks = discovery.validation.checks
+    return {
+        "novel_product": discovery.novel,
+        "atoms_accounted": checks.get("atoms_conserved", False),
+        "fully_specified": all(
+            "*" not in m.canonical_smiles
+            for m in (*discovery.reactants, *discovery.products)),
+        "curated_transformation": discovery.evidence == "literature",
+        "confident_template": discovery.confidence >= CONFIDENT_AT,
+    }
+
+
+@dataclass
+class Triaged:
+    """One finding with its reading-order score and the reasons for it.
+
+    `score` is the fraction of `TRIAGE_CRITERIA` the finding meets, so a
+    caller can see the arithmetic: `met` and `unmet` name every criterion
+    that produced it. It ranks findings against each other and means
+    nothing on its own -- a score of 1.0 is "read this first", not "this
+    works".
+    """
+    discovery: Discovery
+    score: float
+    met: list[str]
+    unmet: list[str]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "score": self.score,
+            "met": list(self.met),
+            "unmet": list(self.unmet),
+            "discovery": self.discovery.to_dict(),
+        }
+
+
+def triage(discoveries: Sequence[Discovery],
+           *,
+           min_score: float = 0.0) -> list[Triaged]:
+    """Rank findings by how much they warrant a person's attention.
+
+    Findings that fail validation are dropped, not ranked: a result that
+    breaks conservation of charge or matter is not worth reading whatever
+    else is true of it. `explore` with the default `require_valid` has
+    already removed them; this matters only for the unfiltered view.
+
+    `min_score` keeps only findings meeting at least that fraction of the
+    criteria -- `min_score=1.0` for the handful that meet all five. Order
+    is by score, then curated confidence, then the deduplication key, so a
+    repeated run over the same findings gives the same order.
+
+    This is triage over template applications. It does not estimate
+    feasibility, selectivity, yield or hazard, and nothing in it
+    distinguishes a finding that is interesting from one that is merely
+    unusual.
+    """
+    if not 0.0 <= min_score <= 1.0:
+        raise ValueError("min_score must be between 0 and 1")
+
+    ranked: list[Triaged] = []
+    for discovery in discoveries:
+        if not discovery.validation.valid:
+            continue
+        decided = _criteria_met(discovery)
+        met = [name for name, ok in decided.items() if ok]
+        score = len(met) / len(TRIAGE_CRITERIA)
+        if score < min_score:
+            continue
+        ranked.append(Triaged(
+            discovery=discovery,
+            score=score,
+            met=met,
+            unmet=[name for name, ok in decided.items() if not ok],
+        ))
+
+    ranked.sort(key=lambda t: (t.score, t.discovery.confidence,
+                               t.discovery.key),
+                reverse=True)
+    return ranked
+
+
+#: What a triage report may not be read as saying. The first three are
+#: `summarize`'s, repeated rather than referenced because a report is often
+#: passed around without the code that made it.
+TRIAGE_LIMITATIONS: tuple[str, ...] = (
+    "Each result is a graph-level template application, not evidence that "
+    "the reaction occurs.",
+    "'novel' means absent from the declared known set, not chemically "
+    "novel.",
+    "Absence from these results does not make a reaction impossible; it is "
+    "absent from this template library.",
+    "The score is a reading order over those applications. It is not a "
+    "measure of significance, feasibility, selectivity, yield or hazard, "
+    "and a finding meeting every criterion is still a hypothesis.",
+    "'curated_transformation' means the template cites literature for the "
+    "transformation class. It does not mean a validated procedure backs "
+    "this application of it.",
+    "The criteria reject findings that break conservation laws. They "
+    "cannot reject findings that obey them and are still wrong.",
+)
+
+
+def triage_report(discoveries: Sequence[Discovery],
+                  *,
+                  min_score: float = 0.0,
+                  limit: int | None = 20) -> dict[str, Any]:
+    """A triage run with its counts, criteria and limitations attached.
+
+    `limit` caps the findings listed, defaulting to 20; `ranked` always
+    reports how many there were and `truncated` says whether the list is
+    short. That is safe here in a way it is not in `explore`, which refuses
+    to truncate: this report states the full count beside the shortened
+    list, so nothing is silently dropped. Pass None for all of them.
+    """
+    if limit is not None and limit < 1:
+        raise ValueError("limit must be >= 1, or None for no limit")
+
+    ranked = triage(discoveries, min_score=min_score)
+    met_counts = {
+        name: sum(1 for t in ranked if name in t.met)
+        for name in TRIAGE_CRITERIA
+    }
+    listed = ranked if limit is None else ranked[:limit]
+    return {
+        "total": len(discoveries),
+        "ranked": len(ranked),
+        "set_aside_invalid": sum(1 for d in discoveries
+                                 if not d.validation.valid),
+        "min_score": min_score,
+        "criteria": dict(TRIAGE_CRITERIA),
+        "met_counts": met_counts,
+        "findings": [t.to_dict() for t in listed],
+        "truncated": len(listed) < len(ranked),
+        "limitations": list(TRIAGE_LIMITATIONS),
+    }
+
+
+def _equation(discovery: dict[str, Any]) -> str:
+    """The reaction as text, from a serialized `Discovery`. Reactants and
+    products are sorted, matching the deduplication key: A + B and B + A
+    are one finding, so neither ordering is the real one."""
+    return "{} -> {}".format(
+        " + ".join(sorted(m["canonical_smiles"]
+                          for m in discovery["reactants"])),
+        " + ".join(sorted(m["canonical_smiles"]
+                          for m in discovery["products"])),
+    )
+
+
+def render_report(report: dict[str, Any]) -> str:
+    """Render a `triage_report` as text, limitations first.
+
+    First because they are the part a reader skips, and the part that says
+    what the list below is not.
+    """
+    lines = ["chemtrans triage report", "=" * 23, "", "Limitations"]
+    lines += [f"  - {text}" for text in report["limitations"]]
+    lines += [
+        "",
+        f"{report['total']} findings, {report['ranked']} ranked, "
+        f"{report['set_aside_invalid']} set aside as invalid.",
+        "",
+        "Criteria, and how many ranked findings meet each:",
+    ]
+    for name, description in report["criteria"].items():
+        lines.append(f"  {report['met_counts'][name]:>5}  {name} "
+                     f"-- {description}")
+    lines += ["", "Findings, in reading order:"]
+    for position, finding in enumerate(report["findings"], start=1):
+        discovery = finding["discovery"]
+        lines.append(
+            f"  {position:>3}. {finding['score']:.2f}  "
+            f"{discovery['template_name']}  {_equation(discovery)}"
+        )
+        lines.append("       unmet: "
+                     + (", ".join(finding["unmet"]) or "none"))
+    if report["truncated"]:
+        lines.append(f"  ... {report['ranked'] - len(report['findings'])} "
+                     f"more ranked findings not listed.")
+    return "\n".join(lines) + "\n"
