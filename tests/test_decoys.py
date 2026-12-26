@@ -103,13 +103,8 @@ def test_the_charge_check_passes_its_control():
     """Overall water electrolysis has nothing missing, and the charge check
     accepts it. Without this, the charge cases above are satisfied by a
     check that rejects everything."""
-    electrolysis = library.template("fischer_esterification")
-    electrolysis.name = "water_electrolysis"
-    electrolysis.reaction_smarts = "[OH2:1].[OH2:2]>>[O+0:1]=[O+0:2].[H][H].[H][H]"
-    electrolysis.reversible = False
-    electrolysis.reverse_smarts = None
-
-    report = validation_of(electrolysis, [WATER, WATER])
+    report = validation_of(library.template("water_electrolysis"),
+                           [WATER, WATER])
 
     assert report.checks["charge_conserved"] is True
     assert report.net_charge == 0

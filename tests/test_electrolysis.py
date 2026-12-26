@@ -24,7 +24,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 # --------------------------------------------------------------------------
@@ -59,17 +59,7 @@ def test_dioxygen_ground_state_is_not_captured():
 # The overall reaction
 # --------------------------------------------------------------------------
 
-WATER_ELECTROLYSIS = ReactionTemplate(
-    name="water_electrolysis",
-    # The hydrogens are created unmapped: water's are implicit and cannot be
-    # carried across. Only the two oxygens are tracked.
-    reaction_smarts="[OH2:1].[OH2:2]>>[O+0:1]=[O+0:2].[H][H].[H][H]",
-    reaction_class="redox",
-    evidence="literature",
-    confidence=0.5,
-    notes="Net cell reaction. Requires at least 1.23 V plus overpotential; "
-          "no potential, electrode or electrolyte is represented.",
-)
+WATER_ELECTROLYSIS = template("water_electrolysis")
 
 
 def test_overall_reaction():

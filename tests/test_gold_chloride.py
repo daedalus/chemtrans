@@ -34,7 +34,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 # --------------------------------------------------------------------------
@@ -73,16 +73,7 @@ def test_aqua_regia_components_are_representable(smiles, formula):
 # What the engine can do: the coordination step, as connectivity only
 # --------------------------------------------------------------------------
 
-GOLD_CHLORIDE_COMPLEXATION = ReactionTemplate(
-    name="gold_chloride_complexation",
-    reaction_smarts="[Au:1].[Cl:2].[Cl:3].[Cl:4].[Cl:5]"
-                    ">>[Cl:2][Au-:1]([Cl:3])([Cl:4])[Cl:5]",
-    reaction_class="coordination",
-    evidence="literature",
-    confidence=0.3,
-    notes="Connectivity of the aurate only. The Au(0) -> Au(III) oxidation "
-          "that makes dissolution happen is absent, as is the oxidant.",
-)
+GOLD_CHLORIDE_COMPLEXATION = template("gold_chloride_complexation")
 
 
 def test_complexation_gives_the_right_aurate_connectivity():

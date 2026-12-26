@@ -36,7 +36,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 N2 = "N#N"
@@ -44,27 +44,9 @@ H2 = "[H][H]"
 NH3 = "N"
 
 
-HABER = ReactionTemplate(
-    name="haber_bosch",
-    reaction_smarts="[N:1]#[N:2].[H:3][H:4].[H:5][H:6].[H:7][H:8]"
-                    ">>[N:1]([H:3])([H:4])[H:5].[N:2]([H:6])([H:7])[H:8]",
-    reaction_class="synthesis",
-    evidence="literature",
-    confidence=0.6,
-    notes="Equilibrium. Iron catalyst, ~400-500 C, ~200 atm, ~15% single-pass "
-          "conversion with recycle. None of that is represented.",
-)
+HABER = template("haber_bosch")
 
-AMMONIA_DECOMPOSITION = ReactionTemplate(
-    name="ammonia_decomposition",
-    # The reverse direction. Ammonia's hydrogens are implicit, so they cannot
-    # be mapped across; the H2 molecules are created unmapped instead.
-    reaction_smarts="[NH3:1].[NH3:2]>>[N:1]#[N:2].[H][H].[H][H].[H][H]",
-    reaction_class="decomposition",
-    evidence="literature",
-    confidence=0.6,
-    notes="Same equilibrium read right to left.",
-)
+AMMONIA_DECOMPOSITION = template("ammonia_decomposition")
 
 
 # --------------------------------------------------------------------------
@@ -201,14 +183,7 @@ def test_hydrogen_mapping_works_one_way_only():
     assert ChemTransEngine([HABER]).predict([N2, H2, H2, H2])
 
 
-HABER_REVERSIBLE = ReactionTemplate(
-    name="haber_reversible",
-    reaction_smarts=HABER.reaction_smarts,
-    reversible=True,
-    reverse_smarts=AMMONIA_DECOMPOSITION.reaction_smarts,  # arity 2
-    evidence="literature",
-    confidence=0.6,
-)
+HABER_REVERSIBLE = template("haber_reversible")
 
 
 def test_retrosynthesis_uses_a_bimolecular_reverse_template():

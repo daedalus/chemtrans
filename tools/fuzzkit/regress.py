@@ -13,7 +13,7 @@ from __future__ import annotations
 import random
 from collections.abc import Callable
 
-from chemtrans import ChemTransEngine, library
+from chemtrans import ChemTransEngine, ReactionTemplate, library
 from chemtrans.chemistry import parse_molecule
 
 from .corpus import CORPUS, molecules
@@ -57,11 +57,13 @@ def no_op_templates_are_discarded(rng: random.Random) -> Check:
     The shape: any template whose products are its reactants, on any
     substrate set, must contribute nothing.
     """
-    noop = library.template("fischer_esterification")
-    noop.name = "noop"
-    noop.reaction_smarts = "[C:1][O:2]>>[C:1][O:2]"
-    noop.reversible = False
-    noop.reverse_smarts = None
+    noop = ReactionTemplate(
+        name="noop",
+        reaction_smarts="[C:1][O:2]>>[C:1][O:2]",
+        reaction_class="identity",
+        evidence="hypothesis",
+        confidence=0.1,
+    )
     eng = ChemTransEngine([noop])
     substrates = molecules(rng, rng.randint(1, 3))
 

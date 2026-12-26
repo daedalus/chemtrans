@@ -27,7 +27,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 N2 = "N#N"
@@ -46,20 +46,7 @@ PHOSPHATE = "OP(=O)(O)O"
 # remaining pair leaves as the obligatory H2. The evolved H2 is assembled from
 # hydrogens of two different reactant molecules rather than passed through
 # intact, since it is a product of the reaction and not a spectator.
-NITROGENASE = ReactionTemplate(
-    name="nitrogenase",
-    reaction_smarts="[N:1]#[N:2].[H:3][H:4].[H:5][H:6].[H:7][H:8].[H:9][H:10]"
-                    ">>[N:1]([H:3])([H:4])[H:5].[N:2]([H:6])([H:7])[H:9]"
-                    ".[H:8][H:10]",
-    reaction_class="reduction",
-    evidence="literature",
-    confidence=0.6,
-    conditions={"ec_number": "1.18.6.1", "enzyme": "nitrogenase",
-                "temperature_C": "ambient", "pressure_atm": "1",
-                "cofactor": "FeMo-co", "atp_per_n2": "16"},
-    notes="Surrogate: H2 stands in for the 8 H+/e- pairs, which cannot be "
-          "written. The evolved H2 is obligatory, not an inefficiency.",
-)
+NITROGENASE = template("nitrogenase")
 
 # The real stoichiometry, with the electrons necessarily left out.
 NITROGENASE_WITHOUT_ELECTRONS = ReactionTemplate(
@@ -74,15 +61,7 @@ NITROGENASE_WITHOUT_ELECTRONS = ReactionTemplate(
     notes="Not usable: the eight electrons cannot be written.",
 )
 
-ATP_HYDROLYSIS = ReactionTemplate(
-    name="atp_hydrolysis",
-    reaction_smarts="[O:1][P:2](=[O:3])([O:4])[O:5][P:6](=[O:7])([O:8])[OX2H1:9]"
-                    ".[OH2:10]"
-                    ">>[O:1][P:2](=[O:3])([O:4])[O:10]"
-                    ".[O:5][P:6](=[O:7])([O:8])[O:9]",
-    evidence="literature",
-    confidence=0.6,
-)
+ATP_HYDROLYSIS = template("atp_hydrolysis")
 
 # For contrast only; the real one lives in tests/test_haber_process.py.
 HABER = ReactionTemplate(

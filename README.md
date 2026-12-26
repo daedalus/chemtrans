@@ -441,6 +441,32 @@ evidence that a reaction runs under any conditions; the library carries no
 conditions, yields or rates, and `confidence` is a number the template author
 chose. A reaction absent from the catalogue means nobody added it.
 
+### Reaction families
+
+The organic set is what `default_engine()` loads and what `explore` sweeps
+with. The process and biochemistry templates -- Haber-Bosch, the contact
+process, Fischer-Tropsch, Birkeland-Eyde, the Krebs cycle, nitrogenase,
+water electrolysis, metal catalysis and chelation, the enzyme steps -- used
+to live inside the test file that exercised each, so a caller could not
+reach them without importing from `tests/`. They now ship as named families:
+
+```python
+from chemtrans import ChemTransEngine, library
+
+library.groups()                      # every family
+engine = ChemTransEngine(library.group("krebs_cycle"))
+both = ChemTransEngine(library.standard_templates()
+                       + library.group("enzyme_reactions"))
+library.all_templates()               # the organic set plus every family
+```
+
+Families are deliberately *not* folded into `standard_templates()`: a
+default engine holding the contact process would sweep sulfur trioxide
+templates over organic substrates on every `explore` run. One name means one
+template across the whole library, which `tests/test_library.py` checks --
+before the move, two test files defined different templates both called
+`haber_bosch`.
+
 ## Reaction discovery
 
 `chemtrans/discovery.py` answers the question the rest of the API does not.

@@ -4,6 +4,19 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Library
+
+- **Reaction families.** The 34 process and biochemistry templates that lived
+  in test modules -- Haber-Bosch, the contact process, Fischer-Tropsch,
+  Birkeland-Eyde, the Krebs cycle, nitrogenase, electrolysis, metal catalysis
+  and chelation, the enzyme steps, gold chloride -- now ship as named
+  families (`library.group("krebs_cycle")`, `library.all_templates()`), kept
+  out of `standard_templates()` so the default engine stays general-purpose.
+  One name now means one template across the library.
+- **`standard_templates()` returns copies.** It returned a fresh list of the
+  module-level objects, so a caller that renamed one corrupted the library
+  for the rest of the process. A fuzz case did exactly that.
+
 ### Verification scaffolding
 
 - **TLA+ decoys.** `specs/Retrosynthesis.tla` carries five switches that each

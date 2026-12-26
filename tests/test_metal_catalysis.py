@@ -41,7 +41,7 @@ pytest.importorskip("rdkit")
 
 from rdkit import Chem
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 PD0 = "[Pd]"
@@ -52,28 +52,11 @@ DIARYL_PD = "c1ccccc1[Pd]c1ccccc1"
 BIPHENYL = "c1ccc(-c2ccccc2)cc1"
 BROMOBORONIC = "OB(O)Br"
 
-OXIDATIVE_ADDITION = ReactionTemplate(
-    name="oxidative_addition",
-    reaction_smarts="[Pd:1].[Br:2][c:3]>>[Br:2][Pd:1][c:3]",
-    reaction_class="oxidative_addition",
-    evidence="literature", confidence=0.7,
-    conditions={"oxidation_state_before": "0", "oxidation_state_after": "II",
-                "ligands": "PPh3 (not represented)"})
+OXIDATIVE_ADDITION = template("oxidative_addition")
 
-TRANSMETALATION = ReactionTemplate(
-    name="transmetalation",
-    reaction_smarts="[Br:1][Pd:2][c:3].[OH:4][B:5]([OH:6])[c:7]"
-                    ">>[c:3][Pd:2][c:7].[OH:4][B:5]([OH:6])[Br:1]",
-    reaction_class="transmetalation",
-    evidence="literature", confidence=0.7,
-    conditions={"base": "required, not represented"})
+TRANSMETALATION = template("transmetalation")
 
-REDUCTIVE_ELIMINATION = ReactionTemplate(
-    name="reductive_elimination",
-    reaction_smarts="[c:1][Pd:2][c:3]>>[c:1][c:3].[Pd:2]",
-    reaction_class="reductive_elimination",
-    evidence="literature", confidence=0.7,
-    conditions={"oxidation_state_before": "II", "oxidation_state_after": "0"})
+REDUCTIVE_ELIMINATION = template("reductive_elimination")
 
 
 def inventory(*smiles):

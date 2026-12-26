@@ -15,6 +15,7 @@ from chemtrans import (
     explore,
     find_gaps,
     summarize,
+    template,
 )
 
 ESTERIFICATION = ReactionTemplate(
@@ -30,11 +31,7 @@ IMINE_FORMATION = ReactionTemplate(
     reaction_class="condensation",
     evidence="literature", confidence=0.5)
 
-DEHYDRATION = ReactionTemplate(
-    name="alcohol_dehydration",
-    reaction_smarts="[CH3:1][CH2:2][OH:3]>>[CH2:1]=[CH2:2].[OH2:3]",
-    reaction_class="elimination",
-    evidence="literature", confidence=0.4)
+DEHYDRATION = template("alcohol_dehydration")
 
 # Produces two hydrogens from nowhere; rejected by the mass balance check.
 BAD_REDUCTION = ReactionTemplate(
