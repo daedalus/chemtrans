@@ -473,7 +473,9 @@ def reactions_for(template_name: str) -> list[KnownReaction]:
 # families below are specific -- one industrial process, one metabolic cycle,
 # one catalytic cycle each -- and were defined inside the test file that
 # exercised them, which meant a caller could not reach them without importing
-# from `tests/`.
+# from `tests/`. `basic_chemistry` is the exception to "specific": it is a
+# general set, kept a family because it is introductory rather than because it
+# is narrow.
 #
 # They are grouped rather than folded into `_STANDARD` on purpose. A library
 # holding the Krebs cycle and the contact process at once makes every
@@ -1028,6 +1030,201 @@ DEHYDRATION = ReactionTemplate(
     evidence="literature", confidence=0.4)
 
 
+# --- basic_chemistry: the introductory set -- general chemistry, Bronsted
+#     acid-base, and the core organic transformations `_STANDARD` lacks.
+#     Written for this family rather than lifted from a test file.
+#
+# A family, not an addition to `_STANDARD`, for the reason given above: seven
+# of the twelve fire on bare ions, and folding them in would have every
+# `explore` run sweep hydroxide and nitronium over organic substrates.
+#
+# Those seven are written as net ionic equations. Spectator ions are absent
+# because a dissolved salt has no single graph: `[Na+].[Cl-]` is two fragments
+# in one SMILES, which the engine would treat as one reactant molecule. So
+# `carbonate_acidification` takes carbonate and two protons, not limestone and
+# hydrochloric acid, and nothing here represents a counter-ion, a solvent or a
+# phase.
+
+# --- general chemistry ----------------------------------------------------
+
+METHANE_COMBUSTION = ReactionTemplate(
+    name="methane_combustion",
+    # The product carbon needs CH0: without it RDKit keeps methane's four
+    # hydrogens on an atom that already has two double bonds to oxygen.
+    reaction_smarts="[CH4:1].[O:2]=[O:3].[O:4]=[O:5]"
+                    ">>[O:2]=[CH0:1]=[O:4].[OH2:3].[OH2:5]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.8,
+    notes="Complete combustion, methane only. Both oxygens must be supplied "
+          "as separate molecules; the flame, the radical chain and the "
+          "incomplete-combustion products (CO, soot) are not represented.",
+)
+
+SILVER_CHLORIDE_PRECIPITATION = ReactionTemplate(
+    name="silver_chloride_precipitation",
+    # Both product atoms need +0 explicitly, or each keeps the charge it
+    # arrived with and the pair comes out as the two ions again.
+    reaction_smarts="[Ag+:1].[Cl-:2]>>[Ag+0:1][Cl+0:2]",
+    reaction_class="precipitation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Net ionic. The product is a two-atom graph, not a lattice, and "
+          "nothing here derives solubility: the engine cannot tell this from "
+          "a metathesis that stays in solution.",
+)
+
+METAL_ACID_DISPLACEMENT = ReactionTemplate(
+    name="metal_acid_displacement",
+    # HCl is `Cl` in SMILES -- one chlorine with one implicit hydrogen -- so
+    # the product chlorines need ClH0 or they keep it. The H2 is created
+    # unmapped: implicit hydrogens cannot be carried across the arrow.
+    reaction_smarts="[Zn:1].[ClH1:2].[ClH1:3]>>[ClH0:2][Zn:1][ClH0:3].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="Zn + 2 HCl. The activity series that decides which metals do this "
+          "is not represented, so the template fires on the zinc it was "
+          "written for and says nothing about copper.",
+)
+
+CARBONATE_ACIDIFICATION = ReactionTemplate(
+    name="carbonate_acidification",
+    # CO2's atoms need +0 or they inherit the carboxylate's charge, the same
+    # trap pyruvate_decarboxylase documents.
+    reaction_smarts="[O-:1][C:2](=[O:3])[O-:4].[H+:5].[H+:6]"
+                    ">>[O+0:1]([H+0:5])[H+0:6].[O+0:3]=[C+0:2]=[O+0:4]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Net ionic: carbonate plus two protons, not a carbonate salt plus "
+          "an acid. Carbonic acid is skipped, and the CO2 is written as a "
+          "molecule with no indication that it leaves as a gas.",
+)
+
+MINERAL_ACID_NEUTRALIZATION = ReactionTemplate(
+    name="mineral_acid_neutralization",
+    reaction_smarts="[H+:1].[OH-:2]>>[OH1+0:2][H+0:1]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.9,
+    notes="H+ + OH- -> H2O, which is every strong acid with every strong base "
+          "once the spectators are dropped. `acid_base_neutralization` is the "
+          "carboxylic acid case, where the acid stays in the graph.",
+)
+
+# --- Bronsted base --------------------------------------------------------
+
+ALKOXIDE_FORMATION = ReactionTemplate(
+    name="alkoxide_formation",
+    # The hydride's hydrogen needs +0 in the product or the evolved H2 comes
+    # out as [H-][H]. The alcohol's hydrogen is implicit and cannot be
+    # mapped, so H2's second atom is created unmapped.
+    reaction_smarts="[C:1][OH1:2].[H-:3]>>[C:1][O-:2].[H+0:3][H]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="Deprotonation by hydride, which is irreversible because the H2 "
+          "leaves. The metal counter-ion and the solvent are absent, and no "
+          "pKa is represented: hydroxide would not do this and the template "
+          "cannot say so.",
+)
+
+E2_DEHYDROHALOGENATION = ReactionTemplate(
+    name="e2_dehydrohalogenation",
+    # Written for a primary bromide with a CH3 beta carbon: the hydrogen
+    # counts have to be decremented by hand, so the regiochemistry is baked
+    # into the SMARTS rather than derived, as in markovnikov_hydration.
+    reaction_smarts="[CH3:1][CH2:2][Br:3]"
+                    ".[OH-:4]>>[CH2:1]=[CH2:2].[OH2+0:4].[Br-:3]",
+    reaction_class="elimination",
+    evidence="literature",
+    confidence=0.6,
+    notes="E2 on a primary bromide. The anti-periplanar requirement, "
+          "Zaitsev's rule and the competing SN2 are not represented -- and "
+          "SN2 is what hydroxide mostly does to a primary bromide.",
+)
+
+# Enolate formation belongs in this section and is deliberately absent: it
+# ships in `_STANDARD` as `enolate_formation`, so a family copy would be two
+# templates under one name. The shipped one is the ketone case; an aldehyde
+# alpha-deprotonation is still unwritten.
+
+# --- core organic ---------------------------------------------------------
+
+ALDOL_ADDITION = ReactionTemplate(
+    name="aldol_addition",
+    reaction_smarts="[CH3:1][CH:2]=[O:3].[C:4]=[O:5]"
+                    ">>[OH1:5][C:4][CH2:1][CH:2]=[O:3]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.6,
+    notes="The addition, not the condensation: dehydration to the enone is a "
+          "separate step and is not included. The enolate is implicit, the "
+          "catalyst absent, and the new stereocentre unassigned.",
+)
+
+GRIGNARD_ADDITION = ReactionTemplate(
+    name="grignard_addition",
+    reaction_smarts="[C:1][Mg:2][Br:3].[C:4]=[O:5]>>[C:1][C:4][O:5][Mg:2][Br:3]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.7,
+    notes="Stops at the magnesium alkoxide, which is what the reaction "
+          "produces; the aqueous workup that gives the alcohol is a separate "
+          "step and is not here. The Schlenk equilibrium, the ether solvent "
+          "and the reagent's intolerance of protic groups are not "
+          "represented -- the template will happily add to a carbonyl in a "
+          "molecule that also bears an OH.",
+)
+
+AROMATIC_NITRATION = ReactionTemplate(
+    name="aromatic_nitration",
+    # cH0 on the product carbon: the ring hydrogen has to be dropped by hand
+    # or the substituted carbon ends up five-valent. It leaves as an unmapped
+    # proton, implicit hydrogens being unmappable.
+    reaction_smarts="[cH:1].[N+:2](=[O:3])=[O:4]"
+                    ">>[cH0:1][N+:2](=[O:3])[O-:4].[H+]",
+    reaction_class="electrophilic_aromatic_substitution",
+    evidence="literature",
+    confidence=0.7,
+    notes="Nitronium is supplied ready-made; the mixed-acid equilibrium that "
+          "generates it is not represented. Directing effects are absent, so "
+          "every ring hydrogen is treated as equivalent and a substituted "
+          "ring gives every position at once.",
+)
+
+NUCLEOPHILIC_AROMATIC_SUBSTITUTION = ReactionTemplate(
+    name="nucleophilic_aromatic_substitution",
+    # The methoxide oxygen needs +0 in the product or the ether carries the
+    # negative charge.
+    reaction_smarts="[c:1][Cl:2].[CH3:3][O-:4]>>[c:1][O+0:4][CH3:3].[Cl-:2]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.4,
+    notes="Addition-elimination through the Meisenheimer complex, written as "
+          "one step. The electron-withdrawing activation the mechanism "
+          "requires is not represented at all, which is why the confidence is "
+          "low: the template fires on chlorobenzene, where the reaction does "
+          "not go.",
+)
+
+CARBOXYLIC_ACID_REDUCTION = ReactionTemplate(
+    name="carboxylic_acid_reduction",
+    # Two H2 written out, as ketone_reduction writes one: the reductant has to
+    # be a graph node for the product hydrogens to have an origin.
+    reaction_smarts="[C:1](=[O:2])[OH:3].[H:4][H:5].[H:6][H:7]"
+                    ">>[C:1]([H:4])([H:5])[OH1:3].[O:2]([H:6])[H:7]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    notes="Acid to primary alcohol, via no intermediate: the aldehyde is "
+          "skipped. H2 stands in for the hydride reagent this actually takes "
+          "(LiAlH4; borohydride will not do it), so the stoichiometry is "
+          "right and the reagent is a surrogate.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -1100,6 +1297,20 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     ),
     "discovery": (
         DEHYDRATION,
+    ),
+    "basic_chemistry": (
+        METHANE_COMBUSTION,
+        SILVER_CHLORIDE_PRECIPITATION,
+        METAL_ACID_DISPLACEMENT,
+        CARBONATE_ACIDIFICATION,
+        MINERAL_ACID_NEUTRALIZATION,
+        ALKOXIDE_FORMATION,
+        E2_DEHYDROHALOGENATION,
+        ALDOL_ADDITION,
+        GRIGNARD_ADDITION,
+        AROMATIC_NITRATION,
+        NUCLEOPHILIC_AROMATIC_SUBSTITUTION,
+        CARBOXYLIC_ACID_REDUCTION,
     ),
 }
 
@@ -1280,6 +1491,42 @@ DECOYS: tuple[Decoy, ...] = (
         counterexample="N#N with eight protons gives 2 NH3 and H2 at net "
                        "charge 0 where +8 was supplied: the right atoms, and "
                        "an imbalance of exactly the eight electrons.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="methane_combustion_water_from_nowhere",
+            # Should take two O2. Written with one, and the two waters
+            # everyone knows appear written in as new atoms.
+            reaction_smarts="[CH4:1].[O:2]=[O:3]"
+                            ">>[O:2]=[CH0:1]=[O:3].[OH2].[OH2]",
+            reaction_class="oxidation",
+            evidence="literature",
+            confidence=0.8,
+            notes="Not usable: only one O2 is consumed, so the two waters are "
+                  "conjured rather than formed.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="C with one O=O gives CO2 and two waters: atom_delta "
+                       "{'O': 2}, the oxygen of the second O2 that was never "
+                       "supplied. The carbon and hydrogen balance, which is "
+                       "what makes it look right. METHANE_COMBUSTION ships "
+                       "instead, taking both oxygens as reactants.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="enolate_formation_without_a_base",
+            reaction_smarts="[CH3:1][C:2]=[O:3]>>[CH2-:1][C:2]=[O:3]",
+            reaction_class="acid_base",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the proton has nowhere to go, so the product "
+                  "is an anion made from a neutral reactant.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="CC(C)=O alone gives the enolate at net charge -1 "
+                       "against an expected 0. A deprotonation needs the base "
+                       "written out to balance; ENOLATE_FORMATION ships with "
+                       "hydroxide and the water it becomes.",
     ),
     Decoy(
         ReactionTemplate(
