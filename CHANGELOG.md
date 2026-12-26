@@ -4,6 +4,44 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Disconnections
+
+- **`ReactionTemplate.disconnection_smarts`**: a retrosynthetic rule, kept
+  separate from `reversible` + `reverse_smarts` because disconnecting
+  aspirin is not a claim that aspirin reverts. A template carries one or the
+  other, never both, and the model refuses both.
+- **`synthesize` expands either**, lifting retrosynthesis off the
+  `reversible` flag it was gated on: 15 of 252 templates before, 28 now.
+  Acetophenone, biphenyl, cyclohexene, 1,2-dibromoethane, isopropylbenzene,
+  N-methylmethanamine and sorbitol each returned no route before and return
+  one now.
+- **`ReactionStep.rule`** records which kind of rule reached a step, and a
+  route that used a disconnection says so in its warnings.
+- **The round trip** in `tests/test_disconnections.py` is the oracle: run
+  the forward reaction, apply the disconnection, require the forward
+  reactants back. A decoy that balances, sanitizes and plans a route that
+  does not run is in the same file, and the suite asserts the oracle
+  rejects it.
+- `templates` gains a `disconnection_smarts` column and a note saying what
+  it does and does not claim.
+
+### Sugars
+
+- **A `sugars` family**, four templates: `fischer_glycosidation`,
+  `glycosylamine_formation`, `aldose_reduction_to_alditol` and
+  `kiliani_cyanohydrin`. The carbohydrate chemistry already in
+  `wood_pyrolysis`, `maillard`, `photosynthesis` and the standard set is not
+  repeated, and a test asserts the one deliberate omission -- the aldonic acid
+  is `aldehyde_oxidation`'s job -- rather than leaving it to prose. No
+  template distinguishes an anomer, which is why mutarotation is absent.
+- **A fourth decoy stage, `product_connectivity`**: `aldose_reduction_fragmenting`
+  accepts the right substrate and writes the wrong graph, cleaving the chain
+  it was meant to reduce. All four checks pass and the atom delta is empty,
+  because a fragmentation moves no atoms. Written on the way to the shipped
+  template and caught by reading the product.
+- **`FINDINGS.md`** records what each Discovery run showed, including this
+  one and the two collisions found so far.
+
 ### Supercritical CO2
 
 - **`co2_state` and `co2_saturation_pressure`** (`chemtrans/supercritical.py`):

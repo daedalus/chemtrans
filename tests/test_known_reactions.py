@@ -307,15 +307,62 @@ def test_retro_unreachable_target_returns_nothing():
     ) == []
 
 
-def test_irreversible_template_is_not_used_backwards():
-    """A template without curated reverse_smarts never drives a disconnection."""
-    assert not DIELS_ALDER.reversible
-    engine = ChemTransEngine([DIELS_ALDER])
+def test_a_template_with_no_backward_rule_is_not_used_backwards():
+    """The search expands only what a curator wrote a backward rule for.
+
+    This test used Diels-Alder as its example of a template that cannot be
+    used backwards, which stopped being true when it gained a
+    `disconnection_smarts`. What the test was protecting is unchanged and
+    is asserted here directly: a template carrying neither a reverse nor a
+    disconnection drives nothing. The template is defined here rather than
+    taken from the library so that curating one more disconnection cannot
+    quietly empty this test.
+    """
+    unreachable = ReactionTemplate(
+        name="backward_rule_absent",
+        reaction_smarts="[C:1]=[C:2].[Br:3][Br:4]>>[Br:3][C:1][C:2][Br:4]",
+        reaction_class="addition",
+        confidence=0.5,
+    )
+    assert not unreachable.reversible
+    assert unreachable.reverse_smarts is None
+    assert unreachable.disconnection_smarts is None
+
+    engine = ChemTransEngine([unreachable])
     assert engine.synthesize(
+        starting_materials=["C=C", "BrBr"],
+        target="BrCCBr",
+        max_steps=3,
+    ) == []
+    # The control: the same transformation is reachable from the shipped
+    # template, which does carry a disconnection. Without this the test
+    # above passes for a search that finds nothing at all.
+    shipped = ChemTransEngine([template("alkene_bromination")])
+    assert shipped.synthesize(
+        starting_materials=["C=C", "BrBr"],
+        target="BrCCBr",
+        max_steps=3,
+    )
+
+
+def test_a_disconnection_drives_the_search_and_says_so():
+    """Diels-Alder, the example the test above used to borrow.
+
+    It carries a disconnection and not a reverse, so the route is found and
+    every step of it is marked as a plan rather than as a reaction that
+    runs backwards.
+    """
+    assert not DIELS_ALDER.reversible and DIELS_ALDER.disconnection_smarts
+    engine = ChemTransEngine([DIELS_ALDER])
+    routes = engine.synthesize(
         starting_materials=["C=CC=C", "C=C"],
         target="C1=CCCCC1",
         max_steps=3,
-    ) == []
+    )
+    assert routes
+    assert [s.rule for s in routes[0].steps] == ["disconnection"]
+    assert any("not that the reaction reverses" in w
+               for w in routes[0].warnings)
 
 
 # --------------------------------------------------------------------------

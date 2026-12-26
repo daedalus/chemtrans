@@ -85,13 +85,52 @@ JSON / Python API / CLI
 A template contains:
 - `reaction_smarts`: RDKit reaction SMARTS;
 - `reaction_class`: human-readable transformation family;
-- `reversible`: whether a reverse search rule is explicitly available;
-- `reverse_smarts`: optional curated reverse SMARTS;
+- `reversible`: whether the reaction runs backwards;
+- `reverse_smarts`: optional curated reverse SMARTS, for a reaction that
+  does;
+- `disconnection_smarts`: optional retrosynthetic rule, for one that does
+  not -- see "Disconnections" below. A template carries one or the other,
+  never both;
 - `evidence`: `user_supplied`, `literature`, `dataset`, or `hypothesis`;
 - `confidence`: a bookkeeping score in `[0, 1]`, **not a calibrated probability**;
 - `conditions`: optional structured metadata, never inferred.
 
 A reverse reaction should be curated explicitly. Automatically reversing arbitrary SMARTS is unsafe and often chemically invalid.
+
+### Disconnections
+
+`synthesize` searches backwards, and for a long time it could only expand a
+template marked `reversible` -- 15 of 252. That tied retrosynthesis to a
+chemical claim it does not need. Disconnecting aspirin to salicylic acid is
+not a claim that aspirin reverts; it is a claim that a forward reaction
+would give it. The two are now separate fields:
+
+| | means | used by `synthesize` |
+|---|---|---|
+| `reversible` + `reverse_smarts` | the reaction runs backwards: an equilibrium, a hydrogen store that recharges | yes |
+| `disconnection_smarts` | a planning rule: a forward route to this product | yes |
+| neither | the search does not expand it | no |
+
+Thirteen templates carry a disconnection, which is what makes acetophenone,
+biphenyl, cyclohexene, sorbitol and the rest reachable backwards at all --
+every one of them returned no route before, while the forward template made
+the target happily. A `ReactionStep` records which rule reached it in
+`step.rule`, and a route that used a disconnection says so in its warnings:
+the plan claims a forward route and not that the reaction reverses.
+
+Only single-product templates carry one. The rule then consumes the target
+alone and the forward step it records is balanced; a template that also
+writes water needs that water in the frontier, which is what a reverse of
+arity 2 does and why `fischer_esterification` has one rather than a
+disconnection.
+
+Each disconnection is checked by a round trip in
+`tests/test_disconnections.py`: run the forward reaction, apply the
+disconnection to the product, require the forward reactants back. A
+disconnection that returns something else plans a route that does not run,
+and both sides balance and sanitize, so nothing else would catch it. A
+decoy that fails exactly that way is in the same file, and the suite
+asserts the round trip rejects it.
 
 ## Tests
 
@@ -144,7 +183,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twenty-five templates curated to be **wrong**, each recorded with the
+half: twenty-six templates curated to be **wrong**, each recorded with the
 check that rejects it where one does, the input that exposes it, and the stage
 it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
@@ -165,7 +204,10 @@ Friedel-Crafts alkylation whose electrophile is any aliphatic carbon on a
 chlorine, so an acyl chloride acylates under the alkylation's name, an
 acetal formation whose `[C]=[O]` is any carbonyl, so a carboxylic acid is
 acetalized, and a carbamic acid formation whose nucleophile is any N-H
-nitrogen, so an amide takes CO2. `tests/test_decoys.py`
+nitrogen, so an amide takes CO2 -- and one that writes the right
+substrate's graph wrongly: an aldose reduction whose product dot puts C1 and
+C2 in separate molecules, so it cleaves the chain it was meant to reduce.
+`tests/test_decoys.py`
 asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
@@ -177,17 +219,27 @@ those three are refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
 
-**The last three are caught by nothing, and their `caught_by` is empty to say
+**The last four are caught by nothing, and their `caught_by` is empty to say
 so.** Their products sanitize, their charge balances and every atom is
-accounted for; what is wrong is which substrates the SMARTS accepts, and no
-validator has an opinion about that. The first two were found by reading what
-`explore` returned over a shelf -- the acetal one only once the per-template
-enumeration could reach a three-reactant template at all -- and the third by
-writing the carbamic acid template and trying it on an amide. Recording them
-asserts the gap
-rather than closing it: the test checks that the shipped template of the same
-transformation refuses the input each of these accepts, and still fires on the
-sound one.
+accounted for.
+
+For the three `scope` decoys what is wrong is which substrates the SMARTS
+accepts, and no validator has an opinion about that. The first two were found
+by reading what `explore` returned over a shelf -- the acetal one only once
+the per-template enumeration could reach a three-reactant template at all --
+and the third by writing the carbamic acid template and trying it on an amide.
+Recording them asserts the gap rather than closing it: the test checks that
+the shipped template of the same transformation refuses the input each of
+these accepts, and still fires on the sound one.
+
+The fourth, at `product_connectivity`, accepts the right substrate and writes
+the wrong graph. Conservation is blind to this by construction: moving a bond
+creates no atom, destroys none and shifts no charge, so the fragmenting aldose
+reduction returns two radicals with an empty atom delta and four passing
+checks. What discriminates is the correctly written template on the *same*
+input -- the substrate was never the problem -- returning the molecule in one
+piece. It was found by reading the product while adding the sugars family, not
+by the suite.
 
 A validator never seen failing is not known to work, and a mistake no
 validator can see is worth recording as such.
@@ -735,9 +787,9 @@ is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 The `metallurgy` family was also written for the library rather than lifted;
 see "Metallurgy" below. So were `petrochemistry`, `precious_metals`,
-`rare_earths`, `helium`, `hydrogen` and `supercritical_co2`; see
-"Petrochemistry", "Precious metals", "Rare earths", "Helium", "Hydrogen" and
-"Supercritical CO2".
+`rare_earths`, `helium`, `hydrogen`, `supercritical_co2` and `sugars`; see
+"Petrochemistry", "Precious metals", "Rare earths", "Helium", "Hydrogen",
+"Supercritical CO2" and "Sugars".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1792,6 +1844,38 @@ acid goes on to do is the organic set's `epoxidation`.
   anything above 700 K or 1000 bar.
 - **Density is not solubility.** Nothing says what dissolves, and the
   polycarbonate that competes with the cyclic carbonate has no graph to write.
+
+## Sugars
+
+The `sugars` family is four edits at a free sugar's two reactive positions:
+
+| | |
+|---|---|
+| `fischer_glycosidation` | sugar + ROH -> alkyl glycoside + water |
+| `glycosylamine_formation` | sugar + RNH2 -> N-glycoside + water |
+| `aldose_reduction_to_alditol` | open aldose + H2 -> alditol |
+| `kiliani_cyanohydrin` | open aldose + HCN -> cyanohydrin, chain + 1 |
+
+Carbohydrate chemistry was already in four other places and none of it is
+repeated: the ring opens and a ring-to-ring glycoside hydrolyses in
+`wood_pyrolysis`, the aldose-ketose shift is in the standard set, the Schiff
+base and the Amadori product are `maillard`, the Calvin cycle is
+`photosynthesis`, and an open-chain aldose oxidizing to the aldonic acid is
+the standard set's `aldehyde_oxidation` -- which a test in
+`tests/test_sugars.py` asserts rather than leaving to prose.
+
+**No template here distinguishes an anomer.** `RunReactants` does not match on
+stereochemistry, so none of these can ask for alpha or beta; each copies the
+configuration its substrate was written with. Mutarotation is therefore
+absent rather than approximated, and a test asserts the absence: a template
+claiming to interconvert anomers would fire on either one and return the other
+unchanged in every respect a graph can see.
+
+The two ring templates match any cyclic lactol, not only a sugar -- the same
+breadth `pyranose_ring_opening` declares -- and the two open-chain ones need
+the open form, which in water is a fraction of a percent of the sugar and an
+equilibrium nothing here represents.
+
 
 ## Precious metals
 

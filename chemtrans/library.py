@@ -100,6 +100,11 @@ DIELS_ALDER = ReactionTemplate(
     reaction_class="cycloaddition",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: The retro-Diels-Alder disconnection. Unlike the rest
+    # here the reaction does run backwards on heating, but the template says
+    # nothing about the temperature that takes, so it is written as a
+    # disconnection and not as a reverse.
+    disconnection_smarts="[C:1]1[C:2]=[C:3][C:4][C:6][C:5]1>>[C:1]=[C:2][C:3]=[C:4].[C:5]=[C:6]",
     notes="[4+2]. The s-cis requirement and electronic activation are not modelled.",
 )
 
@@ -111,6 +116,10 @@ WILLIAMSON_ETHER = ReactionTemplate(
     reaction_class="substitution",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: Either side of the ether can be the halide, and both
+    # sets are returned; which one is the sensible SN2 partner is not
+    # represented. The halide comes back as the bromide whatever was used.
+    disconnection_smarts="[C:1][O:2][C:3]>>[C:1][OH1:2].[C:3][Br]",
     notes="SN2: needs the alkoxide, and fails on hindered/tertiary halides.",
 )
 
@@ -120,6 +129,10 @@ SUZUKI_COUPLING = ReactionTemplate(
     reaction_class="cross_coupling",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: A biaryl bond disconnects to the boronic acid and the
+    # aryl bromide, and in both directions, so two sets come back. Which
+    # partner carries the boron is a decision this does not make.
+    disconnection_smarts="[c:1][c:2]>>[c:1][B]([OH])[OH].[c:2][Br]",
     notes="Pd-catalysed; catalyst, ligand and base are not represented.",
 )
 
@@ -186,6 +199,10 @@ ALKENE_BROMINATION = ReactionTemplate(
     reaction_class="addition",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: A vicinal dibromide disconnects to the alkene. The anti
+    # addition is not carried back: the alkene has no stereochemistry to
+    # lose.
+    disconnection_smarts="[Br:3][C:1][C:2][Br:4]>>[C:1]=[C:2].[Br:3][Br:4]",
     notes="Anti addition via the bromonium ion is not modelled.",
 )
 
@@ -195,6 +212,10 @@ MARKOVNIKOV_HYDRATION = ReactionTemplate(
     reaction_class="addition",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: The alcohol disconnects to the alkene that would give
+    # it under Markovnikov addition. The anti-Markovnikov alcohol is a
+    # different reaction and is not reachable through this.
+    disconnection_smarts="[CH3:1][C:2][OH:3]>>[CH2:1]=[C:2].[OH2:3]",
     notes="Regiochemistry is baked into the SMARTS, not derived.",
 )
 
@@ -204,6 +225,10 @@ PRIMARY_ALCOHOL_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: Any aldehyde disconnects to its primary alcohol. Which
+    # oxidant stops there rather than going on to the acid is not
+    # represented.
+    disconnection_smarts="[CH1:1]=[O:2]>>[CH2:1][OH:2]",
     notes="Stops at the aldehyde by construction; over-oxidation to the acid "
           "is a separate template, and the oxidant is not represented.",
 )
@@ -214,6 +239,10 @@ FRIEDEL_CRAFTS_ACYLATION = ReactionTemplate(
     reaction_class="electrophilic_aromatic_substitution",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: An aryl ketone disconnects to the arene and the acyl
+    # chloride. The disconnection puts the acyl group back on the carbon it
+    # found it on, so it carries no regiochemistry and none of the catalyst.
+    disconnection_smarts="[c:1][C:2]=[O:3]>>[cH:1].[C:2](=[O:3])[Cl]",
     notes="Lewis acid is absent, and directing effects are not modelled.",
 )
 
@@ -256,6 +285,10 @@ N_METHYLATION = ReactionTemplate(
     reaction_class="substitution",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: An N-methyl group disconnects to the amine and methyl
+    # iodide. Over-methylation, which is what makes the forward reaction
+    # hard to stop, is invisible from this direction.
+    disconnection_smarts="[N:1][CH3:2]>>[N:1][H].[CH3:2][I]",
     notes="SN2 on the methyl halide. Stops at one methyl by construction; the "
           "real reaction over-alkylates to the quaternary ammonium salt. "
           "The base, the ammonium salt and the biological methyl donor "
@@ -335,6 +368,10 @@ MICHAEL_ADDITION = ReactionTemplate(
     reaction_class="conjugate_addition",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: The enolate disconnects to the enone and cyanide. It is
+    # the enolate that disconnects, not the ketone it becomes on
+    # protonation.
+    disconnection_smarts="[N:6]#[C:5][CH2:1][CH:2]=[CH:3][O-:4]>>[CH2:1]=[CH:2][CH:3]=[O+0:4].[C-:5]#[N:6]",
     notes="1,4-addition. The protonation that gives the ketone is a separate "
           "step, and nothing here says why this nucleophile adds 1,4 rather "
           "than 1,2.",
@@ -2293,6 +2330,10 @@ CUMENE_ALKYLATION = ReactionTemplate(
     confidence=0.7,
     conditions={"catalyst": "zeolite (formerly solid phosphoric acid)",
                 "temperature_C": "200-250", "pressure_atm": "20-30"},
+    # Disconnection: An isopropylarene disconnects to the arene and propene.
+    # The acid catalyst and the polyalkylation that competes with it are
+    # absent.
+    disconnection_smarts="[c:1][CH1:3]([CH3:2])[CH3:4]>>[cH:1].[CH2:2]=[CH:3][CH3:4]",
     notes="Friedel-Crafts alkylation with propene. Polyalkylation to "
           "di-isopropylbenzene is the real selectivity problem and is not "
           "represented.",
@@ -2628,6 +2669,10 @@ GRIGNARD_ADDITION = ReactionTemplate(
     reaction_class="addition",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: The magnesium alkoxide, not the alcohol, is what
+    # disconnects: the workup that frees the alcohol is a separate step and
+    # is not here.
+    disconnection_smarts="[C:1][C:4][O:5][Mg:2][Br:3]>>[C:1][Mg:2][Br:3].[C:4]=[O:5]",
     notes="Stops at the magnesium alkoxide, which is what the reaction "
           "produces; the aqueous workup that gives the alcohol is a separate "
           "step and is not here. The Schlenk equilibrium, the ether solvent "
@@ -3948,6 +3993,101 @@ KOLBE_SCHMITT_CARBOXYLATION = ReactionTemplate(
 )
 
 
+# --- sugars: what a free sugar does at the anomeric centre and at the
+#     open-chain carbonyl. Written for tests/test_sugars.py.
+#
+# Carbohydrate chemistry is already scattered across four places and none of
+# it is repeated here: the ring opens in `wood_pyrolysis`
+# (`pyranose_ring_opening`), a glycoside between two rings hydrolyses there
+# too (`glycoside_hydrolysis`), the aldose-ketose shift is in the organic set,
+# the Schiff base and the Amadori product are `maillard`, and the Calvin cycle
+# is `photosynthesis`. An open-chain aldose oxidizing to the aldonic acid is
+# the organic set's `aldehyde_oxidation` and is not written again.
+#
+# What no template could do before: close a glycoside onto an alcohol or an
+# amine, reduce the aldose to its alditol, or lengthen the chain.
+#
+# **Anomers are not represented anywhere in this family.** `RunReactants` does
+# not match on stereochemistry, so a template cannot ask for alpha or beta,
+# and each of these copies whatever configuration the substrate was written
+# with. Mutarotation is therefore absent rather than approximated: a template
+# that claimed to interconvert anomers would fire on either one and return the
+# other unchanged in every respect a graph can see.
+
+FISCHER_GLYCOSIDATION = ReactionTemplate(
+    name="fischer_glycosidation",
+    # The anomeric carbon is the ring CH between the ring oxygen and the free
+    # OH. Any cyclic lactol matches, not only a sugar -- the same breadth
+    # `pyranose_ring_opening` declares.
+    reaction_smarts="[OH1:1][CH1;R:2][O;R:3].[OH1:4][CX4:5]"
+                    ">>[O:4]([CX4:5])[CH1:2][O:3].[OH2:1]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.5,
+    notes="Sugar + alcohol -> alkyl glycoside + water, acid catalysed. The "
+          "anomeric configuration is copied from the substrate: the real "
+          "reaction returns both anomers and the furanoside as well, and "
+          "nothing here says which. `glycoside_hydrolysis` in wood_pyrolysis "
+          "is the reverse between two rings; this is the alkyl case.",
+)
+
+GLYCOSYLAMINE_FORMATION = ReactionTemplate(
+    name="glycosylamine_formation",
+    # Primary amines only. A secondary amine gives an N,N-glycoside that this
+    # does not write.
+    reaction_smarts="[OH1:1][CH1;R:2][O;R:3].[NX3;H2:4][CX4:5]"
+                    ">>[N:4]([C:5])[CH1:2][O:3].[OH2:1]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.5,
+    notes="Sugar + primary amine -> N-glycoside + water. This is the step "
+          "`maillard_schiff_base` skips: that template condenses the "
+          "open-chain aldehyde straight to the imine, and says so. What "
+          "happens next -- the Amadori rearrangement -- is in `maillard`.",
+)
+
+ALDOSE_REDUCTION_TO_ALDITOL = ReactionTemplate(
+    name="aldose_reduction_to_alditol",
+    # H2 written out: a hydride from nowhere is the defect three decoys in
+    # this file record. The alpha carbon is [CH1], so the substrate is an
+    # aldose from glyceraldehyde up; glycolaldehyde's CH2 does not match.
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH1:4].[H:5][H:6]"
+                    ">>[CH1:1]([H:5])([OH0:2][H:6])[CH1:3][OH1:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    # Disconnection: An alditol has two CH2OH ends and both disconnect, so
+    # two aldoses come back -- for glucitol, glucose and gulose. Both are
+    # correct and the template does not choose.
+    disconnection_smarts="[CH2:1]([OH1:2])[CH1:3][OH1:4]>>[CH1:1](=[O:2])[CH1:3][OH1:4].[H][H]",
+    notes="Open-chain aldose + H2 -> alditol, over nickel. Runs on the open "
+          "form, which `pyranose_ring_opening` supplies and which is a few "
+          "tenths of a percent of the sugar in water -- that equilibrium is "
+          "not represented. The catalyst is absent, and so is the "
+          "borohydride route.",
+)
+
+KILIANI_CYANOHYDRIN = ReactionTemplate(
+    name="kiliani_cyanohydrin",
+    # HCN as the neutral molecule, so the proton it gives the new hydroxyl is
+    # in the equation. The cyanide anion does not match, and would leave a
+    # charge the product cannot carry.
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH1:4].[CH1:5]#[N:6]"
+                    ">>[CH1:1]([OH1:2])([C:5]#[N:6])[CH1:3][OH1:4]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.5,
+    # Disconnection: The cyanohydrin disconnects to the shorter aldose: a
+    # chain-shortening disconnection, which is the only way the search can
+    # lose a carbon.
+    disconnection_smarts="[CH1:1]([OH1:2])([C:5]#[N:6])[CH1:3][OH1:4]>>[CH1:1](=[O:2])[CH1:3][OH1:4].[CH1:5]#[N:6]",
+    notes="Kiliani-Fischer, first step only: the aldose gains one carbon as "
+          "a cyanohydrin. The new centre is written unspecified because the "
+          "reaction gives both epimers, and the hydrolysis and reduction "
+          "that finish the synthesis are not here.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -4227,6 +4367,12 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         CO2_HYDROGENATION_TO_FORMAMIDE,
         KOLBE_SCHMITT_CARBOXYLATION,
     ),
+    "sugars": (
+        FISCHER_GLYCOSIDATION,
+        GLYCOSYLAMINE_FORMATION,
+        ALDOSE_REDUCTION_TO_ALDITOL,
+        KILIANI_CYANOHYDRIN,
+    ),
 }
 
 
@@ -4345,6 +4491,15 @@ class Decoy:
     Both were found by reading what `explore` returned, which is the only
     way either could have been found -- a conservation law cannot reject a
     finding that obeys it and is still wrong.
+
+    A decoy at `product_connectivity` is also caught by nothing, and is a
+    different mistake: the substrate is the right one and the graph written
+    for it is wrong. Conservation is blind to this by construction -- moving
+    a bond keeps every atom and every charge -- so a template that cleaves
+    the chain it was meant to reduce passes all four checks and returns two
+    radicals. What discriminates is the shipped template of the same
+    transformation, on the same input, returning the intact molecule;
+    `tests/test_decoys.py` asserts the fragment counts differ.
     """
     template: ReactionTemplate
     caught_by: str
@@ -4835,6 +4990,31 @@ DECOYS: tuple[Decoy, ...] = (
                        "balances and every atom is accounted for. "
                        "CARBAMIC_ACID_FORMATION ships instead, with the "
                        "amide and the heteroatom neighbour excluded.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="aldose_reduction_fragmenting",
+            reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH1:4].[H:5][H:6]"
+                            ">>[CH1:1]([H:5])[O:2][H:6].[CH1:3][OH1:4]",
+            reaction_class="reduction",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the dot in the product puts C1 and C2 in "
+                  "separate molecules, so the reduction cleaves the chain it "
+                  "was written to reduce.",
+        ),
+        caught_by="",
+        stage="product_connectivity",
+        counterexample="Open-chain glucose with H2 gives [CH2]O and "
+                       "O[CH][C@@H](O)[C@H](O)[C@H](O)CO -- the C1-C2 bond "
+                       "broken and two radicals where sorbitol belongs. Every "
+                       "check passes: both fragments sanitize, the charge "
+                       "balances, the atom delta is empty, because a "
+                       "fragmentation moves no atoms. Written while adding "
+                       "the sugars family and caught by reading the product, "
+                       "not by the suite. ALDOSE_REDUCTION_TO_ALDITOL ships "
+                       "instead, with the hydroxyl on C1 rather than beside "
+                       "it.",
     ),
 )
 

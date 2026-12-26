@@ -51,12 +51,26 @@ class ChemTransEngine:
             rxn = rdChemReactions.ReactionFromSmarts(template.reaction_smarts)
             if rxn is None:
                 raise ValueError("RDKit could not parse reaction SMARTS")
-            if template.reverse_smarts:
-                rev = rdChemReactions.ReactionFromSmarts(template.reverse_smarts)
+            backward = template.reverse_smarts or template.disconnection_smarts
+            if backward:
+                rev = rdChemReactions.ReactionFromSmarts(backward)
                 if rev is None:
-                    raise ValueError("RDKit could not parse reverse SMARTS")
+                    raise ValueError(
+                        "RDKit could not parse "
+                        + ("reverse" if template.reverse_smarts
+                           else "disconnection")
+                        + " SMARTS")
                 # Cache here rather than re-parsing inside the search loop.
                 self._reverse_arity[template.name] = rev.GetNumReactantTemplates()
+                if template.disconnection_smarts and \
+                        self._reverse_arity[template.name] != 1:
+                    # A disconnection consumes the target alone; anything
+                    # wider needs the forward template's other products in
+                    # the frontier, which is what a reverse is for.
+                    raise ValueError(
+                        f"{template.name}: a disconnection must consume one "
+                        f"molecule, not "
+                        f"{self._reverse_arity[template.name]}")
         except ImportError as exc:
             raise RuntimeError("RDKit is required to register reaction templates") from exc
         self._templates[template.name] = template
@@ -174,11 +188,7 @@ class ChemTransEngine:
                     starting_materials=used,
                     score=score,
                     complete=True,
-                    warnings=[
-                        "Route is template-derived and requires expert review.",
-                        "Starting-material matching uses exact canonical SMILES.",
-                        "No yield, selectivity, workup, or condition feasibility is inferred.",
-                    ],
+                    warnings=self._route_warnings(forward_steps),
                 ))
                 continue
 
@@ -195,7 +205,8 @@ class ChemTransEngine:
 
             current = unresolved[0]
             for template in self._templates.values():
-                if not template.reversible or not template.reverse_smarts:
+                backward, rule = self._backward_rule(template)
+                if backward is None:
                     continue
                 arity = self._reverse_arity.get(template.name, 1)
                 if arity < 1 or arity > self.MAX_REVERSE_ARITY:
@@ -204,7 +215,7 @@ class ChemTransEngine:
                 for consumed in self._reverse_reactant_sets(frontier, current, arity):
                     try:
                         precursor_sets = execute_reaction(
-                            template.reverse_smarts, list(consumed), max_products=50
+                            backward, list(consumed), max_products=50
                         )
                     except Exception:
                         continue
@@ -228,6 +239,7 @@ class ChemTransEngine:
                             confidence=template.confidence,
                             evidence=template.evidence,
                             conditions=dict(template.conditions),
+                            rule=rule,
                         )
                         queue.append(
                             (new_frontier, reverse_steps + [step], depth + 1)
@@ -250,6 +262,44 @@ class ChemTransEngine:
             key=lambda r: (r.score, -len(r.steps)),
             reverse=True,
         )[:top_k]
+
+    @staticmethod
+    def _backward_rule(template) -> tuple[str | None, str]:
+        """The SMARTS the backward search may apply to this template, and
+        what using it means.
+
+        A reverse is a claim the reaction runs backwards and is gated on
+        `reversible`; a disconnection is a planning rule and is not. The
+        models refuse a template carrying both, so the order here settles
+        nothing but reads in the order of strength.
+        """
+        if template.reversible and template.reverse_smarts:
+            return template.reverse_smarts, "reverse"
+        if template.disconnection_smarts:
+            return template.disconnection_smarts, "disconnection"
+        return None, ""
+
+    @staticmethod
+    def _route_warnings(steps: list[ReactionStep]) -> list[str]:
+        """What the caller is owed about this route.
+
+        A disconnection-derived step carries one more caveat than a reverse
+        one: the rule says a forward reaction of that template would give
+        the target, and nothing about the reverse running at all.
+        """
+        warnings = [
+            "Route is template-derived and requires expert review.",
+            "Starting-material matching uses exact canonical SMILES.",
+            "No yield, selectivity, workup, or condition feasibility is inferred.",
+        ]
+        planned = sorted({s.template_name for s in steps
+                          if s.rule == "disconnection"})
+        if planned:
+            warnings.append(
+                "Reached by retrosynthetic disconnection, which claims a "
+                "forward route and not that the reaction reverses: "
+                + ", ".join(planned) + ".")
+        return warnings
 
     def _reverse_reactant_sets(self, frontier: list[Molecule],
                                current: Molecule, arity: int):

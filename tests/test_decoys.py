@@ -52,6 +52,7 @@ ACETIC_ACID = "CC(=O)O"
 ETHANOL = "CCO"
 CO2 = "O=C=O"
 DIMETHYLAMINE = "CNC"
+HYDROGEN = "[H][H]"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -81,11 +82,15 @@ TRIGGERS = {
     "friedel_crafts_alkylation_any_chloride": [BENZENE, ACETYL_CHLORIDE],
     "acetal_formation_any_carbonyl": [ACETIC_ACID, ETHANOL, ETHANOL],
     "carbamic_acid_any_nh": [CO2, N_METHYLACETAMIDE],
+    # The connectivity decoy: the input whose graph it writes wrongly.
+    "aldose_reduction_fragmenting": [GLUCOSE, HYDROGEN],
 }
 
 VALIDATION_DECOYS = [d for d in DECOYS if d.stage == "validation"]
 SANITIZATION_DECOYS = [d for d in DECOYS if d.stage == "product_sanitization"]
 SCOPE_DECOYS = [d for d in DECOYS if d.stage == "scope"]
+CONNECTIVITY_DECOYS = [d for d in DECOYS
+                       if d.stage == "product_connectivity"]
 
 #: For a scope decoy: the shipped template that got the same transformation
 #: right, and the sound input it must still fire on. The trigger in
@@ -98,6 +103,14 @@ SHIPPED_INSTEAD = {
         ("acetal_formation", [ACETALDEHYDE, "CO", "CO"]),
     "carbamic_acid_any_nh":
         ("carbamic_acid_formation", [CO2, DIMETHYLAMINE]),
+}
+
+#: For a connectivity decoy: the shipped template that writes the same
+#: transformation correctly. Both run on the decoy's own trigger -- the
+#: substrate was never the problem -- and what separates them is how many
+#: molecules come back.
+WRITTEN_CORRECTLY = {
+    "aldose_reduction_fragmenting": "aldose_reduction_to_alditol",
 }
 
 
@@ -175,6 +188,37 @@ def test_every_scope_decoy_is_caught_by_nothing_and_refused_by_the_shipped_one(
     assert shipped.predict(sound), f"{shipped_name} stopped firing on {sound}"
 
 
+@pytest.mark.parametrize("entry", CONNECTIVITY_DECOYS,
+                         ids=[d.name for d in CONNECTIVITY_DECOYS])
+def test_every_connectivity_decoy_passes_every_check_and_breaks_the_molecule(
+        entry: Decoy):
+    """The fourth kind: right substrate, wrong graph, and no check cares.
+
+    Conservation cannot see this. Moving a bond creates no atom, destroys
+    none and shifts no charge, so a template that cleaves the chain it was
+    meant to reduce satisfies all four checks. Both templates run on the
+    same input here, because unlike a scope decoy the substrate was never
+    the problem -- what differs is that the shipped one returns the molecule
+    in one piece.
+    """
+    trigger = TRIGGERS[entry.name]
+    shipped_name = WRITTEN_CORRECTLY[entry.name]
+
+    report = validation_of(entry.build(), trigger)
+    assert report.valid, "a connectivity decoy is one nothing catches"
+    assert all(report.checks.values())
+    assert report.atom_delta == {}
+
+    broken = ChemTransEngine([entry.build()]).predict(trigger, top_k=1)
+    whole = ChemTransEngine([library.template(shipped_name)]).predict(
+        trigger, top_k=1)
+    assert whole, f"{shipped_name} stopped firing on {trigger}"
+    assert len(broken[0].products) > len(whole[0].products) == 1, \
+        "the decoy fragments and the shipped template does not"
+    # The fragments are radicals, which sanitize without complaint.
+    assert whole[0].validation.valid
+
+
 @pytest.mark.parametrize("entry", DECOYS, ids=[d.name for d in DECOYS])
 def test_every_decoy_is_covered_and_documented(entry: Decoy):
     """A decoy with no trigger recorded here would be a wrong template
@@ -182,8 +226,15 @@ def test_every_decoy_is_covered_and_documented(entry: Decoy):
     trap for the next reader: it looks like curated chemistry."""
     assert entry.name in TRIGGERS
     assert len(entry.counterexample) > 40
-    assert entry.stage in {"validation", "product_sanitization", "scope"}
-    if entry.stage == "scope":
+    assert entry.stage in {"validation", "product_sanitization", "scope",
+                           "product_connectivity"}
+    if entry.stage == "product_connectivity":
+        # Empty for the same reason as a scope decoy: no check fails. The
+        # template that writes it correctly is reached through
+        # WRITTEN_CORRECTLY.
+        assert entry.caught_by == ""
+        assert entry.name in WRITTEN_CORRECTLY
+    elif entry.stage == "scope":
         # Empty on purpose: nothing catches these, and the shipped template
         # it names in `counterexample` is reached through SHIPPED_INSTEAD.
         assert entry.caught_by == ""
@@ -207,7 +258,7 @@ def test_the_readme_counts_the_decoys_it_claims():
              16: "sixteen", 17: "seventeen", 18: "eighteen",
              19: "nineteen", 20: "twenty", 21: "twenty-one",
              22: "twenty-two", 23: "twenty-three", 24: "twenty-four",
-             25: "twenty-five"}
+             25: "twenty-five", 26: "twenty-six"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)
@@ -221,9 +272,10 @@ def test_the_readme_counts_the_decoys_it_claims():
 def test_every_stage_is_represented():
     """Without this the split above is satisfied by a registry that holds
     only one kind, and the other branches never run."""
-    assert VALIDATION_DECOYS and SANITIZATION_DECOYS and SCOPE_DECOYS
+    assert VALIDATION_DECOYS and SANITIZATION_DECOYS and SCOPE_DECOYS \
+        and CONNECTIVITY_DECOYS
     assert len(VALIDATION_DECOYS) + len(SANITIZATION_DECOYS) \
-        + len(SCOPE_DECOYS) == len(DECOYS)
+        + len(SCOPE_DECOYS) + len(CONNECTIVITY_DECOYS) == len(DECOYS)
 
 
 def test_decoys_are_not_shipped():

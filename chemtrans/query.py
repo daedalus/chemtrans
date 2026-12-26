@@ -59,6 +59,9 @@ TEMPLATE_LIMITATIONS: tuple[str, ...] = (
     "confidence is a number the template author chose, and "
     "evidence='literature' means the transformation is textbook, not that a "
     "validated procedure backs it.",
+    "reversible says the reaction runs backwards; disconnection_smarts is a "
+    "planning rule and says only that a forward route would give the "
+    "product. A row can carry one or the other, never both.",
 )
 
 #: Attached to `discoveries` on top of the above: what `explore` leaves out.
@@ -136,6 +139,7 @@ def _template_rows(families: Mapping[str, Sequence[ReactionTemplate]]
                 "reversible": t.reversible,
                 "reaction_smarts": t.reaction_smarts,
                 "reverse_smarts": t.reverse_smarts,
+                "disconnection_smarts": t.disconnection_smarts,
                 "conditions": ", ".join(f"{k}={v}"
                                         for k, v in sorted(t.conditions.items())),
                 "notes": t.notes,
@@ -228,8 +232,8 @@ def query_database(families: Mapping[str, Sequence[ReactionTemplate]],
         "templates": QueryTable(
             "templates",
             ("name", "family", "reaction_class", "evidence", "confidence",
-             "reversible", "reaction_smarts", "reverse_smarts", "conditions",
-             "notes"),
+             "reversible", "reaction_smarts", "reverse_smarts",
+             "disconnection_smarts", "conditions", "notes"),
             _cached(lambda: _template_rows(families)),
             TEMPLATE_LIMITATIONS,
         ),
