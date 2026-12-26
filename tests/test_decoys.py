@@ -26,6 +26,7 @@ N2 = "N#N"
 PROTON = "[H+]"
 WATER = "O"
 ACETONE = "CC(C)=O"
+N_METHYLACETAMIDE = "CNC(C)=O"
 GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
 OZONE = "O=[O+][O-]"
 BUT_2_ENE = "CC=CC"
@@ -34,6 +35,7 @@ BUT_2_ENE = "CC=CC"
 TRIGGERS = {
     "ketone_reduction_implicit_hydride": [ACETONE],
     "reduction_without_a_reductant": [ACETONE],
+    "amide_activation_run_forwards": [N_METHYLACETAMIDE],
     "anode_half_reaction_missing_electrons": [WATER, WATER],
     "cathode_half_reaction_missing_electrons": [WATER, WATER],
     "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,

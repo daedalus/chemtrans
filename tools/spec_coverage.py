@@ -70,7 +70,17 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
         "GAP. turn_over iterates a cycle over a molecule pool, which is a "
         "state machine with a termination question, like the search loop.",
     ),
-    "chelation.py": (None, "Graph predicates over a sanitized molecule."),
+    "chelation.py": (
+        None,
+        "GAP. Mostly graph predicates, but choosing which cycles count as "
+        "chelate rings is finite combinatorics over a donor set, and the "
+        "rule got it wrong twice: FastFindRings returned macrocycles, then a "
+        "covering rule dropped the middle ring of any chain of four donors. "
+        "A model would state 'one ring per neighbouring donor pair, and no "
+        "others'. The fuzz mutator "
+        "polydentate_chelate_rings_are_the_small_ones checks that over "
+        "generated chains instead.",
+    ),
     "resonance.py": (None, "Canonicalization; covered by the idempotence property."),
     "library.py": (None, "Data and accessors."),
     "models.py": (None, "Dataclasses."),

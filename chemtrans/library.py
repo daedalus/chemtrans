@@ -60,6 +60,31 @@ AMIDE_FORMATION = ReactionTemplate(
     notes="Direct thermal condensation is poor; real routes activate the acid.",
 )
 
+ACTIVE_ESTER_AMINOLYSIS = ReactionTemplate(
+    name="active_ester_aminolysis",
+    # The amine excludes a nitrogen already bearing an acyl group, so the
+    # amide this forms is not acylated again on the next pass. The leaving
+    # group is any N-hydroxy ester -- succinimidyl, benzotriazolyl -- which
+    # is how a polyamine is acylated arm by arm where direct condensation
+    # with the acid would not go.
+    reaction_smarts="[C:1](=[O:2])[O:3][N:4].[NX3;H1,H2;!$([NX3][C,c]=[O,S]):5]"
+                    ">>[C:1](=[O:2])[N:5].[OH:3][N:4]",
+    reaction_class="acyl_substitution",
+    reversible=True,
+    # The disconnection breaks the C-N bond and writes the acyl half back as
+    # the succinimidyl ester, which is a choice of reagent rather than
+    # something read off the amide: those four carbons and three oxygens are
+    # not in the target. Any other activation -- acid chloride, benzotriazolyl
+    # ester, the thiazolide the HOPO route uses -- disconnects the same bond.
+    reverse_smarts="[C:1](=[O:2])[NX3:3]>>[C:1](=[O:2])ON1C(=O)CCC1=O.[NX3:3]",
+    evidence="literature",
+    confidence=0.6,
+    notes="Activation, coupling additive, base and solvent are not "
+          "represented, and neither is which amine of a polyamine reacts "
+          "first: the template acylates each in turn and says nothing about "
+          "the order or the statistics.",
+)
+
 DIELS_ALDER = ReactionTemplate(
     name="diels_alder",
     reaction_smarts="[C:1]=[C:2][C:3]=[C:4].[C:5]=[C:6]>>[C:1]1[C:2]=[C:3][C:4][C:6][C:5]1",
@@ -259,6 +284,7 @@ ALDOSE_KETOSE_ISOMERIZATION = ReactionTemplate(
 _STANDARD: tuple[ReactionTemplate, ...] = (
     FISCHER_ESTERIFICATION,
     AMIDE_FORMATION,
+    ACTIVE_ESTER_AMINOLYSIS,
     DIELS_ALDER,
     WILLIAMSON_ETHER,
     SUZUKI_COUPLING,
@@ -326,6 +352,27 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   "acetic acid + methylamine -> N-methylacetamide. The same "
                   "graph edit forms a peptide bond, a peptide bond being an "
                   "amide bond, which is why no separate template ships."),
+    KnownReaction("active_ester_aminolysis",
+                  ("CC(=O)ON1C(=O)CCC1=O", "CN"),
+                  ("CNC(C)=O", "O=C1CCC(=O)N1O"),
+                  "succinimidyl acetate + methylamine -> N-methylacetamide "
+                  "and N-hydroxysuccinimide. The same edit as "
+                  "amide_formation, with the activation written out instead "
+                  "of assumed."),
+    KnownReaction("active_ester_aminolysis",
+                  ("O=C(ON1C(=O)CCC1=O)c1cccc(=O)n1O", "NCCCNCCCCNCCCN"),
+                  ("NCCCNCCCCNCCCNC(=O)c1cccc(=O)n1O", "O=C1CCC(=O)N1O"),
+                  "the 1,2-HOPO succinimidyl ester acylates a terminal amine "
+                  "of spermine: the first of the four couplings that build "
+                  "3,4,3-LI(1,2-HOPO), the actinide chelator trialled as "
+                  "HOPO 14-1."),
+    KnownReaction("active_ester_aminolysis",
+                  ("O=C(ON1C(=O)CCC1=O)c1cccc(=O)n1O", "NCCCNCCCCNCCCN"),
+                  ("NCCCNCCCCN(CCCN)C(=O)c1cccc(=O)n1O", "O=C1CCC(=O)N1O"),
+                  "the same ester on one of spermine's internal amines, "
+                  "giving the tertiary amide. Both regiochemical outcomes "
+                  "are recorded because the template produces both and "
+                  "nothing here says which the flask gives."),
     KnownReaction("diels_alder", ("C=CC=C", "C=C"), ("C1=CCCCC1",),
                   "butadiene + ethene -> cyclohexene"),
     KnownReaction("williamson_ether", ("CCO", "CI"), ("CCOC",),
@@ -1123,6 +1170,27 @@ DECOYS: tuple[Decoy, ...] = (
         caught_by="no_atoms_created",
         counterexample="CC(C)=O alone gives CC(C)O: atom_delta {'H': 2}, so "
                        "explore(require_valid=True) returns nothing at all.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="amide_activation_run_forwards",
+            # ACTIVE_ESTER_AMINOLYSIS's reverse SMARTS, shipped as a forward
+            # template. It is a sound disconnection and not a reaction: the
+            # succinimidyl group it writes is a choice of reagent, so run
+            # forwards it conjures one out of the amide.
+            reaction_smarts="[C:1](=[O:2])[NX3:3]"
+                            ">>[C:1](=[O:2])ON1C(=O)CCC1=O.[NX3:3]",
+            reaction_class="acyl_substitution",
+            evidence="hypothesis",
+            confidence=0.1,
+            notes="Not usable forwards: a reverse template names the bond "
+                  "that breaks, not where the reagent came from.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="N-methylacetamide alone gives succinimidyl acetate "
+                       "and methylamine: atom_delta {'C': 4, 'H': 5, 'N': 1, "
+                       "'O': 3}, a whole N-hydroxysuccinimide from nowhere. "
+                       "Every species sanitizes and the charge balances.",
     ),
     Decoy(
         ReactionTemplate(
