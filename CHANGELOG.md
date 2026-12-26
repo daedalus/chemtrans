@@ -41,6 +41,14 @@ Notable changes, newest first. Dates are UTC.
   single molecule, so cyclohexane comes back as 1-pentene plus butane and the
   mass balance reports three carbons created. Sound on an acyclic feed, which
   is why a test on hexane alone would not have found it.
+- **`wood_pyrolysis` and `syngas` families.** Twelve templates for cellulose,
+  xylan and lignin fragments (levoglucosan, char, furfural, HMF,
+  glycolaldehyde, phenols, methanol, acetone) and eight for syngas (char
+  gasification and oxidation, methane reforming, reverse shift, methanol).
+  Reached by `library.group(...)`, not in `standard_templates()`. Yields, ash,
+  radicals and equilibrium are not represented. Three drafts that failed ship
+  as decoys: a ring opened as two fragments, a furan closed on aromatic
+  carbons, and a lignin ketone that kept its hydrogen.
 - **`rare_earths` family.** Sixteen templates: bastnasite roasting, hydroxide
   precipitation, cerium and europium separation by oxidation state, solvent
   extraction, oxalate calcination, fluorination, reduction to metal, EDTA
