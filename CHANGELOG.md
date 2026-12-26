@@ -27,6 +27,14 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`wood_pyrolysis` and `syngas` families.** Twelve templates for cellulose,
+  xylan and lignin fragments (levoglucosan, char, furfural, HMF,
+  glycolaldehyde, phenols, methanol, acetone) and eight for syngas (char
+  gasification and oxidation, methane reforming, reverse shift, methanol).
+  Reached by `library.group(...)`, not in `standard_templates()`. Yields, ash,
+  radicals and equilibrium are not represented. Three drafts that failed ship
+  as decoys: a ring opened as two fragments, a furan closed on aromatic
+  carbons, and a lignin ketone that kept its hydrogen.
 - **`fertilizer` family.** Eleven templates: steam methane reforming, Ostwald
   ammonia oxidation, ammonium nitrate and sulfate, urea by way of carbamate,
   wet-process phosphoric acid, single and triple superphosphate, MAP and DAP.
