@@ -31,7 +31,8 @@ Compare a run against these, and update them when they move.
 | `default_engine()` (organic set) | 33 | 2026-12-26, `f80365f` |
 | `KNOWN_REACTIONS` | 42 | 2026-12-26, `f80365f` |
 | `DECOYS` | 26 — 19 validation, 3 sanitization, 3 scope, 1 connectivity | 2026-12-26, `sugars` |
-| Templates `synthesize` can expand | 28 — 15 reverse, 13 disconnection | 2026-12-26, `disconnections` |
+| Templates `synthesize` can expand | 28 — 15 reverse, 13 disconnection | 2026-12-26, `c8a77e4` |
+| Collision pairs found so far | 3, over 8 shelves | 2026-12-26, `c8a77e4` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 14 findings, 6 templates | 2026-12-26, `f80365f` |
 | All templates, same shelf | 19 findings, 11 templates | 2026-12-26, `f80365f` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
@@ -42,6 +43,51 @@ Compare a run against these, and update them when they move.
 | All templates over the sugar shelf | 89 findings, 13 templates, 1 collision | 2026-12-26, `sugars` |
 
 ## Runs
+
+### 2026-12-26 — eight shelves and seven targets on `c8a77e4`
+
+Both directions, after the disconnections merged. All eight forward sweeps
+returned exactly what they returned before: a disconnection changes
+`synthesize` and nothing `explore` does, and the identical counts are the
+evidence for that rather than an argument that it should be so.
+
+| shelf | findings | templates | collisions |
+|---|---|---|---|
+| organic, six substrates | 14 | 6 | 0 |
+| all 252, six substrates | 19 | 11 | 0 |
+| all 252, CO2 | 23 | 10 | 6 |
+| all 252, sugar | 89 | 13 | 1 |
+| sugars family, sugar | 14 | 4 | 0 |
+| all 252, gold | 1 | 1 | 0 |
+| all 252, unsaturated | 7 | 5 | 0 |
+| all 252, redox | 4 | 4 | 1 |
+
+- **A third collision pair, and this one is two shipped templates for one
+  reaction.** On the redox shelf `copper_cementation` (metallurgy, 0.7) and
+  `iron_displaces_copper` (metal_displacement, 0.8) both return
+  `Cu2+ + Fe -> Cu + Fe2+` from the same two molecules. Neither is wrong and
+  neither template's notes mention the other, so a caller sweeping both
+  families gets the reaction twice at two confidences. **Open.**
+- **One general template produced 66 of the 89 findings on the sugar
+  shelf.** `acetal_formation` acetalizes a sugar's carbonyl with other
+  sugars' hydroxyls, giving mixed acetals between two hexoses in every
+  combination the shelf allows; `fischer_glycosidation`, which is the
+  template for that chemistry, gave 11. Nothing here is unbalanced or
+  unsanitary -- it is a breadth problem, and it means a sweep's output is
+  dominated by whichever template has the loosest pattern rather than by
+  what a curator would look at first. **Open**, and related to the
+  `acetal_formation` entry below: the same loose carbonyl.
+- **The backward search reaches six of seven targets.** Acetophenone,
+  biphenyl, cyclohexene, sorbitol and ethyl acetate all return a route.
+  Two do not, and both are the arity gap rather than a defect:
+    - **methyl glucoside**: `find_gaps` reports it *reachable* forwards by
+      `fischer_glycosidation`, and `synthesize` returns 0 routes, because
+      that template also writes water and so could not take a disconnection.
+      The first concrete casualty of the single-product restriction.
+    - **acetic acid from ethanol**: two forward steps, and
+      `aldehyde_oxidation` has no backward rule yet. It writes one product,
+      so a disconnection is possible and was simply not among the thirteen;
+      adding it would make this target a two-step backward route.
 
 ### 2026-12-26 — `synthesize` over the whole library, before and after disconnections
 
