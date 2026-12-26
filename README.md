@@ -144,8 +144,9 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twenty-two templates curated to be **wrong**, each recorded with the check
-that rejects it, the input that exposes it, and the stage it fails at -- three
+half: twenty-four templates curated to be **wrong**, each recorded with the
+check that rejects it where one does, the input that exposes it, and the stage
+it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
 water is conjured, a deprotonation with no base, an ozonolysis that drops one
@@ -159,7 +160,11 @@ cracking that opens a ring and writes the one molecule left as two, a sugar
 ring opened as if it were two molecules, a furan closed on carbons that keep a
 hydrogen too many, a hydroxylase whose inserted oxygen has no source, and two
 edits, an aldose-to-ketose isomerization and a lignin cleavage, that build a
-five-valent carbon. `tests/test_decoys.py`
+five-valent carbon -- and two whose substrate scope is wrong: a
+Friedel-Crafts alkylation whose electrophile is any aliphatic carbon on a
+chlorine, so an acyl chloride acylates under the alkylation's name, and an
+acetal formation whose `[C]=[O]` is any carbonyl, so a carboxylic acid is
+acetalized. `tests/test_decoys.py`
 asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
@@ -171,7 +176,18 @@ those three are refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
 
-A validator never seen failing is not known to work.
+**The last two are caught by nothing, and their `caught_by` is empty to say
+so.** Their products sanitize, their charge balances and every atom is
+accounted for; what is wrong is which substrates the SMARTS accepts, and no
+validator has an opinion about that. Both were found by reading what `explore`
+returned over a shelf -- the acetal one only once the per-template enumeration
+could reach a three-reactant template at all. Recording them asserts the gap
+rather than closing it: the test checks that the shipped template of the same
+transformation refuses the input each of these accepts, and still fires on the
+sound one.
+
+A validator never seen failing is not known to work, and a mistake no
+validator can see is worth recording as such.
 
 ## Known-reaction tests
 

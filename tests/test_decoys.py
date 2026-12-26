@@ -46,6 +46,10 @@ XYLOSE = "OC[C@@H](O)[C@H](O)[C@@H](O)C=O"
 LIGNIN_DIMER = "COc1cc([C@H](O)[C@@H](CO)Oc2ccccc2OC)ccc1O"
 TYROSINE = "N[C@@H](Cc1ccc(O)cc1)C(=O)O"
 SILVER_AND_NITRIC_ACID = ["[Ag]", "O=[N+]([O-])[O-]", PROTON, PROTON]
+BENZENE = "c1ccccc1"
+ACETYL_CHLORIDE = "CC(=O)Cl"
+ACETIC_ACID = "CC(=O)O"
+ETHANOL = "CCO"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -71,10 +75,25 @@ TRIGGERS = {
     "furan_closure_aromatic_carbons": [XYLOSE],
     "lignin_ketone_implicit_hydrogen": [LIGNIN_DIMER],
     "tyrosine_hydroxylase_without_oxygen": [TYROSINE],
+    # The scope decoys: the input each wrongly accepts.
+    "friedel_crafts_alkylation_any_chloride": [BENZENE, ACETYL_CHLORIDE],
+    "acetal_formation_any_carbonyl": [ACETIC_ACID, ETHANOL, ETHANOL],
 }
 
 VALIDATION_DECOYS = [d for d in DECOYS if d.stage == "validation"]
 SANITIZATION_DECOYS = [d for d in DECOYS if d.stage == "product_sanitization"]
+SCOPE_DECOYS = [d for d in DECOYS if d.stage == "scope"]
+
+#: For a scope decoy: the shipped template that got the same transformation
+#: right, and the sound input it must still fire on. The trigger in
+#: `TRIGGERS` is the input the decoy wrongly accepts and the shipped
+#: template must refuse.
+SHIPPED_INSTEAD = {
+    "friedel_crafts_alkylation_any_chloride":
+        ("friedel_crafts_alkylation", [BENZENE, "CCl"]),
+    "acetal_formation_any_carbonyl":
+        ("acetal_formation", [ACETALDEHYDE, "CO", "CO"]),
+}
 
 
 def validation_of(template, reactants):
@@ -123,6 +142,34 @@ def test_every_sanitization_decoy_is_still_refused(entry: Decoy):
     assert report["failures"][0]["raw_smiles"]
 
 
+@pytest.mark.parametrize("entry", SCOPE_DECOYS,
+                         ids=[d.name for d in SCOPE_DECOYS])
+def test_every_scope_decoy_is_caught_by_nothing_and_refused_by_the_shipped_one(
+        entry: Decoy):
+    """The third kind, and the only one no validator rejects.
+
+    Asserted in three parts, because any one alone would pass for the wrong
+    reason. The decoy fires on its trigger and **validation is content**:
+    that is the defect, and a decoy that failed a check here would belong in
+    the registry's other half. The shipped template of the same
+    transformation refuses the same input. And the shipped template still
+    fires on the sound input, so "refuses everything" does not pass as
+    "refuses this".
+    """
+    wrong = TRIGGERS[entry.name]
+    shipped_name, sound = SHIPPED_INSTEAD[entry.name]
+
+    report = validation_of(entry.build(), wrong)
+    assert report.valid, "a scope decoy is one nothing catches"
+    assert all(report.checks.values())
+    assert not report.errors
+
+    shipped = ChemTransEngine([library.template(shipped_name)])
+    assert shipped.predict(wrong) == [], \
+        f"{shipped_name} still accepts what {entry.name} got wrong"
+    assert shipped.predict(sound), f"{shipped_name} stopped firing on {sound}"
+
+
 @pytest.mark.parametrize("entry", DECOYS, ids=[d.name for d in DECOYS])
 def test_every_decoy_is_covered_and_documented(entry: Decoy):
     """A decoy with no trigger recorded here would be a wrong template
@@ -130,9 +177,15 @@ def test_every_decoy_is_covered_and_documented(entry: Decoy):
     trap for the next reader: it looks like curated chemistry."""
     assert entry.name in TRIGGERS
     assert len(entry.counterexample) > 40
-    assert entry.caught_by in {"charge_conserved", "no_atoms_created",
-                               "rdkit_parse_and_sanitize"}
-    assert entry.stage in {"validation", "product_sanitization"}
+    assert entry.stage in {"validation", "product_sanitization", "scope"}
+    if entry.stage == "scope":
+        # Empty on purpose: nothing catches these, and the shipped template
+        # it names in `counterexample` is reached through SHIPPED_INSTEAD.
+        assert entry.caught_by == ""
+        assert entry.name in SHIPPED_INSTEAD
+    else:
+        assert entry.caught_by in {"charge_conserved", "no_atoms_created",
+                                   "rdkit_parse_and_sanitize"}
 
 
 def test_the_readme_counts_the_decoys_it_claims():
@@ -159,11 +212,12 @@ def test_the_readme_counts_the_decoys_it_claims():
         f"README does not say {validation} decoys are caught at validation"
 
 
-def test_both_stages_are_represented():
+def test_every_stage_is_represented():
     """Without this the split above is satisfied by a registry that holds
-    only one kind, and the other branch never runs."""
-    assert VALIDATION_DECOYS and SANITIZATION_DECOYS
-    assert len(VALIDATION_DECOYS) + len(SANITIZATION_DECOYS) == len(DECOYS)
+    only one kind, and the other branches never run."""
+    assert VALIDATION_DECOYS and SANITIZATION_DECOYS and SCOPE_DECOYS
+    assert len(VALIDATION_DECOYS) + len(SANITIZATION_DECOYS) \
+        + len(SCOPE_DECOYS) == len(DECOYS)
 
 
 def test_decoys_are_not_shipped():
