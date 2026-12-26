@@ -26,6 +26,9 @@ N2 = "N#N"
 PROTON = "[H+]"
 WATER = "O"
 ACETONE = "CC(C)=O"
+METHANE = "C"
+O2 = "O=O"
+HYDROXIDE = "[OH-]"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -34,6 +37,8 @@ TRIGGERS = {
     "anode_half_reaction_missing_electrons": [WATER, WATER],
     "cathode_half_reaction_missing_electrons": [WATER, WATER],
     "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,
+    "methane_combustion_water_from_nowhere": [METHANE, O2],
+    "enolate_formation_without_a_base": [ACETONE],
 }
 
 
@@ -120,6 +125,29 @@ def test_the_mass_balance_check_passes_its_control():
 
     assert report.checks["no_atoms_created"] is True
     assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_mass_balance_check_passes_its_combustion_control():
+    """`methane_combustion` is the sound version of the decoy above: the same
+    equation with the second O2 supplied instead of its oxygens appearing in
+    the water. The check that rejects the decoy accepts it."""
+    report = validation_of(library.template("methane_combustion"),
+                           [METHANE, O2, O2])
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_charge_check_passes_its_deprotonation_control():
+    """`enolate_formation` is the sound version: the same deprotonation with
+    the base written out, so the proton has somewhere to go."""
+    report = validation_of(library.template("enolate_formation"),
+                           [ACETONE, HYDROXIDE])
+
+    assert report.checks["charge_conserved"] is True
+    assert report.net_charge == -1          # the hydroxide's charge, kept
     assert report.valid
 
 

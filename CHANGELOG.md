@@ -6,6 +6,16 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`basic_chemistry` family.** Thirteen introductory templates, the one
+  family that is general rather than specific: general chemistry (methane
+  combustion, silver chloride precipitation, zinc with hydrochloric acid,
+  carbonate acidification, H+ with OH-), Bronsted base chemistry (alkoxide,
+  E2, enolate) and the core organic transformations `standard_templates()`
+  lacked (aldol addition, Grignard addition, aromatic nitration, SNAr,
+  carboxylic acid reduction). Five are net ionic equations, so they conserve
+  the reactants' charge rather than zero. Kept out of the default engine:
+  half of them fire on bare ions. Two new decoys came out of writing it -- a
+  combustion short an O2, and a deprotonation with no base.
 - **Reaction families.** The 34 process and biochemistry templates that lived
   in test modules -- Haber-Bosch, the contact process, Fischer-Tropsch,
   Birkeland-Eyde, the Krebs cycle, nitrogenase, electrolysis, metal catalysis

@@ -144,9 +144,10 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: five templates curated to be **wrong**, each recorded with the check
+half: seven templates curated to be **wrong**, each recorded with the check
 that rejects it and the input that exposes it -- three half-reactions whose
-electrons cannot be written, and two reductions with no reductant.
+electrons cannot be written, two reductions with no reductant, a combustion
+short an O2 whose water is conjured, and a deprotonation with no base.
 `tests/test_decoys.py` asserts every one is still caught, and runs the sound
 version of the same reaction through the same check first. A decoy is never in
 `standard_templates()`.
@@ -617,6 +618,32 @@ templates over organic substrates on every `explore` run. One name means one
 template across the whole library, which `tests/test_library.py` checks --
 before the move, two test files defined different templates both called
 `haber_bosch`.
+
+`basic_chemistry` is the one family that is general rather than specific: the
+introductory set, in three parts. General chemistry (methane combustion,
+silver chloride precipitation, zinc with hydrochloric acid, carbonate
+acidification, H+ with OH-), Bronsted base chemistry (alkoxide formation, E2
+dehydrohalogenation, enolate formation) and the core organic transformations
+the organic set was missing (aldol addition, Grignard addition, aromatic
+nitration, SNAr, carboxylic acid reduction). It is a family and not an
+addition to the standard set for the usual reason: five of its templates fire
+on bare ions, and `default_engine()` should not sweep hydroxide and nitronium
+over organic substrates.
+
+Five of them are written as **net ionic equations**, so the quantity
+conserved is the reactants' charge rather than zero -- hydroxide in, -1 out.
+Spectator ions are absent because a dissolved salt has no single graph:
+`[Na+].[Cl-]` is two fragments in one SMILES, which the engine reads as one
+reactant molecule.
+
+`nucleophilic_aromatic_substitution` is the sharpest limitation in the
+library and is pinned as a test. It fires on chlorobenzene and methoxide and
+returns anisole: balanced, charge-conserving, every species sanitizing, for a
+reaction that does not go. SNAr needs an electron-withdrawing group ortho or
+para to the halide, and that is an electronic property of a substituent
+elsewhere on the ring -- nothing a reaction SMARTS can require. The template
+reports the dead substrate and the activated one identically, and its
+confidence of 0.4 is a curator's number, not a derived one.
 
 ## Reaction discovery
 
