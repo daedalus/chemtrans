@@ -144,9 +144,11 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: five templates curated to be **wrong**, each recorded with the check
+half: seven templates curated to be **wrong**, each recorded with the check
 that rejects it and the input that exposes it -- three half-reactions whose
-electrons cannot be written, and two reductions with no reductant.
+electrons cannot be written, two reductions with no reductant, an ozonolysis
+that drops one of ozone's charges and carries the other into a carbonyl, and
+a photolysis that lets RDKit hydrogenate the oxygen atom it releases.
 `tests/test_decoys.py` asserts every one is still caught, and runs the sound
 version of the same reaction through the same check first. A decoy is never in
 `standard_templates()`.
@@ -596,8 +598,9 @@ chose. A reaction absent from the catalogue means nobody added it.
 
 The organic set is what `default_engine()` loads and what `explore` sweeps
 with. The process and biochemistry templates -- Haber-Bosch, the contact
-process, Fischer-Tropsch, Birkeland-Eyde, the Krebs cycle, nitrogenase,
-water electrolysis, metal catalysis and chelation, the enzyme steps -- used
+process, Fischer-Tropsch, Birkeland-Eyde, ozone, the Krebs cycle,
+nitrogenase, water electrolysis, metal catalysis and chelation, the enzyme
+steps -- used
 to live inside the test file that exercised each, so a caller could not
 reach them without importing from `tests/`. They now ship as named families:
 
@@ -1003,6 +1006,46 @@ why:
   half of a process
   whose difficulty lay entirely in the other half -- and will equally happily
   apply the reverse edit.
+
+## Ozone chemistry
+
+`tests/test_ozone.py` covers the `ozone` family: the Chapman cycle, its
+catalytic destruction by NOx, and ozonolysis.
+
+    O + O2 -> O3        O3 -> O2 + O        O3 + O -> 2 O2
+    NO + O3 -> NO2 + O2             NO2 + O -> NO + O2
+    C=C + O3 -> 1,2,4-trioxolane -> 2 C=O   (Me2S workup)
+
+Ozone is neutral and has no neutral SMILES: it is `O=[O+][O-]`, so every
+template consuming it has to say what becomes of both charges. Forget, and the
+result is a valence error or a cation from neutral reactants -- registered as
+the `ozonolysis_charges_dropped` decoy. Atomic oxygen carries the trap from
+Birkeland-Eyde: `[O]` written back without `[OH0:]` picks up two implicit
+hydrogens and the product is water, which is the second new decoy. Both are
+caught by the checks they name, and the same checks accept the sound versions.
+
+What stays outside the templates:
+
+- **The photon.** `O3 -> O2 + O` is written as a thermal step. The wavelength
+  sits in `conditions` as free text, and nothing distinguishes the short
+  wavelengths that give O(1D) from the longer ones that give O(3P).
+- **The third body.** O + O2 sticks only because M carries off the excess
+  energy. Without it the adduct redissociates; the template just forms O3.
+- **The cycle is only in the reader's head.** Formation then photolysis
+  returns the starting materials exactly -- the Chapman cycle converts nothing
+  and absorbs ultraviolet, which is the point and is absent from the result.
+  The NOx pair is worse: it returns its own reagent, so trace NO destroys
+  ozone catalytically, and the engine applies two unrelated templates and
+  counts no turnover.
+- **The Criegee mechanism.** The molozonide, its retro-[3+2] and the
+  recombination are collapsed into one cycloaddition, so the carbonyl oxide
+  never appears. The ozonide is written because the third oxygen needs
+  somewhere to be: cleave the alkene directly and that oxygen vanishes, which
+  atom accounting reports as a warning only.
+- **Benzene is spared for the wrong reason.** The SMARTS is aliphatic, so
+  aromatic carbons do not match. Aromatic stabilization is the real reason and
+  is nowhere in the template -- a Kekule-written ring would be attacked, which
+  makes the outcome a property of the input string.
 
 ## Biological nitrogen fixation
 
