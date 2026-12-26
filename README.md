@@ -144,22 +144,24 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: fourteen templates curated to be **wrong**, each recorded with the check
+half: sixteen templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
 water is conjured, a deprotonation with no base, an ozonolysis that drops one
 of ozone's charges and carries the other into a carbonyl, a photolysis that
-lets RDKit hydrogenate the oxygen atom it releases, and an aldose-to-ketose
-isomerization that builds a five-valent carbon, a Grignard that invents
-the proton of its own workup, a conjugate addition that drops the
-nucleophile's charge, and a displacement that balances neither side. `tests/test_decoys.py` asserts
+lets RDKit hydrogenate the oxygen atom it releases, a lead smelting that does
+the same to the metal, a silver parting that does it to NO2, a Grignard that
+invents the proton of its own workup, a conjugate addition that drops the
+nucleophile's charge, a displacement that balances neither side, and an
+aldose-to-ketose isomerization that builds a five-valent carbon.
+`tests/test_decoys.py` asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
 The last one fails differently from the rest, which is why it is there. The
-other thirteen produce a well-formed product set and are rejected by a validator;
+other fifteen produce a well-formed product set and are rejected by a validator;
 that one is refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates it from a template that matched
 nothing. Its `stage` says so, and the test asks about it through `diagnose`.
@@ -239,15 +241,17 @@ in a reaction SMARTS can carry it.
 stress test of chemistry this engine is *not* built for. Dissolving gold in
 aqua regia is a four-electron redox process, and a reaction SMARTS is a graph
 edit with no notion of oxidation state, so the engine can at best reproduce the
-product's connectivity.
+product's connectivity. The `precious_metals` family has a version that also
+balances, by supplying nitrate, H+ and chloride as separate ions; it still says
+nothing about oxidation state.
 
 Both files end with tests that pin down limitations rather than hide them:
 regioselectivity is not modelled, a graph match does not imply feasibility, and
 two further limitations are recorded as executable tests:
 
 - Templates that map hydrogen atoms never match, because the parser keeps
-  hydrogens implicit and the engine does not add them. Proton transfers are out
-  of reach for the current template format.
+  hydrogens implicit and the engine does not add them. The exception is a bare
+  `[H+]` given as its own reactant, which can be mapped.
 - Charge conservation is necessary but not sufficient. A template can balance
   charge across the arrow and still produce nonsense; the worked example in
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
@@ -660,7 +664,8 @@ to phenol and acetone, the route almost all phenol comes by), the **Solvay
 process** (soda ash from brine and limestone, ammonia recovered),
 **chlor-alkali** (electrolysis of brine, and the bleach a leaking membrane
 makes instead), and **metal displacement** (the activity series, written as
-net ionic equations):
+net ionic equations; aluminothermic reduction is in `metallurgy`, which
+writes the oxide out):
 
 ```python
 from chemtrans import ChemTransEngine, library
@@ -672,7 +677,11 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
-The `maillard` family is the one not lifted from a test file. It holds the
+The `photosynthesis` and `fertilizer` families have their own sections,
+[Photosynthesis](#photosynthesis) and
+[Fertilizer production](#fertilizer-production).
+
+The `maillard` family was not lifted from a test file either. It holds the
 two steps of non-enzymatic browning that are single graph edits -- the
 aldose/amine Schiff base and the Amadori rearrangement to the
 1-amino-1-deoxy-2-ketose -- and stops there. Everything a cook means by the
@@ -682,6 +691,9 @@ melanoidins, which are not one compound and have no structure to write.
 Neither template is `imine_formation` with a longer pattern: both require a
 reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
 is a SMARTS restriction a curator wrote, not selectivity the engine derived.
+
+The `metallurgy` family was also written for the library rather than lifted;
+see "Metallurgy" below. So was `precious_metals`; see "Precious metals".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -996,7 +1008,8 @@ Two refusals, both deliberate:
   -- not an ionic bond. The pair of elements still has an answer, asked
   directly as `bond_character("Na", "Cl")`. Several templates in
   `library.group("solvay_process")` are net ionic equations for the same
-  reason.
+  reason -- the slaker takes a free oxide ion, where `metallurgy`'s lime
+  kiln writes CaO as a molecule, so the two steps do not chain.
 
 **What VSEPR is worth.** It predicts shape from electron-pair repulsion and
 gets the common cases right. It gives no bond lengths and no precise
@@ -1200,6 +1213,73 @@ Step 7 is fumarase, already covered in the enzyme tests. What the cycle adds:
   fumarate at all. Matching on stereochemistry is filtered now; writing it
   into a product is still the curator's job.
 
+## Photosynthesis
+
+`tests/test_photosynthesis.py` covers the `photosynthesis` family: water
+oxidation, ATP synthesis, both RuBisCO reactions, and the Calvin cycle through
+its regeneration phase.
+
+    2 H2O + 2 PQ -> O2 + 2 PQH2          ADP + Pi -> ATP + H2O
+    3 CO2 + 9 ATP + 6 [2H] + 5 H2O  ->  G3P + 9 ADP + 8 Pi
+
+The test runs three turns from a pool, each step consuming only what earlier
+steps left, and gets its three RuBP back with the same stereochemistry.
+NADPH + H+ is carried as H2, plastoquinone is truncated to p-benzoquinone, and
+sugars are open-chain.
+
+What stays outside the templates:
+
+- **The photon.** Water oxidation by a quinone is uphill without light. The
+  template reports it as valid and does not mention light.
+- **The link between the halves.** Water oxidation ends at the quinol and the
+  Calvin cycle asks for H2. Cytochrome b6f, photosystem I and the NADP+
+  reductase between them are not written, so 6 CO2 + 6 H2O -> C6H12O6 + 6 O2
+  is not something the family derives.
+- **The proton gradient**, so nothing drives ATP synthase.
+- **The cycle.** The order of steps and how often each runs are the test's.
+- **Carboxylation against oxygenation.** RuBisCO does both; each template
+  fires on its own and no ratio is represented.
+- **Most substrate specificity.** Where two sugar phosphates had to be told
+  apart, the SMARTS says so. Transketolase and aldolase still accept any
+  alpha-hydroxy aldehyde.
+
+## Fertilizer production
+
+`tests/test_fertilizer.py` covers the `fertilizer` family, eleven templates:
+
+    CH4 + H2O -> CO + 3 H2                      steam reforming
+    2 NH3 + CO2 -> carbamate -> urea + H2O      urea
+    4 NH3 + 5 O2 -> 4 NO + 6 H2O                Ostwald oxidation
+    NH3 + HNO3, 2 NH3 + H2SO4                   ammonium nitrate, sulfate
+    rock + H2SO4 or H3PO4                       phosphoric acid, superphosphates
+    H3PO4 + NH3 -> MAP, + NH3 -> DAP            ammonium phosphates
+
+The steps in between are in other families, so a whole route needs several:
+
+```python
+engine = ChemTransEngine([t for name in ("fertilizer", "haber_process",
+                                         "fischer_tropsch", "contact_process",
+                                         "birkeland_eyde")
+                          for t in library.group(name)])
+```
+
+The tests run three routes from a pool: methane and nitrogen to urea, ammonia
+to ammonium nitrate, and sulfur and rock to diammonium phosphate. The order of
+steps and how often each runs are the test's.
+
+What stays outside the templates:
+
+- **The counter-ions.** Salts come out as separate ions and phosphate rock is
+  bare PO4(3-). Calcium and gypsum are absent. Rock written with its calcium
+  is rejected by the charge check.
+- **Fluoride.** Real rock is mostly fluorapatite and releases HF when
+  acidulated. No template shows it.
+- **Hazard.** Ammonium nitrate is an oxidizer that can detonate. The template's
+  `notes` say so; the validation report does not.
+- **Selectivity and conversion.** Ammonia oxidation competes with N2, urea
+  synthesis is incomplete and forms biuret; neither by-product is written.
+- **Potash**, which is mined rather than made, and nutrient grades.
+
 ## The Birkeland-Eyde process
 
 `tests/test_birkeland_eyde.py` covers arc nitrogen fixation -- the first
@@ -1271,6 +1351,83 @@ What stays outside the templates:
   aromatic carbons do not match. Aromatic stabilization is the real reason and
   is nowhere in the template -- a Kekule-written ring would be attacked, which
   makes the outcome a property of the input string.
+
+## Metallurgy
+
+`tests/test_metallurgy.py` covers the `metallurgy` family, ore to metal:
+
+    2 MS + 3 O2 -> 2 MO + 2 SO2          roasting (M = Zn, Pb)
+    CaCO3 -> CaO + CO2                   calcination
+    CaO + SiO2 -> CaSiO3                 slag
+    CO2 + C -> 2 CO                      Boudouard
+    Fe2O3 + 3 CO -> 2 Fe + 3 CO2         blast furnace
+    MO + C -> M + CO                     carbothermic (M = Zn, Pb)
+    MO + CO -> M + CO2                   (M = Zn, Pb)
+    Cu2S + O2 -> 2 Cu + SO2              matte converting
+    Fe2O3 + 2 Al -> Al2O3 + 2 Fe         thermite
+    2 Al2O3 + 3 C -> 4 Al + 3 CO2        Hall-Heroult, net
+    TiCl4 + 2 Mg -> Ti + 2 MgCl2         Kroll
+    Cu2+ + Fe -> Cu + Fe2+               cementation
+    2 [Au(CN)2]- + Zn -> 2 Au + [Zn(CN)4]2-    Merrill-Crowe
+    Ni + 4 CO <-> Ni(CO)4                Mond, both directions
+
+What stays outside the templates:
+
+- **The solid.** A lattice has no SMILES. Fe2O3 is one covalent formula unit,
+  `O=[Fe]O[Fe]=O`, and a metal is one atom. Alloys, phases, grain structure
+  and heat treatment -- most of physical metallurgy -- are not expressible.
+- **Whether a reductant is strong enough.** The templates cover the pairs
+  written into them. `thermo.py` has data for iron and aluminium only: with
+  carbon, Fe2O3 reduction turns favourable near 900 K and Al2O3 near 2300 K,
+  which is why aluminium is made electrolytically. Both figures extrapolate
+  298 K data and ignore melting, so they are indicative only.
+- **Direction.** Cementation run backwards balances just as well, and Mond
+  forms cool and decomposes hot. The engine reports each alike.
+- **Hazards.** Thermite, cyanide and nickel carbonyl carry the same generic
+  caveat as an esterification.
+
+RDKit gives released lead and aluminium implicit hydrogens and leaves iron,
+zinc and copper alone, so a template tested on zinc can still turn lead into
+PbH2. That is the `lead_smelting_implicit_hydrogen` decoy.
+
+## Precious metals
+
+`tests/test_precious_metals.py` covers the `precious_metals` family, eighteen
+net ionic templates for gold, silver, platinum and palladium:
+
+    2 M + 4 CN- + O2 + 2 H2O -> 2 [M(CN)2]- + H2O2 + 2 OH-   cyanide leach (M = Au, Ag)
+    2 M + 4 CN- + H2O2 -> 2 [M(CN)2]- + 2 OH-                its second stage
+    Ag2S + 4 CN- -> 2 [Ag(CN)2]- + S2-                       argentite
+    2 [Ag(CN)2]- + Zn -> 2 Ag + [Zn(CN)4]2-                  Merrill-Crowe
+    CN- + H2O2 -> OCN- + H2O                                 tailings treatment
+    AgCl + 2 S2O3(2-) -> [Ag(S2O3)2]3- + Cl-                 thiosulfate leach
+    Au + NO3- + 4 H+ + 4 Cl- -> [AuCl4]- + NO + 2 H2O        aqua regia
+    2 Au + 3 Cl2 + 2 Cl- -> 2 [AuCl4]-                       chlorination
+    Pt + 2 Cl2 + 2 Cl- -> [PtCl6]2-
+    Pd + Cl2 + 2 Cl- -> [PdCl4]2-
+    [AuCl4]- + 3 Fe2+ -> Au + 4 Cl- + 3 Fe3+                 gold drop
+    [PtCl6]2- + 2 Zn -> Pt + 6 Cl- + 2 Zn2+                  cementation
+    [PdCl4]2- + Zn -> Pd + 4 Cl- + Zn2+
+    2 Ag+ + Cu -> 2 Ag + Cu2+
+    [PdCl4]2- + 2 NH3 -> [PdCl2(NH3)2] + 2 Cl-               Pd/Pt separation
+    Ag + NO3- + 2 H+ -> Ag+ + NO2 + H2O                      parting
+    2 AgCl + Zn -> 2 Ag + 2 Cl- + Zn2+
+    2 Ag + Cl2 -> 2 AgCl                                     Miller process
+
+The two leach stages sum to the Elsner equation, 4 Au + 8 CN- + O2 + 2 H2O ->
+4 [Au(CN)2]- + 4 OH-. Gold's own Merrill-Crowe step is in `metallurgy`.
+
+What stays outside the templates:
+
+- **Selectivity.** Refining is mostly the art of dissolving one metal and not
+  its neighbour. Here that is which element symbol the SMARTS names; no
+  potential is computed, and nothing warns that zinc drops every noble metal.
+- **The ore.** Grade, gangue, refractory sulfides, preg-robbing carbon and
+  cyanide lost to copper are absent, as are alloys: electrum is two atoms.
+- **Separations that are not reactions.** Carbon adsorption, amalgamation,
+  solvent extraction and electrorefining are not written.
+- **Hazards.** Cyanide, HCN, chlorine, nitrosyl chloride and NOx are named in
+  the notes and nowhere computed. No template is a procedure.
 
 ## Biological nitrogen fixation
 

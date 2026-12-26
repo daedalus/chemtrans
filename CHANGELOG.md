@@ -39,8 +39,10 @@ Notable changes, newest first. Dates are UTC.
   phenol and acetone), `solvay_process` (soda ash from brine and limestone,
   ammonia recovered), `chlor_alkali` (brine electrolysis, and the bleach a
   leaking membrane makes instead) and `metal_displacement` (the activity
-  series as net ionic equations, thermite included). One test file each,
-  chaining the steps of the processes rather than asserting them separately.
+  series as net ionic equations). One test file each, chaining the steps of
+  the processes rather than asserting them separately. The lime kiln and
+  thermite were written here too and dropped on the merge: `metallurgy`
+  ships both, writing the spectator out rather than net ionic.
 - **`chemtrans/organic.py`.** Functional group perception against a curated
   pattern list, with the overlaps reported rather than resolved, plus
   `degree_of_unsaturation`, which returns `None` instead of guessing where
@@ -67,6 +69,27 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`precious_metals` family.** Eighteen net ionic templates for gold, silver,
+  platinum and palladium: the two-stage cyanide leach, argentite and
+  thiosulfate leaching, Merrill-Crowe for silver, cyanide destruction, aqua
+  regia, chlorination, reduction and cementation back to metal, the palladium
+  ammine, nitric acid parting and the Miller process. Reached by
+  `library.group("precious_metals")`, not in `standard_templates()`. One new
+  decoy, a mistake made on the way: without `[NH0]` RDKit hydrogenates the NO2
+  that parting gives off.
+- **`fertilizer` family.** Eleven templates: steam methane reforming, Ostwald
+  ammonia oxidation, ammonium nitrate and sulfate, urea by way of carbamate,
+  wet-process phosphoric acid, single and triple superphosphate, MAP and DAP.
+  Reached by `library.group("fertilizer")`, not in `standard_templates()`.
+  Calcium, gypsum, fluoride and the ammonium nitrate hazard are not
+  represented; `tests/test_fertilizer.py` covers the family.
+- **`photosynthesis` family.** Thirteen templates: water oxidation by a
+  quinone, ATP synthase, RuBisCO's carboxylation and oxygenation, and the rest
+  of the Calvin cycle. Three turns regenerate RuBP with its stereochemistry
+  and leave one glyceraldehyde 3-phosphate. Reached by
+  `library.group("photosynthesis")`, not in `standard_templates()`. The
+  photon, the proton gradient and the electron transport from quinol to NADPH
+  are not represented; `tests/test_photosynthesis.py` pins the gaps.
 - **`basic_chemistry` family.** Twelve introductory templates, the one
   family that is general rather than specific: general chemistry (methane
   combustion, silver chloride precipitation, zinc with hydrochloric acid,
@@ -105,6 +128,15 @@ Notable changes, newest first. Dates are UTC.
   `tests/test_maillard.py` also pins a failure mode no validator catches: a
   template that maps a reactant atom and omits it from the products
   truncates the molecule, and atoms going missing is only a warning.
+- **`metallurgy` family.** Fifteen templates from ore to metal: roasting,
+  calcination, slag, the Boudouard reaction, reduction of iron, zinc and lead
+  oxides, copper converting, thermite, Hall-Heroult, Kroll, cementation,
+  Merrill-Crowe and the Mond process. Reached by
+  `library.group("metallurgy")`, not in `standard_templates()`. Solids are
+  single formula units. One new decoy, a mistake made on the way: without
+  `[H0:]` RDKit turns released lead into PbH2 while leaving zinc alone.
+- **Thermochemistry for iron and aluminium smelting.** Graphite, Fe, Al,
+  Fe2O3 and Al2O3 as solids.
 - **`n_methylation`.** Methylation of a primary or secondary amine by a methyl
   halide, shipped in `standard_templates()`. Amide nitrogens are excluded in
   the SMARTS. It stops at one methyl; the real reaction over-alkylates to the

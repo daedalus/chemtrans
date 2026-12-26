@@ -1228,6 +1228,711 @@ AMADORI_REARRANGEMENT = ReactionTemplate(
 )
 
 
+# --- metallurgy: Ore to metal, by fire, by solution and by carbonyl.
+#     Written for tests/test_metallurgy.py.
+
+# Solids are written as one covalent formula unit (O=[Fe]O[Fe]=O for Fe2O3):
+# a lattice has no SMILES, and the unit is only there to carry the atoms.
+# Metals and carbon are single atoms, as sulfur is in contact_process.
+#
+# [H0:] on a released metal is load-bearing, as [NH0:] is in birkeland_eyde.
+# RDKit gives lead and aluminium implicit hydrogens and leaves iron, zinc
+# and copper alone, so omitting it fails for some metals only -- see the
+# lead_smelting_implicit_hydrogen decoy.
+#
+# Carbon is [C;X0;H0:]: a bare C in SMARTS also matches methane.
+
+SULFIDE_ROASTING = ReactionTemplate(
+    name="sulfide_roasting",
+    reaction_smarts="[Zn,Pb;+0:1]=[S:2].[Zn,Pb;+0:3]=[S:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[*:1]=[O:5].[*:3]=[O:6]"
+                    ".[O:7]=[S:2]=[O:8].[O:9]=[S:4]=[O:10]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~900", "atmosphere": "excess air"},
+    notes="2 MS + 3 O2 -> 2 MO + 2 SO2 for sphalerite and galena. Sulfate "
+          "formation, which competes at lower temperature, is not represented.",
+)
+
+LIMESTONE_CALCINATION = ReactionTemplate(
+    name="limestone_calcination",
+    reaction_smarts="[Ca+2:1].[O-:2][C:3](=[O:4])[O-:5]"
+                    ">>[Ca+0:1]=[O+0:2].[O:4]=[C:3]=[O+0:5]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~900"},
+    notes="CaCO3 -> CaO + CO2, the lime a blast furnace makes its slag from. "
+          "The salt is given as two ions, so nothing says they were one solid.",
+)
+
+SLAG_FORMATION = ReactionTemplate(
+    name="slag_formation",
+    reaction_smarts="[Ca+0:1]=[O:2].[O:3]=[Si:4]=[O:5]"
+                    ">>[Ca+2:1].[O-:2][Si:4](=[O:3])[O-:5]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"phase": "melt"},
+    notes="CaO + SiO2 -> CaSiO3. A real slag is a melt of variable "
+          "composition; one metasilicate unit stands in for it.",
+)
+
+BOUDOUARD = ReactionTemplate(
+    name="boudouard",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[C;X0;H0:4]"
+                    ">>[C-:2]#[O+:1].[C-:4]#[O+:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": ">700"},
+    notes="Equilibrium: CO2 + C -> 2 CO is favoured hot and runs backwards, "
+          "depositing soot, when cooled. Only the hot direction is written.",
+)
+
+IRON_ORE_REDUCTION = ReactionTemplate(
+    name="iron_ore_reduction",
+    reaction_smarts="[O:1]=[Fe:2][O:3][Fe:4]=[O:5]"
+                    ".[C-:6]#[O+:7].[C-:8]#[O+:9].[C-:10]#[O+:11]"
+                    ">>[FeH0:2].[FeH0:4].[O:1]=[C+0:6]=[O+0:7]"
+                    ".[O:3]=[C+0:8]=[O+0:9].[O:5]=[C+0:10]=[O+0:11]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"reactor": "blast furnace"},
+    notes="Fe2O3 + 3 CO -> 2 Fe + 3 CO2, overall. The steps through Fe3O4 and "
+          "FeO are collapsed, and the ~4% carbon of pig iron is absent.",
+)
+
+CARBOTHERMIC_REDUCTION = ReactionTemplate(
+    name="carbothermic_reduction",
+    reaction_smarts="[Zn,Pb;+0:1]=[O:2].[C;X0;H0:3]"
+                    ">>[*H0:1].[C-:3]#[O+:2]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~1000 or above for zinc"},
+    notes="MO + C -> M + CO. Zinc leaves as a vapour that reoxidizes unless "
+          "condensed quickly; neither the phase nor the condenser is here.",
+)
+
+OXIDE_REDUCTION_BY_CO = ReactionTemplate(
+    name="oxide_reduction_by_co",
+    reaction_smarts="[Zn,Pb;+0:1]=[O:2].[C-:3]#[O+:4]"
+                    ">>[*H0:1].[O+0:2]=[C+0:3]=[O+0:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    notes="MO + CO -> M + CO2. Easy for lead; for zinc it needs a high CO:CO2 "
+          "ratio, and the template does not distinguish the two.",
+)
+
+MATTE_CONVERTING = ReactionTemplate(
+    name="matte_converting",
+    reaction_smarts="[Cu:1][S:2][Cu:3].[O:4]=[O:5]"
+                    ">>[CuH0:1].[CuH0:3].[O:4]=[S:2]=[O:5]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"reactor": "converter", "temperature_C": "~1200"},
+    notes="Cu2S + O2 -> 2 Cu + SO2, overall. It runs through Cu2O reacting "
+          "with more Cu2S; the iron removed beforehand is not represented.",
+)
+
+THERMITE = ReactionTemplate(
+    name="thermite",
+    reaction_smarts="[O:1]=[Fe:2][O:3][Fe:4]=[O:5].[Al+0;X0:6].[Al+0;X0:7]"
+                    ">>[FeH0:2].[FeH0:4].[O:1]=[Al:6][O:3][Al:7]=[O:5]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    notes="Fe2O3 + 2 Al -> Al2O3 + 2 Fe. Violently exothermic, about -850 "
+          "kJ/mol, and hot enough to melt the iron: a hazard the template "
+          "does not express.",
+)
+
+HALL_HEROULT = ReactionTemplate(
+    name="hall_heroult",
+    reaction_smarts="[O:1]=[Al:2][O:3][Al:4]=[O:5].[O:6]=[Al:7][O:8][Al:9]=[O:10]"
+                    ".[C;X0;H0:11].[C;X0;H0:12].[C;X0;H0:13]"
+                    ">>[AlH0:2].[AlH0:4].[AlH0:7].[AlH0:9]"
+                    ".[O:1]=[C:11]=[O:3].[O:5]=[C:12]=[O:6].[O:8]=[C:13]=[O:10]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"electrolyte": "molten cryolite", "temperature_C": "~960"},
+    notes="2 Al2O3 + 3 C -> 4 Al + 3 CO2, the net cell reaction with a "
+          "consumed carbon anode. Driven by a current; no potential, "
+          "electrode or electrolyte is represented.",
+)
+
+KROLL = ReactionTemplate(
+    name="kroll_reduction",
+    reaction_smarts="[Cl:1][Ti:2]([Cl:3])([Cl:4])[Cl:5].[Mg+0;X0:6].[Mg+0;X0:7]"
+                    ">>[TiH0:2].[Cl:1][Mg:6][Cl:3].[Cl:4][Mg:7][Cl:5]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"atmosphere": "argon", "temperature_C": "~800-850"},
+    notes="TiCl4 + 2 Mg -> Ti + 2 MgCl2. The product is a sponge that still "
+          "needs its MgCl2 distilled out. Which chlorides pair up is a "
+          "mapping choice.",
+)
+
+COPPER_CEMENTATION = ReactionTemplate(
+    name="copper_cementation",
+    reaction_smarts="[Cu+2:1].[Fe+0;X0:2]>>[CuH0+0:1].[Fe+2:2]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"medium": "aqueous"},
+    notes="Cu2+ + Fe -> Cu + Fe2+ on scrap iron. The counter-ion is left out, "
+          "and the reverse, which does not run, would balance equally well.",
+)
+
+GOLD_ZINC_PRECIPITATION = ReactionTemplate(
+    name="gold_zinc_precipitation",
+    reaction_smarts="[N:1]#[C:2][Au-:3][C:4]#[N:5].[N:6]#[C:7][Au-:8][C:9]#[N:10]"
+                    ".[Zn+0;X0:11]"
+                    ">>[AuH0+0:3].[AuH0+0:8]"
+                    ".[N:1]#[C:2][Zn-2:11]([C:4]#[N:5])([C:7]#[N:6])[C:9]#[N:10]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous, alkaline, deaerated"},
+    notes="Merrill-Crowe: 2 [Au(CN)2]- + Zn -> 2 Au + [Zn(CN)4]2-. The "
+          "cyanide leach that dissolves the gold first is in precious_metals. "
+          "Cyanide is acutely toxic, which the template does not express.",
+)
+
+MOND_DECOMPOSITION = ReactionTemplate(
+    name="mond_decomposition",
+    reaction_smarts="[Ni:1](<-[C-:2]#[O+:3])(<-[C-:4]#[O+:5])"
+                    "(<-[C-:6]#[O+:7])<-[C-:8]#[O+:9]"
+                    ">>[NiH0:1].[C-:2]#[O+:3].[C-:4]#[O+:5]"
+                    ".[C-:6]#[O+:7].[C-:8]#[O+:9]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~230"},
+    notes="Ni(CO)4 -> Ni + 4 CO, the same equilibrium read right to left.",
+)
+
+MOND_CARBONYLATION = ReactionTemplate(
+    name="mond_carbonylation",
+    reaction_smarts="[Ni+0;X0:1].[C-:2]#[O+:3].[C-:4]#[O+:5]"
+                    ".[C-:6]#[O+:7].[C-:8]#[O+:9]"
+                    ">>[Ni:1](<-[C-:2]#[O+:3])(<-[C-:4]#[O+:5])"
+                    "(<-[C-:6]#[O+:7])<-[C-:8]#[O+:9]",
+    reaction_class="complexation",
+    reversible=True,
+    reverse_smarts=MOND_DECOMPOSITION.reaction_smarts,  # arity 1, all atoms kept
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~50"},
+    notes="Ni + 4 CO -> Ni(CO)4. The purification rests on forming cool and "
+          "decomposing hot, and nothing here says which way it runs. Nickel "
+          "carbonyl is acutely toxic, which the template does not express.",
+)
+
+
+# --- precious_metals: Gold, silver, platinum and palladium out of ore and scrap.
+#     Written for tests/test_precious_metals.py.
+
+# Net ionic, metals as single atoms, as in metallurgy, which already holds
+# the gold half of Merrill-Crowe (GOLD_ZINC_PRECIPITATION). Acids are written
+# as bare [H+], so a proton can be mapped into the water it ends up in.
+#
+# [H0] on a released metal is kept throughout for the reason given there, and
+# [NH0] on a nitrogen oxide for the reason given in birkeland_eyde -- see the
+# silver_parting_implicit_hydrogen decoy.
+
+CYANIDE_LEACH_OXYGEN = ReactionTemplate(
+    name="cyanide_leach_oxygen",
+    reaction_smarts="[Au,Ag;+0;X0:1].[Au,Ag;+0;X0:2]"
+                    ".[C-:3]#[N:4].[C-:5]#[N:6].[C-:7]#[N:8].[C-:9]#[N:10]"
+                    ".[O:11]=[O:12].[OH2:13].[OH2:14]"
+                    ">>[N:4]#[C+0:3][*-:1][C+0:5]#[N:6]"
+                    ".[N:8]#[C+0:7][*-:2][C+0:9]#[N:10]"
+                    ".[OH:11][OH:12].[OH-:13].[OH-:14]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous, alkaline, aerated"},
+    notes="2 M + 4 CN- + O2 + 2 H2O -> 2 [M(CN)2]- + H2O2 + 2 OH- (M = Au, "
+          "Ag). With cyanide_leach_peroxide it sums to the Elsner equation. "
+          "The rate, set by dissolved oxygen, is not represented. Cyanide is "
+          "acutely toxic and acid turns it into HCN gas, which the template "
+          "does not express.",
+)
+
+CYANIDE_LEACH_PEROXIDE = ReactionTemplate(
+    name="cyanide_leach_peroxide",
+    reaction_smarts="[Au,Ag;+0;X0:1].[Au,Ag;+0;X0:2]"
+                    ".[C-:3]#[N:4].[C-:5]#[N:6].[C-:7]#[N:8].[C-:9]#[N:10]"
+                    ".[OH:11][OH:12]"
+                    ">>[N:4]#[C+0:3][*-:1][C+0:5]#[N:6]"
+                    ".[N:8]#[C+0:7][*-:2][C+0:9]#[N:10]"
+                    ".[OH-:11].[OH-:12]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"medium": "aqueous, alkaline"},
+    notes="2 M + 4 CN- + H2O2 -> 2 [M(CN)2]- + 2 OH- (M = Au, Ag). Peroxide "
+          "also destroys cyanide (cyanide_peroxide_detoxification), and "
+          "nothing here says which wins. Cyanide is acutely toxic, which the "
+          "template does not express.",
+)
+
+SILVER_SULFIDE_CYANIDATION = ReactionTemplate(
+    name="silver_sulfide_cyanidation",
+    reaction_smarts="[Ag:1][S:2][Ag:3]"
+                    ".[C-:4]#[N:5].[C-:6]#[N:7].[C-:8]#[N:9].[C-:10]#[N:11]"
+                    ">>[N:5]#[C+0:4][Ag-:1][C+0:6]#[N:7]"
+                    ".[N:9]#[C+0:8][Ag-:3][C+0:10]#[N:11].[SH0-2:2]",
+    reaction_class="complexation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"medium": "aqueous, alkaline"},
+    notes="Ag2S + 4 CN- -> 2 [Ag(CN)2]- + S2-, for argentite. An equilibrium, "
+          "pulled over by oxidizing the sulfide; that step is not included. "
+          "Cyanide is acutely toxic, which the template does not express.",
+)
+
+SILVER_ZINC_PRECIPITATION = ReactionTemplate(
+    name="silver_zinc_precipitation",
+    reaction_smarts="[N:1]#[C:2][Ag-:3][C:4]#[N:5].[N:6]#[C:7][Ag-:8][C:9]#[N:10]"
+                    ".[Zn+0;X0:11]"
+                    ">>[AgH0+0:3].[AgH0+0:8]"
+                    ".[N:1]#[C:2][Zn-2:11]([C:4]#[N:5])([C:7]#[N:6])[C:9]#[N:10]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous, alkaline, deaerated"},
+    notes="Merrill-Crowe for silver: 2 [Ag(CN)2]- + Zn -> 2 Ag + "
+          "[Zn(CN)4]2-. One gold and one silver complex together match "
+          "neither this nor gold_zinc_precipitation.",
+)
+
+CYANIDE_PEROXIDE_DETOXIFICATION = ReactionTemplate(
+    name="cyanide_peroxide_detoxification",
+    reaction_smarts="[C-:1]#[N:2].[OH:3][OH:4]>>[N:2]#[C+0:1][O-:3].[OH2:4]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous, alkaline"},
+    notes="CN- + H2O2 -> OCN- + H2O, tailings treatment. Free cyanide only: "
+          "metal-bound cyanide does not match. A match is not evidence that "
+          "an effluent is safe.",
+)
+
+SILVER_CHLORIDE_THIOSULFATE_LEACH = ReactionTemplate(
+    name="silver_chloride_thiosulfate_leach",
+    # Each sulfur keeps two S=O and one S-O-; the charge moves from one
+    # oxygen to the S-Ag bond, or the metal would bind through S=S.
+    reaction_smarts="[Ag:1][Cl:2].[O:3]=[S:4]([O-:5])([O-:6])=[S:7]"
+                    ".[O:8]=[S:9]([O-:10])([O-:11])=[S:12]"
+                    ">>[O:3]=[S:4]([O-:5])(=[O+0:6])[S:7][Ag-:1]"
+                    "[S:12][S:9](=[O:8])([O-:10])=[O+0:11].[ClH0-:2]",
+    reaction_class="complexation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous"},
+    notes="AgCl + 2 S2O3(2-) -> [Ag(S2O3)2]3- + Cl-, the Patera leach and "
+          "photographic fixing. Matches only the S=S drawing of thiosulfate; "
+          "the S-[S-] drawing of the same ion does not fire.",
+)
+
+AQUA_REGIA_DISSOLUTION = ReactionTemplate(
+    name="aqua_regia_dissolution",
+    reaction_smarts="[Au+0;X0:1].[O:2]=[N+:3]([O-:4])[O-:5]"
+                    ".[H+:6].[H+:7].[H+:8].[H+:9]"
+                    ".[Cl-:10].[Cl-:11].[Cl-:12].[Cl-:13]"
+                    ">>[Cl+0:10][Au-:1]([Cl+0:11])([Cl+0:12])[Cl+0:13]"
+                    ".[NH0+0:3]=[O:2]"
+                    ".[O+0:4]([H+0:6])[H+0:7].[O+0:5]([H+0:8])[H+0:9]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "concentrated HCl and HNO3"},
+    notes="Au + NO3- + 4 H+ + 4 Cl- -> [AuCl4]- + NO + 2 H2O. The balanced "
+          "form of gold_chloride_complexation, which omits the oxidant. The "
+          "nitrosyl chloride and chlorine that do the work are skipped; both "
+          "are toxic and build pressure, which the template does not express.",
+)
+
+GOLD_CHLORINATION = ReactionTemplate(
+    name="gold_chlorination",
+    reaction_smarts="[Au+0;X0:1].[Au+0;X0:2]"
+                    ".[Cl:3][Cl:4].[Cl:5][Cl:6].[Cl:7][Cl:8].[Cl-:9].[Cl-:10]"
+                    ">>[Cl:3][Au-:1]([Cl:4])([Cl:5])[Cl+0:9]"
+                    ".[Cl:6][Au-:2]([Cl:7])([Cl:8])[Cl+0:10]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous chloride"},
+    notes="2 Au + 3 Cl2 + 2 Cl- -> 2 [AuCl4]-. Which chlorine lands on which "
+          "gold is a mapping choice.",
+)
+
+PLATINUM_CHLORINATION = ReactionTemplate(
+    name="platinum_chlorination",
+    reaction_smarts="[Pt+0;X0:1].[Cl:2][Cl:3].[Cl:4][Cl:5].[Cl-:6].[Cl-:7]"
+                    ">>[Cl:2][Pt-2:1]([Cl:3])([Cl:4])([Cl:5])([Cl+0:6])[Cl+0:7]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "hydrochloric acid"},
+    notes="Pt + 2 Cl2 + 2 Cl- -> [PtCl6]2-. Octahedral geometry is not "
+          "represented. Chloroplatinates are potent sensitizers, which the "
+          "template does not express.",
+)
+
+PALLADIUM_CHLORINATION = ReactionTemplate(
+    name="palladium_chlorination",
+    reaction_smarts="[Pd+0;X0:1].[Cl:2][Cl:3].[Cl-:4].[Cl-:5]"
+                    ">>[Cl:2][Pd-2:1]([Cl:3])([Cl+0:4])[Cl+0:5]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "hydrochloric acid"},
+    notes="Pd + Cl2 + 2 Cl- -> [PdCl4]2-. Further oxidation to [PdCl6]2- "
+          "under excess chlorine is not represented.",
+)
+
+GOLD_FERROUS_REDUCTION = ReactionTemplate(
+    name="gold_ferrous_reduction",
+    reaction_smarts="[Cl:1][Au-:2]([Cl:3])([Cl:4])[Cl:5]"
+                    ".[Fe+2:6].[Fe+2:7].[Fe+2:8]"
+                    ">>[AuH0+0:2].[ClH0-:1].[ClH0-:3].[ClH0-:4].[ClH0-:5]"
+                    ".[Fe+3:6].[Fe+3:7].[Fe+3:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"medium": "aqueous, acidic"},
+    notes="[AuCl4]- + 3 Fe2+ -> Au + 4 Cl- + 3 Fe3+. Iron(II) leaves platinum "
+          "and palladium in solution; here that is only the gold written into "
+          "the SMARTS, not a potential the engine looked up.",
+)
+
+PLATINUM_ZINC_CEMENTATION = ReactionTemplate(
+    name="platinum_zinc_cementation",
+    reaction_smarts="[Cl:1][Pt-2:2]([Cl:3])([Cl:4])([Cl:5])([Cl:6])[Cl:7]"
+                    ".[Zn+0;X0:8].[Zn+0;X0:9]"
+                    ">>[PtH0+0:2].[ClH0-:1].[ClH0-:3].[ClH0-:4].[ClH0-:5]"
+                    ".[ClH0-:6].[ClH0-:7].[Zn+2:8].[Zn+2:9]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous, acidic"},
+    notes="[PtCl6]2- + 2 Zn -> Pt + 6 Cl- + 2 Zn2+. Zinc also takes down "
+          "every other noble metal present and is consumed by the acid; "
+          "neither is represented.",
+)
+
+PALLADIUM_ZINC_CEMENTATION = ReactionTemplate(
+    name="palladium_zinc_cementation",
+    reaction_smarts="[Cl:1][Pd-2:2]([Cl:3])([Cl:4])[Cl:5].[Zn+0;X0:6]"
+                    ">>[PdH0+0:2].[ClH0-:1].[ClH0-:3].[ClH0-:4].[ClH0-:5]"
+                    ".[Zn+2:6]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous, acidic"},
+    notes="[PdCl4]2- + Zn -> Pd + 4 Cl- + Zn2+, no more selective than the "
+          "platinum version.",
+)
+
+PALLADIUM_AMMINE_FORMATION = ReactionTemplate(
+    name="palladium_ammine_formation",
+    reaction_smarts="[Cl:1][Pd-2:2]([Cl:3])([Cl:4])[Cl:5].[NH3:6].[NH3:7]"
+                    ">>[NH3:6]->[Pd+0:2]([Cl:1])([Cl:3])<-[NH3:7]"
+                    ".[ClH0-:4].[ClH0-:5]",
+    reaction_class="complexation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous"},
+    notes="[PdCl4]2- + 2 NH3 -> [PdCl2(NH3)2] + 2 Cl-, the yellow salt that "
+          "separates palladium from platinum. Collapsed: refining goes "
+          "through soluble [Pd(NH3)4]2+ and acidifies. The trans geometry "
+          "and the insolubility are not represented.",
+)
+
+NITRIC_ACID_PARTING = ReactionTemplate(
+    name="nitric_acid_parting",
+    reaction_smarts="[Ag+0;X0:1].[O:2]=[N+:3]([O-:4])[O-:5].[H+:6].[H+:7]"
+                    ">>[Ag+:1].[O:2]=[NH0+:3][O-:4].[O+0:5]([H+0:6])[H+0:7]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "concentrated nitric acid"},
+    notes="Ag + NO3- + 2 H+ -> Ag+ + NO2 + H2O; dilute acid gives NO instead. "
+          "Leaves gold behind, but only if silver is roughly three quarters "
+          "of the alloy, and an alloy cannot be written here. NO2 is toxic, "
+          "which the template does not express.",
+)
+
+SILVER_COPPER_CEMENTATION = ReactionTemplate(
+    name="silver_copper_cementation",
+    reaction_smarts="[Ag+:1].[Ag+:2].[Cu+0;X0:3]"
+                    ">>[AgH0+0:1].[AgH0+0:2].[Cu+2:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"medium": "aqueous"},
+    notes="2 Ag+ + Cu -> 2 Ag + Cu2+. The reverse, which does not run, would "
+          "balance equally well.",
+)
+
+SILVER_CHLORIDE_ZINC_REDUCTION = ReactionTemplate(
+    name="silver_chloride_zinc_reduction",
+    reaction_smarts="[Ag:1][Cl:2].[Ag:3][Cl:4].[Zn+0;X0:5]"
+                    ">>[AgH0:1].[AgH0:3].[ClH0-:2].[ClH0-:4].[Zn+2:5]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous, acidic"},
+    notes="2 AgCl + Zn -> 2 Ag + 2 Cl- + Zn2+. The chloride comes from "
+          "silver_chloride_precipitation in basic_chemistry.",
+)
+
+MILLER_CHLORINATION = ReactionTemplate(
+    name="miller_chlorination",
+    reaction_smarts="[Ag+0;X0:1].[Ag+0;X0:2].[Cl:3][Cl:4]"
+                    ">>[Ag:1][Cl:3].[Ag:2][Cl:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"phase": "melt", "temperature_C": "~1100"},
+    notes="2 Ag + Cl2 -> 2 AgCl, blown through molten gold to slag its silver "
+          "off. Gold is spared because its chlorides are unstable that hot; "
+          "the template merely does not name it. Base metals, which go "
+          "first, are absent.",
+)
+
+
+# --- photosynthesis: Water oxidation, photophosphorylation, the Calvin cycle.
+#     Written for tests/test_photosynthesis.py.
+
+# Open-chain sugars, free acids, and H2 for NADPH + H+, as in krebs_cycle.
+# A stereocentre is written into the product where a step creates one, so the
+# RuBP that comes out of the cycle is the RuBP that went in. It is written
+# into a reactant only where telling two epimers apart is the point.
+
+PHOTOSYSTEM_II = ReactionTemplate(
+    name="photosystem_ii_water_oxidation",
+    # Plastoquinone carries the four electrons away as two quinols, so unlike
+    # the half-reactions in DECOYS this one can be written in full.
+    reaction_smarts="[OH2:1].[OH2:2]"
+                    ".[O:3]=[C:4]1[C:5]=[C:6][C:7](=[O:8])[C:9]=[C:10]1"
+                    ".[O:11]=[C:12]1[C:13]=[C:14][C:15](=[O:16])[C:17]=[C:18]1"
+                    ">>[O:1]=[O:2]"
+                    ".[OH:3][c:4]1[c:5][c:6][c:7]([OH:8])[c:9][c:10]1"
+                    ".[OH:11][c:12]1[c:13][c:14][c:15]([OH:16])[c:17][c:18]1",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "1.10.3.9", "wavelength_nm": "680",
+                "photons_per_o2": "4", "cofactor": "Mn4CaO5"},
+    notes="2 H2O + 2 PQ -> O2 + 2 PQH2. Uphill without light, and the photons "
+          "are not reactants, so nothing here says so. Any 1,4-benzoquinone "
+          "matches. Chlorophyll, the Mn4CaO5 cluster and the protons moved "
+          "across the membrane are absent.",
+)
+
+ATP_SYNTHASE = ReactionTemplate(
+    name="atp_synthase",
+    # The [C:1] makes the acceptor a nucleoside diphosphate rather than free
+    # pyrophosphate; the two [OH] on [P:6] exclude ATP itself.
+    reaction_smarts="[C:1][O:2][P:3](=[O:4])[O:5][P:6](=[O:7])([OH:8])[OH:9]"
+                    ".[OH:10][P:11](=[O:12])([OH:13])[OH:14]"
+                    ">>[C:1][O:2][P:3](=[O:4])[O:5][P:6](=[O:7])([OH:8])[O:9]"
+                    "[P:11](=[O:12])([OH:13])[OH:14].[OH2:10]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "7.1.2.2", "driven_by": "proton gradient"},
+    notes="ADP + Pi -> ATP + H2O. Uphill: the proton gradient that drives it "
+          "is not representable. Which oxygen leaves as water is a mapping "
+          "choice.",
+)
+
+RUBISCO_CARBOXYLATION = ReactionTemplate(
+    name="rubisco_carboxylation",
+    # CO2 bonds to C2 and water to C3, and the C2-C3 bond breaks. The phosphate
+    # on C5 is spelled out because fructose bisphosphate matches without it.
+    reaction_smarts="[O:1]=[C:2]([CH2:3][O:4][P:5])[CH1:6]([OH:7])"
+                    "[CH1:8]([OH:9])[CH2:10][O:11][P:12]"
+                    ".[O:13]=[C:14]=[O:15].[OH2:16]"
+                    ">>[OH:13][C:14](=[O:15])[C@H:2]([OH:1])[CH2:3][O:4][P:5]"
+                    ".[OH:16][CH0:6](=[O:7])[CH1:8]([OH:9])[CH2:10][O:11][P:12]",
+    reaction_class="carboxylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.1.1.39", "enzyme": "RuBisCO"},
+    notes="RuBP + CO2 + H2O -> 2 3-phosphoglycerate. The enediolate and the "
+          "six-carbon intermediate are skipped. Competes with "
+          "rubisco_oxygenation; the ratio is not represented.",
+)
+
+RUBISCO_OXYGENATION = ReactionTemplate(
+    name="rubisco_oxygenation",
+    reaction_smarts="[O:1]=[C:2]([CH2:3][O:4][P:5])[CH1:6]([OH:7])"
+                    "[CH1:8]([OH:9])[CH2:10][O:11][P:12].[O:13]=[O:14]"
+                    ">>[OH:13][C:2](=[O:1])[CH2:3][O:4][P:5]"
+                    ".[OH:14][CH0:6](=[O:7])[CH1:8]([OH:9])[CH2:10][O:11][P:12]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "4.1.1.39", "enzyme": "RuBisCO"},
+    notes="RuBP + O2 -> 3-phosphoglycerate + 2-phosphoglycolate, the entry to "
+          "photorespiration. The salvage pathway after it is not here. In the "
+          "enzyme one O2 oxygen leaves as water and a water oxygen replaces "
+          "it; this mapping puts both in the products.",
+)
+
+PHOSPHOGLYCERATE_KINASE = ReactionTemplate(
+    name="phosphoglycerate_kinase",
+    # Three phosphorus atoms in a row, so ADP is not taken for ATP.
+    reaction_smarts="[OH:1][C:2](=[O:3])[CH1:4]([OH:5])[CH2:6][O:7][P:8]"
+                    ".[OH:9][P:10](=[O:11])([OH:12])[O:13][P:14][O:15][P:16]"
+                    ">>[OH:9][P:10](=[O:11])([OH:12])[O:1][C:2](=[O:3])"
+                    "[CH1:4]([OH:5])[CH2:6][O:7][P:8]"
+                    ".[OH:13][P:14][O:15][P:16]",
+    reaction_class="phosphorylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "2.7.2.3"},
+    notes="3-phosphoglycerate + ATP -> 1,3-bisphosphoglycerate + ADP. An "
+          "equilibrium that lies to the left; the next step pulls it over.",
+)
+
+GLYCERALDEHYDE_PHOSPHATE_DH = ReactionTemplate(
+    name="glyceraldehyde_phosphate_dehydrogenase",
+    reaction_smarts="[O:1]=[C:2]([O:3][P:4])[CH1:5]([OH:6])[CH2:7][O:8][P:9]"
+                    ".[H:10][H:11]"
+                    ">>[O:1]=[C:2]([H:10])[CH1:5]([OH:6])[CH2:7][O:8][P:9]"
+                    ".[H:11][O:3][P:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "1.2.1.13", "cofactor": "NADPH"},
+    notes="Surrogate: H2 stands in for NADPH + H+. "
+          "1,3-bisphosphoglycerate -> glyceraldehyde 3-phosphate + Pi.",
+)
+
+TRIOSE_PHOSPHATE_ISOMERASE = ReactionTemplate(
+    name="triose_phosphate_isomerase",
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3]([OH:4])[CH2:5][O:6][P:7]"
+                    ">>[CH2:1]([OH:2])[CH0:3](=[O:4])[CH2:5][O:6][P:7]",
+    reaction_class="isomerization",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "5.3.1.1"},
+    notes="Glyceraldehyde 3-phosphate -> dihydroxyacetone phosphate. An "
+          "equilibrium, written in the direction the cycle runs.",
+)
+
+CALVIN_ALDOLASE = ReactionTemplate(
+    name="calvin_aldolase",
+    reaction_smarts="[OH:1][CH2:2][C:3](=[O:4])[CH2:5][O:6][P:7]"
+                    ".[CH1:8](=[O:9])[CH1:10][OH:11]"
+                    ">>[O:4]=[C:3]([CH2:5][O:6][P:7])[C@@H:2]([OH:1])"
+                    "[C@H:8]([OH:9])[CH1:10][OH:11]",
+    reaction_class="aldol_addition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.1.2.13"},
+    notes="DHAP + an aldose -> a ketose 1-phosphate: fructose bisphosphate "
+          "from glyceraldehyde 3-phosphate, sedoheptulose bisphosphate from "
+          "erythrose 4-phosphate. The 3S,4R outcome is the enzyme's, written "
+          "in by hand; any alpha-hydroxy aldehyde matches.",
+)
+
+CALVIN_BISPHOSPHATASE = ReactionTemplate(
+    name="calvin_bisphosphatase",
+    # Three CHOH after the ketone: fructose and sedoheptulose bisphosphate
+    # match, ribulose bisphosphate has two and does not.
+    reaction_smarts="[P:1][O:2][CH2:3][C:4](=[O:5])[CH1:6]([OH:7])"
+                    "[CH1:8]([OH:9])[CH1:10][OH:11].[OH2:12]"
+                    ">>[OH:2][CH2:3][C:4](=[O:5])[CH1:6]([OH:7])"
+                    "[CH1:8]([OH:9])[CH1:10][OH:11].[OH:12][P:1]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "3.1.3.11 and 3.1.3.37"},
+    notes="Removes the 1-phosphate from fructose or sedoheptulose "
+          "bisphosphate. Two enzymes, one graph edit.",
+)
+
+TRANSKETOLASE = ReactionTemplate(
+    name="transketolase",
+    # The donor's C3 is stereospecific: xylulose, fructose and sedoheptulose
+    # share it, and ribulose 5-phosphate, its epimer there, is refused.
+    reaction_smarts="[OH:1][CH2:2][C:3](=[O:4])[C@@H:5]([OH:6])[CH1:7][OH:8]"
+                    ".[CH1:9](=[O:10])[CH1:11][OH:12]"
+                    ">>[OH:1][CH2:2][C:3](=[O:4])[C@@H:9]([OH:10])[CH1:11][OH:12]"
+                    ".[CH1:5](=[O:6])[CH1:7][OH:8]",
+    reaction_class="group_transfer",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "2.2.1.1", "cofactor": "thiamine pyrophosphate"},
+    notes="Moves C1-C2 of a ketose onto an aldose. The thiamine adduct that "
+          "carries the fragment is skipped. Any alpha-hydroxy aldehyde "
+          "accepts, so unwanted donor/acceptor pairs also fire.",
+)
+
+RIBOSE_PHOSPHATE_ISOMERASE = ReactionTemplate(
+    name="ribose_phosphate_isomerase",
+    # aldose_ketose_isomerization restricted to a pentose 5-phosphate, so
+    # erythrose 4-phosphate and the hexoses do not fire.
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3]([OH:4])[CH1:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ">>[CH2:1]([OH:2])[CH0:3](=[O:4])[CH1:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]",
+    reaction_class="isomerization",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "5.3.1.6"},
+    notes="Ribose 5-phosphate -> ribulose 5-phosphate. An equilibrium, "
+          "written in the direction the cycle runs.",
+)
+
+RIBULOSE_PHOSPHATE_EPIMERASE = ReactionTemplate(
+    name="ribulose_phosphate_epimerase",
+    # Only the parity at C3 changes, so without stereochemistry this template
+    # would be a no-op.
+    reaction_smarts="[OH:1][CH2:2][C:3](=[O:4])[C@@H:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ">>[OH:1][CH2:2][C:3](=[O:4])[C@H:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]",
+    reaction_class="epimerization",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "5.1.3.1"},
+    notes="Xylulose 5-phosphate -> ribulose 5-phosphate. The enediolate is "
+          "skipped, and so is the hydrogen exchange with solvent.",
+)
+
+PHOSPHORIBULOKINASE = ReactionTemplate(
+    name="phosphoribulokinase",
+    # C3 is stereospecific so that xylulose 5-phosphate is refused.
+    reaction_smarts="[OH:1][CH2:2][C:3](=[O:4])[C@H:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ".[OH:12][P:13](=[O:14])([OH:15])[O:16][P:17][O:18][P:19]"
+                    ">>[OH:12][P:13](=[O:14])([OH:15])[O:1][CH2:2][C:3](=[O:4])"
+                    "[C@H:5]([OH:6])[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ".[OH:16][P:17][O:18][P:19]",
+    reaction_class="phosphorylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "2.7.1.19"},
+    notes="Ribulose 5-phosphate + ATP -> RuBP + ADP, which closes the cycle.",
+)
+
+
 # --- discovery: Templates the discovery tests need and the organic set lacks.
 #     Lifted from tests/test_discovery.py.
 
@@ -1329,20 +2034,6 @@ SODA_ASH_CALCINATION = ReactionTemplate(
     notes="Two bicarbonates give one carbonate; the carbon dioxide released "
           "is returned to the carbonating tower, which the template cannot "
           "express.",
-)
-
-LIMESTONE_CALCINATION = ReactionTemplate(
-    name="limestone_calcination",
-    # Net ionic: the calcium is a spectator and is not written, so the
-    # equation carries the carbonate's charge rather than being neutral.
-    reaction_smarts="[O-:1][C:2](=[O:3])[O-:4]>>[O-2:1].[O+0:4]=[C:2]=[O:3]",
-    reaction_class="decomposition",
-    evidence="literature",
-    confidence=0.8,
-    conditions={"temperature_C": "900-1100", "kiln": "lime"},
-    notes="Strongly endothermic and the process's main energy cost. Oxide "
-          "and carbonate are written as free ions; a lattice is not a "
-          "molecular graph and nothing here models one.",
 )
 
 LIME_SLAKING = ReactionTemplate(
@@ -1452,22 +2143,6 @@ COPPER_DISPLACES_SILVER = ReactionTemplate(
           "Copper below silver in the series is why this runs and the "
           "reverse does not; the template encodes the direction, it does not "
           "know it.",
-)
-
-THERMITE = ReactionTemplate(
-    name="thermite",
-    reaction_smarts="[Al:1].[Al:2].[Fe+3:3].[Fe+3:4]"
-                    ">>[Al+3:1].[Al+3:2].[Fe+0:3].[Fe+0:4]",
-    reaction_class="redox",
-    evidence="literature",
-    confidence=0.7,
-    conditions={"enthalpy_kJ_per_mol": "-850", "ignition": "required",
-                "hazard": "molten iron at ~2500 C"},
-    notes="Aluminothermic reduction, net ionic: the oxide ions are "
-          "spectators and are not written, which is also why nothing here "
-          "represents the solid-state lattice the reaction actually runs in. "
-          "Six electrons move. Not a procedure: this is a thermal hazard, "
-          "and the library supplies no conditions for running it.",
 )
 
 
@@ -1675,6 +2350,162 @@ CARBOXYLIC_ACID_REDUCTION = ReactionTemplate(
 )
 
 
+# --- fertilizer: ammonia feed gas, the Ostwald step, and the N and P salts.
+#     Written for tests/test_fertilizer.py.
+#
+# Only the steps no other family has. Ammonia itself is `haber_process`, the
+# shift is `fischer_tropsch`, sulfuric acid is `contact_process`, and NO to
+# nitric acid is `birkeland_eyde`: one name, one template.
+#
+# A salt comes out as its separate ions, as in `basic_chemistry`. Phosphate
+# rock is written as bare PO4(3-), so calcium, the gypsum it forms and
+# fluorapatite's fluoride are absent. Potash is mined, not made: no template.
+
+STEAM_METHANE_REFORMING = ReactionTemplate(
+    name="steam_methane_reforming",
+    # H0 on both product atoms, or methane's and water's hydrogens stay on CO.
+    # The H2 is created unmapped, as in water_gas_shift.
+    reaction_smarts="[CH4:1].[OH2:2]>>[C-H0:1]#[O+H0:2].[H][H].[H][H].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    notes="CH4 + H2O -> CO + 3 H2. Endothermic equilibrium over nickel at "
+    "~800-900 C. The methane burned to heat it is not represented.",
+)
+
+AMMONIA_OXIDATION = ReactionTemplate(
+    name="ammonia_oxidation",
+    # [NH0:] keeps the radical nitrogen from being filled up to HNO, as in
+    # birkeland_eyde.
+    reaction_smarts="[NH3:1].[NH3:2].[NH3:3].[NH3:4]"
+    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10].[O:11]=[O:12].[O:13]=[O:14]"
+    ">>[NH0:1]=[O:5].[NH0:2]=[O:6].[NH0:3]=[O:7].[NH0:4]=[O:8]"
+    ".[OH2:9].[OH2:10].[OH2:11].[OH2:12].[OH2:13].[OH2:14]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="Ostwald: 4 NH3 + 5 O2 -> 4 NO + 6 H2O. Pt-Rh gauze and a contact "
+    "time of milliseconds select NO over N2, which is the stable product. "
+    "Neither the catalyst nor the competing route to N2 is represented.",
+)
+
+AMMONIUM_NITRATE_FORMATION = ReactionTemplate(
+    name="ammonium_nitrate_formation",
+    reaction_smarts="[NH3:1].[OH1:2][N+:3](=[O:4])[O-:5]"
+    ">>[NH4+:1].[OH0-:2][N+:3](=[O:4])[O-:5]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Ions only. The salt is an oxidizer that can detonate, and nothing "
+    "here represents that hazard.",
+)
+
+AMMONIUM_SULFATE_FORMATION = ReactionTemplate(
+    name="ammonium_sulfate_formation",
+    reaction_smarts="[NH3:1].[NH3:2].[OH1:3][S:4](=[O:5])(=[O:6])[OH1:7]"
+    ">>[NH4+:1].[NH4+:2].[OH0-:3][S:4](=[O:5])(=[O:6])[OH0-:7]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Both protons at once; the bisulfate stage is skipped.",
+)
+
+AMMONIUM_CARBAMATE_FORMATION = ReactionTemplate(
+    name="ammonium_carbamate_formation",
+    reaction_smarts="[NH3:1].[NH3:2].[O:3]=[C:4]=[O:5]"
+    ">>[NH2:1][C:4](=[O:3])[O-:5].[NH4+:2]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.7,
+    notes="First step of urea synthesis: fast and exothermic, ~150-200 bar.",
+)
+
+CARBAMATE_DEHYDRATION = ReactionTemplate(
+    name="carbamate_dehydration",
+    # +0 on the nitrogen and the leaving oxygen, or each keeps its ion's charge.
+    reaction_smarts="[NH2:1][C:2](=[O:3])[O-:4].[NH4+:5]"
+    ">>[NH2:1][C:2](=[O:3])[NH2+0:5].[OH2+0:4]",
+    reaction_class="dehydration",
+    evidence="literature",
+    confidence=0.6,
+    notes="Second step of urea synthesis: slow, endothermic and incomplete, "
+    "so a plant strips and recycles carbamate. Biuret, the by-product that "
+    "harms crops, is not represented.",
+)
+
+WET_PROCESS_PHOSPHORIC_ACID = ReactionTemplate(
+    name="wet_process_phosphoric_acid",
+    reaction_smarts="[O-:1][P:2](=[O:3])([O-:4])[O-:5]"
+    ".[O-:6][P:7](=[O:8])([O-:9])[O-:10]"
+    ".[OH1:11][S:12](=[O:13])(=[O:14])[OH1:15]"
+    ".[OH1:16][S:17](=[O:18])(=[O:19])[OH1:20]"
+    ".[OH1:21][S:22](=[O:23])(=[O:24])[OH1:25]"
+    ">>[OH1+0:1][P:2](=[O:3])([OH1+0:4])[OH1+0:5]"
+    ".[OH1+0:6][P:7](=[O:8])([OH1+0:9])[OH1+0:10]"
+    ".[OH0-:11][S:12](=[O:13])(=[O:14])[OH0-:15]"
+    ".[OH0-:16][S:17](=[O:18])(=[O:19])[OH0-:20]"
+    ".[OH0-:21][S:22](=[O:23])(=[O:24])[OH0-:25]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.6,
+    notes="Net ionic: 2 PO4(3-) + 3 H2SO4 -> 2 H3PO4 + 3 SO4(2-). The gypsum "
+    "that precipitates, and the HF that real rock (fluorapatite) releases, "
+    "are absent.",
+)
+
+SINGLE_SUPERPHOSPHATE_FORMATION = ReactionTemplate(
+    name="single_superphosphate_formation",
+    reaction_smarts="[O-:1][P:2](=[O:3])([O-:4])[O-:5]"
+    ".[OH1:6][S:7](=[O:8])(=[O:9])[OH1:10]"
+    ">>[OH1+0:1][P:2](=[O:3])([OH1+0:4])[O-:5]"
+    ".[OH0-:6][S:7](=[O:8])(=[O:9])[OH0-:10]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.6,
+    notes="Net ionic: PO4(3-) + H2SO4 -> H2PO4(-) + SO4(2-). The wet process "
+    "with less acid; the gypsum stays in the product. Fluoride is absent.",
+)
+
+TRIPLE_SUPERPHOSPHATE_FORMATION = ReactionTemplate(
+    name="triple_superphosphate_formation",
+    reaction_smarts="[O-:1][P:2](=[O:3])([O-:4])[O-:5]"
+    ".[OH1:6][P:7](=[O:8])([OH1:9])[OH1:10]"
+    ".[OH1:11][P:12](=[O:13])([OH1:14])[OH1:15]"
+    ">>[OH1+0:1][P:2](=[O:3])([OH1+0:4])[O-:5]"
+    ".[OH0-:6][P:7](=[O:8])([OH1:9])[OH1:10]"
+    ".[OH0-:11][P:12](=[O:13])([OH1:14])[OH1:15]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.6,
+    notes="Net ionic: PO4(3-) + 2 H3PO4 -> 3 H2PO4(-). Acidulating with "
+    "phosphoric acid leaves no gypsum. Fluoride is absent.",
+)
+
+MONOAMMONIUM_PHOSPHATE_FORMATION = ReactionTemplate(
+    name="monoammonium_phosphate_formation",
+    # All three OH are required, so this stops at H2PO4(-).
+    reaction_smarts="[NH3:1].[OH1:2][P:3](=[O:4])([OH1:5])[OH1:6]"
+    ">>[NH4+:1].[OH0-:2][P:3](=[O:4])([OH1:5])[OH1:6]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="MAP. The NH3:H3PO4 ratio that decides MAP against DAP is a plant "
+    "setting, not something the template weighs.",
+)
+
+DIAMMONIUM_PHOSPHATE_FORMATION = ReactionTemplate(
+    name="diammonium_phosphate_formation",
+    # Written on MAP's anion, so DAP is reached through MAP.
+    reaction_smarts="[NH3:1].[OH1:2][P:3](=[O:4])([OH1:5])[O-:6]"
+    ">>[NH4+:1].[OH0-:2][P:3](=[O:4])([OH1:5])[O-:6]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="DAP, from the anion of MAP; its ammonium is a spectator. DAP loses "
+    "ammonia on heating, which is not represented.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -1740,7 +2571,6 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "solvay_process": (
         SOLVAY_BICARBONATE,
         SODA_ASH_CALCINATION,
-        LIMESTONE_CALCINATION,
         LIME_SLAKING,
         AMMONIA_RECOVERY,
     ),
@@ -1752,7 +2582,6 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         ZINC_DISPLACES_COPPER,
         IRON_DISPLACES_COPPER,
         COPPER_DISPLACES_SILVER,
-        THERMITE,
     ),
     "ozone": (
         OZONE_FORMATION,
@@ -1766,6 +2595,58 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "maillard": (
         MAILLARD_SCHIFF_BASE,
         AMADORI_REARRANGEMENT,
+    ),
+    "metallurgy": (
+        SULFIDE_ROASTING,
+        LIMESTONE_CALCINATION,
+        SLAG_FORMATION,
+        BOUDOUARD,
+        IRON_ORE_REDUCTION,
+        CARBOTHERMIC_REDUCTION,
+        OXIDE_REDUCTION_BY_CO,
+        MATTE_CONVERTING,
+        THERMITE,
+        HALL_HEROULT,
+        KROLL,
+        COPPER_CEMENTATION,
+        GOLD_ZINC_PRECIPITATION,
+        MOND_DECOMPOSITION,
+        MOND_CARBONYLATION,
+    ),
+    "precious_metals": (
+        CYANIDE_LEACH_OXYGEN,
+        CYANIDE_LEACH_PEROXIDE,
+        SILVER_SULFIDE_CYANIDATION,
+        SILVER_ZINC_PRECIPITATION,
+        CYANIDE_PEROXIDE_DETOXIFICATION,
+        SILVER_CHLORIDE_THIOSULFATE_LEACH,
+        AQUA_REGIA_DISSOLUTION,
+        GOLD_CHLORINATION,
+        PLATINUM_CHLORINATION,
+        PALLADIUM_CHLORINATION,
+        GOLD_FERROUS_REDUCTION,
+        PLATINUM_ZINC_CEMENTATION,
+        PALLADIUM_ZINC_CEMENTATION,
+        PALLADIUM_AMMINE_FORMATION,
+        NITRIC_ACID_PARTING,
+        SILVER_COPPER_CEMENTATION,
+        SILVER_CHLORIDE_ZINC_REDUCTION,
+        MILLER_CHLORINATION,
+    ),
+    "photosynthesis": (
+        PHOTOSYSTEM_II,
+        ATP_SYNTHASE,
+        RUBISCO_CARBOXYLATION,
+        RUBISCO_OXYGENATION,
+        PHOSPHOGLYCERATE_KINASE,
+        GLYCERALDEHYDE_PHOSPHATE_DH,
+        TRIOSE_PHOSPHATE_ISOMERASE,
+        CALVIN_ALDOLASE,
+        CALVIN_BISPHOSPHATASE,
+        TRANSKETOLASE,
+        RIBOSE_PHOSPHATE_ISOMERASE,
+        RIBULOSE_PHOSPHATE_EPIMERASE,
+        PHOSPHORIBULOKINASE,
     ),
     "discovery": (
         DEHYDRATION,
@@ -1783,6 +2664,19 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         AROMATIC_NITRATION,
         NUCLEOPHILIC_AROMATIC_SUBSTITUTION,
         CARBOXYLIC_ACID_REDUCTION,
+    ),
+    "fertilizer": (
+        STEAM_METHANE_REFORMING,
+        AMMONIA_OXIDATION,
+        AMMONIUM_NITRATE_FORMATION,
+        AMMONIUM_SULFATE_FORMATION,
+        AMMONIUM_CARBAMATE_FORMATION,
+        CARBAMATE_DEHYDRATION,
+        WET_PROCESS_PHOSPHORIC_ACID,
+        SINGLE_SUPERPHOSPHATE_FORMATION,
+        TRIPLE_SUPERPHOSPHATE_FORMATION,
+        MONOAMMONIUM_PHOSPHATE_FORMATION,
+        DIAMMONIUM_PHOSPHATE_FORMATION,
     ),
 }
 
@@ -2094,6 +2988,43 @@ DECOYS: tuple[Decoy, ...] = (
                        "nothing wrote [O+0:], and RDKit satisfies its "
                        "valence with a hydrogen. The missing oxygen is only "
                        "a warning, so the charge check is what rejects it.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="lead_smelting_implicit_hydrogen",
+            # Should be >>[*H0:1].[O+0:2]=[C+0:3]=[O+0:4]
+            reaction_smarts="[Zn,Pb:1]=[O:2].[C-:3]#[O+:4]"
+                            ">>[*:1].[O+0:2]=[C+0:3]=[O+0:4]",
+            reaction_class="reduction",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: the released metal is written without [H0:], "
+                  "so RDKit fills lead's valence and the product is PbH2.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="O=[Pb] with [C-]#[O+] gives PbH2 and CO2: atom_delta "
+                       "{'H': 2}. The same template on O=[Zn] is sound, "
+                       "because RDKit adds no hydrogen to zinc, so testing "
+                       "one metal does not clear the other. "
+                       "OXIDE_REDUCTION_BY_CO ships instead.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="silver_parting_implicit_hydrogen",
+            # Should be >>[Ag+:1].[O:2]=[NH0+:3][O-:4]...
+            reaction_smarts="[Ag+0;X0:1].[O:2]=[N+:3]([O-:4])[O-:5].[H+:6].[H+:7]"
+                            ">>[Ag+:1].[O:2]=[N+:3][O-:4].[O+0:5]([H+0:6])[H+0:7]",
+            reaction_class="redox",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: NO2 is written without [NH0], so RDKit fills "
+                  "the radical nitrogen's valence with a hydrogen.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="[Ag] with nitrate and two [H+] gives Ag+, water and "
+                       "O=[NH+][O-] instead of NO2: atom_delta {'H': 1}. "
+                       "Charge is conserved and every product sanitizes. "
+                       "NITRIC_ACID_PARTING ships instead.",
     ),
     Decoy(
         ReactionTemplate(

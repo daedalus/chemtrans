@@ -1,17 +1,21 @@
 """The Solvay process: sodium carbonate from brine and limestone.
 
-The ammonia-soda route, and the reason soda ash is cheap. Five steps ship in
+The ammonia-soda route, and the reason soda ash is cheap. Four steps ship in
 `library.group("solvay_process")`:
 
     NaCl + NH3 + CO2 + H2O   ->  NaHCO3 + NH4Cl      (carbonating tower)
     2 NaHCO3                 ->  Na2CO3 + CO2 + H2O  (calciner)
-    CaCO3                    ->  CaO + CO2           (lime kiln)
     CaO + H2O                ->  Ca(OH)2             (slaker)
     2 NH4Cl + Ca(OH)2        ->  2 NH3 + CaCl2       (ammonia still)
 
+The lime kiln, CaCO3 -> CaO + CO2, is one name and one template: it ships as
+`limestone_calcination` in `library.group("metallurgy")`, which writes the
+calcium out rather than leaving it a spectator. It is tested here as the
+process's third step.
+
 What makes it a process rather than a reaction is the loop: the ammonia of
-step 1 comes back in step 5, and the carbon dioxide of steps 2 and 3 goes
-back to step 1. Nothing but calcium chloride leaves. The templates cannot
+step 1 comes back in the still, and the carbon dioxide of the calciner and
+the kiln goes back to step 1. Nothing but calcium chloride leaves. The templates cannot
 express a loop -- a reaction SMARTS has no memory -- so the tests do it by
 feeding one step's products to the next.
 
@@ -41,6 +45,8 @@ AMMONIA = "N"
 AMMONIUM = "[NH4+]"
 HYDROXIDE = "[OH-]"
 OXIDE = "[O-2]"
+CALCIUM = "[Ca+2]"
+LIME = "[O]=[Ca]"
 WATER = "O"
 CARBON_DIOXIDE = "O=C=O"
 BICARBONATE = "OC(=O)[O-]"
@@ -58,13 +64,20 @@ def products_of(name: str, reactants: list[str]) -> list[str]:
 
 
 # --------------------------------------------------------------------------
-# The five steps
+# The steps
 # --------------------------------------------------------------------------
 
-def test_the_family_is_the_five_steps():
+def test_the_family_is_the_four_steps_it_owns():
     assert [t.name for t in library.group("solvay_process")] == [
-        "solvay_bicarbonate", "soda_ash_calcination", "limestone_calcination",
+        "solvay_bicarbonate", "soda_ash_calcination",
         "lime_slaking", "ammonia_recovery"]
+
+
+def test_the_kiln_step_lives_with_the_other_calcination():
+    """`limestone_calcination` is in `metallurgy`, not here: the same
+    reaction serves both processes and a template has one home."""
+    assert "limestone_calcination" in [
+        t.name for t in library.group("metallurgy")]
 
 
 def test_the_tower_gives_bicarbonate_and_ammonium_chloride():
@@ -81,9 +94,11 @@ def test_the_calciner_turns_two_bicarbonates_into_one_carbonate():
             [WATER, "O=C([O-])[O-]", CARBON_DIOXIDE, SODIUM, SODIUM])
 
 
-def test_the_kiln_gives_oxide_and_carbon_dioxide():
-    assert products_of("limestone_calcination", [CARBONATE]) == sorted(
-        [CARBON_DIOXIDE, OXIDE])
+def test_the_kiln_gives_lime_and_carbon_dioxide():
+    """Written with the calcium, so the oxide comes out as CaO and the
+    equation is neutral -- unlike the slaker below."""
+    assert products_of("limestone_calcination", [CALCIUM, CARBONATE]) == \
+        sorted([CARBON_DIOXIDE, LIME])
 
 
 def test_slaking_gives_two_hydroxides():
@@ -114,14 +129,19 @@ def test_the_tower_product_is_what_the_calciner_consumes():
     assert CARBON_DIOXIDE in calcined            # returned to the tower
 
 
-def test_the_kiln_and_slaker_supply_the_hydroxide_the_still_needs():
-    """Limestone -> oxide -> hydroxide -> the base that frees the ammonia.
-    Three templates, each handed the previous one's output."""
-    oxide = [s for s in products_of("limestone_calcination", [CARBONATE])
-             if s == OXIDE]
-    assert oxide
+def test_the_slaker_supplies_the_hydroxide_the_still_needs():
+    """Oxide -> hydroxide -> the base that frees the ammonia, each template
+    handed the previous one's output.
 
-    slaked = products_of("lime_slaking", oxide + [WATER])
+    The kiln cannot be chained in front of it: it writes CaO as a molecule
+    and the slaker wants a free oxide ion, so the two steps disagree about
+    how the same species is represented. The loop is tested in two pieces
+    for that reason, and nothing in the package reconciles them.
+    """
+    assert products_of("limestone_calcination", [CALCIUM, CARBONATE]) \
+        != [CARBON_DIOXIDE, OXIDE]
+
+    slaked = products_of("lime_slaking", [OXIDE, WATER])
     assert slaked == [HYDROXIDE, HYDROXIDE]
 
     recovered = products_of("ammonia_recovery",
@@ -159,12 +179,11 @@ def test_a_salt_written_as_one_molecule_matches_nothing():
 
 
 def test_the_net_ionic_steps_carry_a_non_zero_charge():
-    """Two steps leave the calcium out, so their product sets are charged.
+    """The slaker leaves the calcium out, so its product set is charged.
     That is not a validation failure: charge conservation compares products
     against the reactants, and both sides carry the same -2.
     """
-    for name, reactants in [("limestone_calcination", [CARBONATE]),
-                            ("lime_slaking", [OXIDE, WATER])]:
+    for name, reactants in [("lime_slaking", [OXIDE, WATER])]:
         prediction = engine_for(name).predict(reactants, top_k=1)[0]
         assert prediction.validation.net_charge == -2, name
         assert prediction.validation.checks["charge_conserved"] is True, name
