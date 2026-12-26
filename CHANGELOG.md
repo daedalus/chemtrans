@@ -24,6 +24,48 @@ Notable changes, newest first. Dates are UTC.
 - **Affinity is now named as absent.** `ChelationReport.limitations` says that
   denticity is a count and not a stability constant, and that a grip through a
   macrocycle larger than the cap would be missed.
+### Chemistry
+
+- **Twelve more organic templates** in `standard_templates()`, taking it
+  from 21 to 33: Wittig olefination, conjugate addition, epoxidation, alkyne
+  semihydrogenation, amide and nitrile hydrolysis, aldehyde oxidation,
+  Friedel-Crafts alkylation, aromatic bromination, sulfonation, the
+  Cannizzaro reaction and decarboxylation. Each has a `KNOWN_REACTIONS` entry
+  the suite replays. Aldol and Grignard addition were written here too and
+  dropped on the merge: `basic_chemistry` already ships both, and one name
+  means one template. The retro-aldol written for the dropped version is now
+  that family template's `reverse_smarts`.
+- **Four more reaction families.** `cumene_process` (benzene and propene to
+  phenol and acetone), `solvay_process` (soda ash from brine and limestone,
+  ammonia recovered), `chlor_alkali` (brine electrolysis, and the bleach a
+  leaking membrane makes instead) and `metal_displacement` (the activity
+  series as net ionic equations). One test file each, chaining the steps of
+  the processes rather than asserting them separately. The lime kiln and
+  thermite were written here too and dropped on the merge: `metallurgy`
+  ships both, writing the spectator out rather than net ionic.
+- **`chemtrans/organic.py`.** Functional group perception against a curated
+  pattern list, with the overlaps reported rather than resolved, plus
+  `degree_of_unsaturation`, which returns `None` instead of guessing where
+  an element's valence cannot be assumed.
+- **`chemtrans/inorganic.py`.** Bond polarity from the electronegativity
+  table `oxidation.py` already keeps, coordination number counting dative
+  bonds, and VSEPR shape from electron bookkeeping. A d- or f-block centre
+  gets no shape: VSEPR does not apply there, and ligand field effects
+  decide. `[Na+].[Cl-]` reports no bonds, because a lattice is not a
+  molecule.
+- **`oxidation.electronegativity()` is public**, so `inorganic.py` classifies
+  polarity from the same numbers the oxidation states use.
+- **Three more decoys**, each a version that was written and found wrong on
+  the way to a shipped template: a Grignard run on to the alcohol (invents
+  the workup's proton), a conjugate addition that drops the nucleophile's
+  charge, and a displacement leaving two electrons unaccounted for.
+- **`carbonyl_templates_skip_acid_derivatives`**, a sixth regression mutator.
+  `aldol_addition`'s electrophile matched any `[C]=[O]`, acetic acid's
+  carboxyl included, so the aldol gave a geminal diol that `explore`
+  reported as a discovery; the carbonyl patterns now exclude acid, ester and
+  amide carbons.
+- The optional RDKit import is taken from `chemistry.py` rather than
+  repeated per module, which removes three entries from the mypy baseline.
 
 ### Library
 
@@ -184,7 +226,7 @@ Notable changes, newest first. Dates are UTC.
   different names), now registered with the check that rejects each and the
   input that exposes it. `tests/test_decoys.py` asserts every one is still
   caught and runs the sound version through the same check first.
-- **`tools/fuzzkit`.** Seven metamorphic properties and four regression
+- **`tools/fuzzkit`.** Eight metamorphic properties and six regression
   mutators, with `tools/fuzz.py --replay mutator:seed` to rebuild any case.
   `tests/test_metamorphic.py` pins a seeded slice for CI, including a
   planted-defect control.
@@ -192,7 +234,7 @@ Notable changes, newest first. Dates are UTC.
   identity against `.github/*-baseline.txt`: new findings fail, existing debt
   is listed and shrinks. `ruff.toml` lints the tree clean.
 - **`tools/spec_coverage.py`.** What is formally modelled and what is not,
-  with the gaps named. One module of eleven.
+  with the gaps named. One module of fifteen.
 - **`AGENTS.md`.** Hard rules and the add-a-reaction / change-the-search
   workflows.
 - CI pins `actions/checkout` and `actions/setup-python` by digest, bounds

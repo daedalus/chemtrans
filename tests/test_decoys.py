@@ -33,6 +33,10 @@ N_METHYLACETAMIDE = "CNC(C)=O"
 GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
 OZONE = "O=[O+][O-]"
 BUT_2_ENE = "CC=CC"
+ACETALDEHYDE = "CC=O"
+GRIGNARD = "C[Mg]Br"
+ACROLEIN = "C=CC=O"
+CYANIDE = "[C-]#N"
 LEAD_OXIDE = "O=[Pb]"
 CARBON_MONOXIDE = "[C-]#[O+]"
 CYCLOHEXANE = "C1CCCCC1"
@@ -58,6 +62,9 @@ TRIGGERS = {
     "silver_parting_implicit_hydrogen": SILVER_AND_NITRIC_ACID,
     "helium_exchange_implicit_hydrogen": ["[He]", "[H][H+]"],
     "glucose_isomerase_attempt": [GLUCOSE],
+    "grignard_addition_without_workup": [ACETALDEHYDE, GRIGNARD],
+    "michael_addition_losing_the_charge": [ACROLEIN, CYANIDE],
+    "displacement_without_electron_balance": ["[Al]", "[Fe+3]"],
     "catalytic_cracking_ring_blind": [CYCLOHEXANE],
     "pyranose_opening_in_two_fragments": [GLUCOPYRANOSE],
     "furan_closure_aromatic_carbons": [XYLOSE],
@@ -137,8 +144,8 @@ def test_the_readme_counts_the_decoys_it_claims():
 
     words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
              12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
-             16: "sixteen", 17: "seventeen",
-             18: "eighteen"}
+             16: "sixteen", 17: "seventeen", 18: "eighteen",
+             19: "nineteen", 20: "twenty", 21: "twenty-one"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)
@@ -211,6 +218,18 @@ def test_the_mass_balance_check_passes_its_combustion_control():
     the water. The check that rejects the decoy accepts it."""
     report = validation_of(library.template("methane_combustion"),
                            [METHANE, O2, O2])
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_mass_balance_check_accepts_the_grignard_that_stops_at_the_alkoxide():
+    """`grignard_addition_without_workup` runs on to the alcohol and invents
+    the proton that frees it. The shipped template stops at the magnesium
+    alkoxide, and the same check accepts it."""
+    report = validation_of(library.template("grignard_addition"),
+                           [GRIGNARD, ACETALDEHYDE])
 
     assert report.checks["no_atoms_created"] is True
     assert report.atom_delta == {}
@@ -315,6 +334,28 @@ def test_sanitization_passes_its_control():
         ["O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO"]          # D-fructose
     assert prediction.validation.checks["rdkit_parse_and_sanitize"] is True
     assert prediction.validation.valid
+def test_the_charge_check_accepts_the_michael_adduct_enolate():
+    """The decoy drops the nucleophile's charge; the shipped template puts it
+    on the enolate oxygen, where it belongs, and the charge check accepts a
+    product set at net -1."""
+    report = validation_of(library.template("michael_addition"),
+                           [ACROLEIN, CYANIDE])
+
+    assert report.checks["charge_conserved"] is True
+    assert report.net_charge == -1
+    assert report.valid
+
+
+def test_the_charge_check_accepts_the_balanced_displacement():
+    """`displacement_without_electron_balance` leaves two electrons
+    unaccounted for. `zinc_displaces_copper` moves two, balances, and is
+    accepted -- same net ionic shape, same non-zero total on both sides."""
+    report = validation_of(library.template("zinc_displaces_copper"),
+                           ["[Zn]", "[Cu+2]"])
+
+    assert report.checks["charge_conserved"] is True
+    assert report.net_charge == 2
+    assert report.valid
 
 
 @pytest.mark.parametrize(

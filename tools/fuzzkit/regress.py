@@ -141,6 +141,46 @@ def reactant_count_is_checked_before_matching(rng: random.Random) -> Check:
     return check
 
 
+def carbonyl_templates_skip_acid_derivatives(rng: random.Random) -> Check:
+    """`aldol_addition`'s first version matched any `[CH3][C]=[O]`, so it
+    fired on acetic acid with itself and `explore` reported the geminal diol
+    as a discovery.
+
+    The shape: a template written for a ketone or aldehyde carbonyl must not
+    fire on an acid, ester or amide, whatever the rest of the molecule is.
+    The control runs in the same check -- the matching aldehyde or ketone
+    must still react -- because a pattern that matches nothing would satisfy
+    the first half on its own.
+    """
+    name = rng.choice(["aldol_addition", "aldehyde_oxidation", "cannizzaro"])
+    template = library.template(name)
+    eng = ChemTransEngine([template])
+    alkyl = rng.choice(["C", "CC", "CCC", "CC(C)"])
+    derivative = rng.choice([f"{alkyl}C(=O)O", f"{alkyl}C(=O)OC",
+                             f"{alkyl}C(=O)N"])
+    # Each template declares a different reactant count, and a mismatched
+    # count is rejected before any matching happens -- which would pass this
+    # check for the wrong reason. So both sets are sized from the SMARTS.
+    arity = template.reaction_smarts.split(">>")[0].count(".") + 1
+    sound = {"aldol_addition": ["CC=O", "CC=O"],
+             "aldehyde_oxidation": ["CC=O", "O"],
+             "cannizzaro": ["O=Cc1ccccc1", "O=Cc1ccccc1", "[OH-]"]}[name]
+    # The aldol's enol partner must be an aldehyde either way, so the acid
+    # derivative goes in as the electrophile; the other two take it first.
+    broken = (["CC=O", derivative] if name == "aldol_addition"
+              else [derivative, *sound[1:]])
+    assert len(broken) == len(sound) == arity
+
+    def check() -> str | None:
+        if eng.predict(broken, top_k=5):
+            return f"{name} fired on the acid derivative {broken}"
+        if not eng.predict(sound, top_k=5):
+            return f"{name} stopped firing on {sound}"
+        return None
+
+    return check
+
+
 def polydentate_chelate_rings_are_the_small_ones(rng: random.Random) -> Check:
     """`FastFindRings` returned a cycle basis, not a smallest set, so a
     ligand binding one metal through many donors came back as macrocycles:
@@ -199,4 +239,5 @@ REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "mass_balance_is_checked": mass_balance_is_checked,
     "reactant_count_is_checked_before_matching": reactant_count_is_checked_before_matching,
     "polydentate_chelate_rings_are_the_small_ones": polydentate_chelate_rings_are_the_small_ones,
+    "carbonyl_templates_skip_acid_derivatives": carbonyl_templates_skip_acid_derivatives,
 }

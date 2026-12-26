@@ -144,7 +144,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: eighteen templates curated to be **wrong**, each recorded with the check
+half: twenty-one templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
@@ -152,17 +152,20 @@ water is conjured, a deprotonation with no base, an ozonolysis that drops one
 of ozone's charges and carries the other into a carbonyl, a photolysis that
 lets RDKit hydrogenate the oxygen atom it releases, a lead smelting that does
 the same to the metal, a silver parting that does it to NO2, a helium
-exchange that turns the hydrogen atom it releases into H2, a catalytic
+exchange that turns the hydrogen atom it releases into H2, a Grignard that
+invents the proton of its own workup, a conjugate addition that drops the
+nucleophile's charge, a displacement that balances neither side, a catalytic
 cracking that opens a ring and writes the one molecule left as two, a sugar
 ring opened as if it were two molecules, a furan closed on carbons that keep a
 hydrogen too many, and two edits, an aldose-to-ketose isomerization and a
-lignin cleavage, that build a five-valent carbon. `tests/test_decoys.py` asserts
+lignin cleavage, that build a five-valent carbon. `tests/test_decoys.py`
+asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
 The furan and the two five-valent carbons fail differently from the rest. The
-other fifteen produce a well-formed product set and are rejected by a validator;
+other eighteen produce a well-formed product set and are rejected by a validator;
 those three are refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
@@ -601,7 +604,7 @@ importing from `tests/` or writing your own:
 ```python
 from chemtrans import default_engine, explore, known_molecules
 
-engine = default_engine()                    # 21 templates, exercised by the suite
+engine = default_engine()                    # 33 templates, exercised by the suite
 explore(engine, ["CC(=O)O", "CCO", "CN"], max_reactants=2)
 ```
 
@@ -616,7 +619,7 @@ a person enumerating pairs tends to skip because reacting a molecule with
 another copy of itself does not occur to them.
 
 Recording findings also sharpens the novelty flag. Re-running the shelf above
-against the catalogue leaves 1 of 5 results marked novel, and it is a case a
+against the catalogue leaves 1 of 6 results marked novel, and it is a case a
 curator should look at: an imine template firing on a carboxylic acid, where
 the real reaction gives an amide. That is not cleverness on the library's part
 -- it is what happens when the verified findings are catalogued and the
@@ -660,7 +663,13 @@ process, Fischer-Tropsch, Birkeland-Eyde, ozone, the Krebs cycle,
 nitrogenase, water electrolysis, metal catalysis and chelation, the enzyme
 steps -- used to live inside the test file that exercised each, so a caller
 could not reach them without importing from `tests/`. They now ship as named
-families:
+families, alongside four more: the **cumene process** (benzene and propene
+to phenol and acetone, the route almost all phenol comes by), the **Solvay
+process** (soda ash from brine and limestone, ammonia recovered),
+**chlor-alkali** (electrolysis of brine, and the bleach a leaking membrane
+makes instead), and **metal displacement** (the activity series, written as
+net ionic equations; aluminothermic reduction is in `metallurgy`, which
+writes the oxide out):
 
 ```python
 from chemtrans import ChemTransEngine, library
@@ -936,6 +945,83 @@ assumes the least electron movement.
 
 An element outside the electronegativity table raises rather than
 defaulting, since a guessed value would produce a confident wrong answer.
+
+## Functional groups
+
+`chemtrans/organic.py` answers the question that comes before a reaction:
+what is this molecule, in the terms an organic chemist would use? Groups are
+found by substructure match against a curated list, and overlaps are all
+reported rather than resolved -- an ester *is* a carbonyl and *has* a C-O-C,
+so ethyl acetate comes back as all three.
+
+```python
+from chemtrans import group_names, analyze_groups, degree_of_unsaturation
+
+group_names("CC(=O)OCC")         # ('ester', 'carbonyl', 'ether')
+group_names("O=Cc1ccccc1")       # ('aldehyde', 'carbonyl', 'aromatic_ring')
+degree_of_unsaturation("c1ccccc1")       # 4: three pi bonds and a ring
+analyze_groups("CC(=O)OCC").warnings     # says the groups overlap, and why
+```
+
+Three patterns are narrower than their names suggest, each for the same
+reason -- a broader one reported a group that misleads. `alcohol` asks for
+an sp3 carbon, so an acid's hydroxyl and a phenol's do not match it; the
+amine patterns exclude a nitrogen next to a carbonyl, which is an amide.
+
+`degree_of_unsaturation` is the one number here that is derived rather than
+matched, and it **returns `None` rather than guessing** where an element's
+valence cannot be assumed -- sulfur, phosphorus, any metal, anything
+charged. A molecule of C, H, N, O and halogen is the case it is right for.
+
+**What a match is not.** Finding an ester says the atoms are connected like
+an ester. It says nothing about whether that ester hydrolyses, how fast, or
+under what conditions. Tautomers match as drawn, so an enol does not report
+a ketone, and a group that is absent from `GROUP_PATTERNS` is one nobody has
+added -- the list is curated, not a taxonomy.
+
+## Bonding, coordination and shape
+
+`chemtrans/inorganic.py` answers the structural questions an inorganic
+course asks: how ionic a bond is, how many things are bound to a centre, and
+what shape VSEPR gives it. Bond polarity uses the electronegativity table
+`chemtrans/oxidation.py` already keeps -- one table, so the two cannot
+disagree, which is why `electronegativity()` is now public.
+
+```python
+from chemtrans import bond_character, classify_bonds, analyze_geometry
+
+bond_character("Na", "Cl").character        # 'ionic' (difference 2.23)
+bond_character("C", "H").character          # 'nonpolar_covalent'
+classify_bonds("CCO")                       # 8 bonds, implicit hydrogens included
+
+analyze_geometry("O", 0).shape              # 'bent': 2 bonds, 2 lone pairs
+analyze_geometry("F[Xe](F)(F)F", 1).shape   # 'square planar'
+```
+
+The shape follows from electron bookkeeping -- valence electrons, less the
+formal charge, less what went into bonds -- not from a table of molecules,
+and a dative bond is counted on both sides of it: the donor spends the whole
+pair, the acceptor spends none and still gains a domain.
+
+Two refusals, both deliberate:
+
+- **A d- or f-block centre gets no shape.** VSEPR has no account of
+  transition metal geometry; ligand field effects decide it. The
+  coordination number is still reported, and `lone_pairs`, `steric_number`
+  and `shape` come back `None` rather than as arithmetic that looks like an
+  answer.
+- **A lattice is not a molecule.** Written as `[Na+].[Cl-]`, sodium chloride
+  has no bond between its ions, so `classify_bonds` reports nothing at all
+  -- not an ionic bond. The pair of elements still has an answer, asked
+  directly as `bond_character("Na", "Cl")`. Several templates in
+  `library.group("solvay_process")` are net ionic equations for the same
+  reason -- the slaker takes a free oxide ion, where `metallurgy`'s lime
+  kiln writes CaO as a molecule, so the two steps do not chain.
+
+**What VSEPR is worth.** It predicts shape from electron-pair repulsion and
+gets the common cases right. It gives no bond lengths and no precise
+angles: water's 104.5 degrees against a tetrahedral 109.5 is exactly what it
+cannot quantify.
 
 ## Diagnosing a template
 
