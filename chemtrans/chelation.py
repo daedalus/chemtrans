@@ -32,13 +32,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .chemistry import require_rdkit, to_rdkit
+# The optional import lives in chemistry.py and is re-exported from there:
+# every module that repeated the try/except added the same mypy finding to
+# the baseline, which is a cost paid per copy for nothing.
+from .chemistry import Chem, require_rdkit, to_rdkit
 from .models import Molecule
-
-try:
-    from rdkit import Chem
-except ImportError:  # pragma: no cover - mirrors chemistry.py
-    Chem = None
 
 #: Elements treated as non-metals when naming the acceptor of a dative
 #: bond. Everything else counts as a metal. Coordination chemistry is

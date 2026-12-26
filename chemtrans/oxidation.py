@@ -29,13 +29,11 @@ consequences:
 """
 from __future__ import annotations
 
-from .chemistry import require_rdkit, to_rdkit
+# The optional import lives in chemistry.py and is re-exported from there:
+# every module that repeated the try/except added the same mypy finding to
+# the baseline, which is a cost paid per copy for nothing.
+from .chemistry import Chem, require_rdkit, to_rdkit
 from .models import AtomOxidation, Molecule, RedoxReport
-
-try:
-    from rdkit import Chem
-except ImportError:  # pragma: no cover - mirrors chemistry.py
-    Chem = None
 
 #: Pauling electronegativities. Values are the standard tabulated ones; the
 #: table is deliberately explicit rather than computed, so that an element
@@ -77,7 +75,13 @@ class ElectronegativityUnknown(KeyError):
     """
 
 
-def _electronegativity(symbol: str) -> float:
+def electronegativity(symbol: str) -> float:
+    """One element's Pauling electronegativity.
+
+    Public because `chemtrans.inorganic` classifies bond polarity from the
+    same numbers these oxidation states are assigned with: two tables would
+    be two tables to disagree.
+    """
     try:
         return PAULING_ELECTRONEGATIVITY[symbol]
     except KeyError:
@@ -103,7 +107,7 @@ def oxidation_states(molecule: Molecule | str) -> list[AtomOxidation]:
     states: list[AtomOxidation] = []
     for atom in mol.GetAtoms():
         symbol = atom.GetSymbol()
-        own = _electronegativity(symbol)
+        own = electronegativity(symbol)
         state = atom.GetFormalCharge()
 
         for bond in atom.GetBonds():
@@ -120,7 +124,7 @@ def oxidation_states(molecule: Molecule | str) -> list[AtomOxidation]:
                     f"aromatic bond survived. Oxidation states cannot be "
                     f"assigned without resolving it."
                 )
-            theirs = _electronegativity(other.GetSymbol())
+            theirs = electronegativity(other.GetSymbol())
             if own > theirs:
                 state -= int(order)
             elif own < theirs:

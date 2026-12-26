@@ -26,6 +26,10 @@ N2 = "N#N"
 PROTON = "[H+]"
 WATER = "O"
 ACETONE = "CC(C)=O"
+ACETALDEHYDE = "CC=O"
+GRIGNARD = "C[Mg]Br"
+ACROLEIN = "C=CC=O"
+CYANIDE = "[C-]#N"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -34,6 +38,9 @@ TRIGGERS = {
     "anode_half_reaction_missing_electrons": [WATER, WATER],
     "cathode_half_reaction_missing_electrons": [WATER, WATER],
     "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,
+    "grignard_addition_without_workup": [ACETALDEHYDE, GRIGNARD],
+    "michael_addition_losing_the_charge": [ACROLEIN, CYANIDE],
+    "displacement_without_electron_balance": ["[Al]", "[Fe+3]"],
 }
 
 
@@ -120,6 +127,41 @@ def test_the_mass_balance_check_passes_its_control():
 
     assert report.checks["no_atoms_created"] is True
     assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_mass_balance_check_accepts_the_grignard_that_stops_at_the_alkoxide():
+    """`grignard_addition_without_workup` runs on to the alcohol and invents
+    the proton that frees it. The shipped template stops at the magnesium
+    alkoxide, and the same check accepts it."""
+    report = validation_of(library.template("grignard_addition"),
+                           [ACETALDEHYDE, GRIGNARD])
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_charge_check_accepts_the_michael_adduct_enolate():
+    """The decoy drops the nucleophile's charge; the shipped template puts it
+    on the enolate oxygen, where it belongs, and the charge check accepts a
+    product set at net -1."""
+    report = validation_of(library.template("michael_addition"),
+                           [ACROLEIN, CYANIDE])
+
+    assert report.checks["charge_conserved"] is True
+    assert report.net_charge == -1
+    assert report.valid
+
+
+def test_the_charge_check_accepts_the_balanced_displacement():
+    """`displacement_without_electron_balance` leaves two electrons
+    unaccounted for. `thermite` moves six and balances, and is accepted."""
+    report = validation_of(library.template("thermite"),
+                           ["[Al]", "[Al]", "[Fe+3]", "[Fe+3]"])
+
+    assert report.checks["charge_conserved"] is True
+    assert report.net_charge == 6
     assert report.valid
 
 

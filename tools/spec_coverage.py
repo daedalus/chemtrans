@@ -71,6 +71,17 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
         "state machine with a termination question, like the search loop.",
     ),
     "chelation.py": (None, "Graph predicates over a sanitized molecule."),
+    "organic.py": (
+        None,
+        "Substructure matching against a curated pattern list, plus one "
+        "formula. Nothing to model: the patterns are data and the matcher is "
+        "RDKit's.",
+    ),
+    "inorganic.py": (
+        None,
+        "Table lookups and electron bookkeeping per atom. The VSEPR table is "
+        "data; the lone-pair count is arithmetic over one atom's bonds.",
+    ),
     "resonance.py": (None, "Canonicalization; covered by the idempotence property."),
     "library.py": (None, "Data and accessors."),
     "models.py": (None, "Dataclasses."),

@@ -189,6 +189,8 @@ chemtrans/
   library.py      shipped templates, KNOWN_REACTIONS, DECOYS
   discovery.py    explore / find_gaps / summarize
   oxidation.py    oxidation states and redox analysis
+  organic.py      functional groups and degree of unsaturation
+  inorganic.py    bond polarity, coordination number, VSEPR shape
   thermo.py       thermodynamics and kinetics from supplied data
   catalysis.py    catalytic cycles and turnover
   chelation.py    metal coordination
