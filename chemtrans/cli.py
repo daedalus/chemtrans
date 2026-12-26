@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from functools import partial
 
 from .discovery import explore, render_report, triage_report
 from .engine import ChemTransEngine
@@ -17,6 +18,11 @@ def main():
                                        "of substrates and rank what comes out "
                                        "for review")
     e.add_argument("smiles", nargs="+")
+    e.add_argument("--family", action="append", default=[], metavar="NAME",
+                   help="a reaction family to sweep with, repeatable; "
+                        "'organic' is the default set and 'all' is every "
+                        "family the library ships. `chemtrans query \"SELECT "
+                        "DISTINCT family FROM templates\"` lists them")
     e.add_argument("--max-reactants", type=int, default=2)
     e.add_argument("--max-combinations", type=int, default=20000,
                    help="refuse rather than truncate above this many "
@@ -35,11 +41,22 @@ def main():
     q.add_argument("sql")
     q.add_argument("--shelf", nargs="*", default=[], metavar="SMILES",
                    help="substrates the `discoveries` table explores")
+    q.add_argument("--family", action="append", default=[], metavar="NAME",
+                   help="a reaction family the `discoveries` table sweeps "
+                        "with, repeatable; 'organic' is the default set and "
+                        "'all' is every family. The `templates` table lists "
+                        "every family either way")
     q.add_argument("--json", action="store_true",
                    help="emit the rows as JSON instead of a table")
     r = sub.add_parser("repl", help="interactive query shell")
     r.add_argument("--shelf", nargs="*", default=[], metavar="SMILES",
                    help="substrates to start with; `.shelf` changes them")
+    r.add_argument("--family", action="append", default=[], metavar="NAME",
+                   help="a reaction family the `discoveries` table sweeps "
+                        "with, repeatable; 'organic' is the default set and "
+                        "'all' is every family. The `templates` table lists "
+                        "every family either way")
+
     args = parser.parse_args()
     if args.command == "parse":
         engine = ChemTransEngine()
@@ -48,13 +65,19 @@ def main():
         # The shipped library, not a bare engine: a shelf explored with no
         # templates finds nothing, which reads like a result. Imported from
         # the package root because only __init__ imports library.py.
-        from . import default_engine
+        from . import library
         try:
-            found = explore(default_engine(), args.smiles,
+            engine = ChemTransEngine(library.templates_for(args.family))
+            found = explore(engine, args.smiles,
                             max_reactants=args.max_reactants,
                             max_combinations=args.max_combinations)
             report = triage_report(found, min_score=args.min_score,
                                    limit=args.limit)
+        except KeyError as exc:
+            # An unknown family. `library.group` lists the real ones in the
+            # message; KeyError renders it with quotes around it, which
+            # args[0] drops.
+            sys.exit(f"chemtrans explore: {exc.args[0]}")
         except ValueError as exc:
             # A refused bound or a bad argument. The message names the size
             # and what to change, so print it rather than a traceback.
@@ -69,7 +92,11 @@ def main():
         from .query import QueryError, render_table, run_query
         from .repl import shell_database
         try:
-            result = run_query(args.sql, shell_database(args.shelf))
+            result = run_query(args.sql,
+                               shell_database(args.shelf, args.family))
+        except KeyError as exc:
+            # An unknown family, named in `library.group`'s message.
+            sys.exit(f"chemtrans query: {exc.args[0]}")
         except (QueryError, ValueError) as exc:
             # A typo in the query, or an enumeration `explore` refused: the
             # message names what to change, so print it without a traceback.
@@ -80,7 +107,8 @@ def main():
             print(render_table(result), end="")
     elif args.command == "repl":
         from .repl import run_shell, shell_database
-        run_shell(shell_database, shelf=args.shelf,
+        run_shell(partial(shell_database, sweep=args.family),
+                  shelf=args.shelf,
                   prompt=sys.stdin.isatty())
 
 

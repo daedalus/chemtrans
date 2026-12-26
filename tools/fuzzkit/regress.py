@@ -152,7 +152,8 @@ def carbonyl_templates_skip_acid_derivatives(rng: random.Random) -> Check:
     must still react -- because a pattern that matches nothing would satisfy
     the first half on its own.
     """
-    name = rng.choice(["aldol_addition", "aldehyde_oxidation", "cannizzaro"])
+    name = rng.choice(["aldol_addition", "aldehyde_oxidation", "cannizzaro",
+                       "acetal_formation"])
     template = library.template(name)
     eng = ChemTransEngine([template])
     alkyl = rng.choice(["C", "CC", "CCC", "CC(C)"])
@@ -164,7 +165,8 @@ def carbonyl_templates_skip_acid_derivatives(rng: random.Random) -> Check:
     arity = template.reaction_smarts.split(">>")[0].count(".") + 1
     sound = {"aldol_addition": ["CC=O", "CC=O"],
              "aldehyde_oxidation": ["CC=O", "O"],
-             "cannizzaro": ["O=Cc1ccccc1", "O=Cc1ccccc1", "[OH-]"]}[name]
+             "cannizzaro": ["O=Cc1ccccc1", "O=Cc1ccccc1", "[OH-]"],
+             "acetal_formation": ["CC=O", "CO", "CO"]}[name]
     # The aldol's enol partner must be an aldehyde either way, so the acid
     # derivative goes in as the electrophile; the other two take it first.
     broken = (["CC=O", derivative] if name == "aldol_addition"

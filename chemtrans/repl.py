@@ -192,26 +192,30 @@ def run_shell(build: Callable[[Sequence[str]], Mapping[str, QueryTable]],
 
 
 def shell_database(shelf: Sequence[str],
+                   sweep: Sequence[str] = (),
                    **explore_options: Any) -> Mapping[str, QueryTable]:
     """The shipped library as a database: every family, the catalogued
     reactions, the decoys, and `discoveries` over `shelf`.
 
-    `discoveries` explores with `default_engine()`, the organic set, which
-    is what `chemtrans explore` sweeps with; the `templates` table lists
-    every family whether the engine loads it or not.
+    `sweep` names the families `discoveries` explores with, as
+    `library.templates_for` takes them; empty is the organic set, which is
+    what `chemtrans explore` defaults to. The `templates` table lists every
+    family either way, whether the engine loads it or not -- so a query can
+    name a template the `discoveries` table was never given, and
+    `--family` is how a caller closes that gap.
 
     The library is imported from the package root, not from `library`,
     because only `__init__` imports the library -- the same reason
     `cli.explore` does.
     """
-    from . import default_engine, library
+    from . import ChemTransEngine, library
     families = {"organic": library.standard_templates()}
     families.update({name: library.group(name) for name in library.groups()})
     return query_database(
         families,
         known_reactions=library.KNOWN_REACTIONS,
         decoys=library.DECOYS,
-        engine=default_engine(),
+        engine=ChemTransEngine(library.templates_for(sweep)),
         shelf=shelf,
         explore_options=explore_options,
     )

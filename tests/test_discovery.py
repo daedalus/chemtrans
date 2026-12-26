@@ -15,9 +15,11 @@ import pytest
 pytest.importorskip("rdkit")
 
 from chemtrans import (
+    KNOWN_REACTIONS,
     TRIAGE_CRITERIA,
     ChemTransEngine,
     ReactionTemplate,
+    default_engine,
     explore,
     find_gaps,
     render_report,
@@ -98,6 +100,92 @@ def test_a_template_that_does_nothing_is_not_a_discovery():
         name="noop", reaction_smarts="[C:1][O:2]>>[C:1][O:2]",
         evidence="hypothesis", confidence=0.2)
     assert explore(ChemTransEngine([noop]), [ETHANOL], max_reactants=1) == []
+
+
+# ==========================================================================
+# Reach: a template of any arity, from a shelf that holds its reactants
+# ==========================================================================
+
+def test_every_known_reaction_is_reachable_from_its_own_shelf():
+    """The reachability claim, checked against the data the library already
+    records rather than against a hand-picked shelf.
+
+    `explore` enumerates combinations up to `max_reactants`, so before the
+    per-template enumeration a template consuming three molecules could not
+    be reached at the default of two: `nitrile_hydrolysis` and `cannizzaro`
+    were invisible to discovery however the shelf was written, and raising
+    `max_reactants` to reach them costs `len(shelf) ** 3`.
+    """
+    engine = default_engine()
+    unreachable = [
+        known.template_name for known in KNOWN_REACTIONS
+        if known.template_name not in
+        {d.template_name for d in explore(engine, list(known.reactants))}
+    ]
+    assert unreachable == []
+
+
+def test_a_ten_reactant_template_is_reached_from_a_four_substrate_shelf():
+    """Aqua regia: gold, nitrate, four protons and four chlorides, ten
+    reactant templates over a pool of four distinct molecules. Enumerating
+    the pool to depth ten is 1,398,100 combinations and is refused; matching
+    each reactant pattern against the shelf first leaves one candidate.
+    """
+    shelf = ["[Au]", "[N+](=O)([O-])[O-]", "[H+]", "[Cl-]"]
+    engine = ChemTransEngine([template("aqua_regia_dissolution")])
+
+    found = explore(engine, shelf)
+    assert [d.template_name for d in found] == ["aqua_regia_dissolution"]
+    assert sorted(m.canonical_smiles for m in found[0].products) == \
+        ["O", "O", "[Cl][Au-]([Cl])([Cl])[Cl]", "[N]=O"]
+
+    # The exhaustive route to the same finding, refused for its size.
+    with pytest.raises(ValueError, match="1398100 combinations"):
+        explore(engine, shelf, max_reactants=10)
+
+
+def test_the_per_template_enumeration_can_be_turned_off():
+    """`guided=False` is the old enumeration exactly: combinations of the
+    pool up to `max_reactants` and nothing else. Kept because it is the
+    honest answer to "what does a flat sweep of this shelf find?", and
+    because the two together pin what the per-template pass adds."""
+    engine = default_engine()
+    shelf = ["CC#N", "O"]
+
+    assert "nitrile_hydrolysis" in \
+        {d.template_name for d in explore(engine, shelf)}
+    assert "nitrile_hydrolysis" not in \
+        {d.template_name for d in explore(engine, shelf, guided=False)}
+
+
+def test_a_template_no_substrate_matches_costs_nothing():
+    """The cheap check before the expensive one: a reactant pattern with no
+    match on the shelf rules the template out before any reaction runs, so a
+    library full of templates the shelf cannot feed is not a bound problem.
+    """
+    engine = ChemTransEngine([template("aqua_regia_dissolution")])
+    assert explore(engine, ["CCO", "CC(=O)O"]) == []
+
+
+def test_the_per_template_enumeration_refuses_rather_than_truncating():
+    """The same contract as the flat sweep, counted separately because the
+    two enumerations have different sizes: four hydroxy aldehydes fill all
+    three of the acetal's positions, which is 64 candidates where the flat
+    sweep of the same shelf is 20 combinations. A budget between the two is
+    refused with the size rather than quietly dropping candidates."""
+    engine = ChemTransEngine([template("acetal_formation")])
+    shelf = ["OCC=O", "OCCC=O", "OCCCC=O", "CC(O)C=O"]
+
+    with pytest.raises(ValueError) as excinfo:
+        explore(engine, shelf, max_combinations=40)
+    message = str(excinfo.value)
+    assert "64 candidate reactant sets" in message
+    assert "max_combinations" in message
+    assert "guided=False" in message
+
+    # Under the same budget, the flat sweep alone is 20 and runs.
+    assert explore(engine, shelf, max_combinations=40, guided=False) == []
+    assert explore(engine, shelf, max_combinations=200)
 
 
 # ==========================================================================
@@ -497,6 +585,31 @@ def test_the_cli_uses_the_shipped_library():
     which reads like a result rather than a misconfiguration."""
     result = run_cli("explore", ACETIC_ACID, ETHANOL, "--json")
     assert json.loads(result.stdout)["total"] > 0
+
+
+def test_the_cli_sweeps_the_families_it_is_given():
+    """Without `--family` the sweep is the organic set, which is 33 of the
+    239 templates the library ships; the families hold the other 206 and
+    were unreachable from the command line entirely."""
+    shelf = ["[Au]", "[N+](=O)([O-])[O-]", "[H+]", "[Cl-]"]
+
+    default = run_cli("explore", *shelf, "--json")
+    assert json.loads(default.stdout)["total"] == 0
+
+    family = run_cli("explore", *shelf, "--family", "precious_metals",
+                     "--json")
+    assert family.returncode == 0, family.stderr
+    found = json.loads(family.stdout)
+    assert "aqua_regia_dissolution" in \
+        {f["discovery"]["template_name"] for f in found["findings"]}
+
+
+def test_the_cli_names_the_families_when_given_one_that_does_not_exist():
+    result = run_cli("explore", ETHANOL, "--family", "not_a_family")
+    assert result.returncode != 0
+    assert "No reaction family named 'not_a_family'" in result.stderr
+    assert "precious_metals" in result.stderr        # it lists the real ones
+    assert "Traceback" not in result.stderr
 
 
 def test_the_cli_refuses_an_enumeration_it_cannot_finish():

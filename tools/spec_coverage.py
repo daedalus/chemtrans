@@ -41,10 +41,15 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
     ),
     "discovery.py": (
         None,
-        "GAP. explore's enumeration has properties worth stating formally: "
-        "it refuses rather than truncates, dedup discards reactant order, "
-        "and a no-op application is discarded. Two of the three are checked "
-        "only by the metamorphic properties in tools/fuzzkit.",
+        "GAP. explore's two enumerations have properties worth stating "
+        "formally: each refuses rather than truncates, dedup discards "
+        "reactant order, and a no-op application is discarded. Two of the "
+        "three are checked only by the metamorphic properties in "
+        "tools/fuzzkit. The per-template pass adds one a model would state "
+        "well: a template is reachable from a shelf that fills every one of "
+        "its reactant positions, whatever its arity -- which is a claim "
+        "about coverage, not about chemistry, and is checked today only by "
+        "replaying KNOWN_REACTIONS through explore.",
     ),
     "oxidation.py": (
         None,

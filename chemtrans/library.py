@@ -33,10 +33,19 @@ added it, not that it is impossible.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from .engine import ChemTransEngine
 from .models import ReactionTemplate
+
+#: A ketone or aldehyde carbonyl carbon, written as what it is not: an acid,
+#: ester or amide carbon. Without the exclusions `[C]=[O]` matches the
+#: carboxyl of acetic acid, and the aldol fired on acetic acid with itself to
+#: give a geminal diol -- a discovery run reported it as a finding. The map
+#: number is appended by the caller, so this fragment is deliberately left
+#: unclosed.
+_KETONE_OR_ALDEHYDE_C = "[C;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3])"
 
 FISCHER_ESTERIFICATION = ReactionTemplate(
     name="fischer_esterification",
@@ -145,7 +154,12 @@ IMINE_FORMATION = ReactionTemplate(
 
 ACETAL_FORMATION = ReactionTemplate(
     name="acetal_formation",
-    reaction_smarts="[C:1]=[O:2].[OH1:3][C:4].[OH1:5][C:6]"
+    # The carbonyl is a ketone or aldehyde, for the reason the aldol's is:
+    # `[C]=[O]` matched acetic acid's carboxyl and acetalized it. An acid in
+    # an alcohol position is still allowed -- that product is an acylal, and
+    # the esterification above is open the same way.
+    reaction_smarts=f"{_KETONE_OR_ALDEHYDE_C}:1]=[O:2]"
+                    ".[OH1:3][C:4].[OH1:5][C:6]"
                     ">>[C:1]([O:3][C:4])[O:5][C:6].[OH2:2]",
     reaction_class="protection",
     evidence="literature",
@@ -279,14 +293,6 @@ ALDOSE_KETOSE_ISOMERIZATION = ReactionTemplate(
           "present to react.",
 )
 
-
-#: A ketone or aldehyde carbonyl carbon, written as what it is not: an acid,
-#: ester or amide carbon. Without the exclusions `[C]=[O]` matches the
-#: carboxyl of acetic acid, and the aldol fired on acetic acid with itself to
-#: give a geminal diol -- a discovery run reported it as a finding. The map
-#: number is appended by the caller, so this fragment is deliberately left
-#: unclosed.
-_KETONE_OR_ALDEHYDE_C = "[C;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3])"
 
 ALDEHYDE_OXIDATION = ReactionTemplate(
     name="aldehyde_oxidation",
@@ -640,6 +646,12 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   "amide_formation entry above."),
     KnownReaction("nitrile_hydrolysis", ("CC#N", "O", "O"), ("CC(=O)O", "N"),
                   "acetonitrile + two waters -> acetic acid + ammonia"),
+    KnownReaction("acetal_formation", ("CC=O", "CO", "CO"),
+                  ("COC(C)OC", "O"),
+                  "acetaldehyde + two methanols -> 1,1-dimethoxyethane + "
+                  "water. The last shipped template without a replay: it "
+                  "consumes three molecules, so nothing exercised it until "
+                  "`explore` could reach a template of that arity."),
     KnownReaction("friedel_crafts_alkylation", ("c1ccccc1", "CCl"),
                   ("Cc1ccccc1", "Cl"), "benzene + chloromethane -> toluene"),
     KnownReaction("aromatic_bromination", ("c1ccccc1", "BrBr"),
@@ -4095,6 +4107,48 @@ def all_templates() -> list[ReactionTemplate]:
     return standard_templates() + [replace(t)
                                    for family in GROUPS.values()
                                    for t in family]
+
+
+#: What the organic set is called where families are named by string: it is
+#: not in `GROUPS`, and `chemtrans explore --family organic` has to mean
+#: something.
+ORGANIC_FAMILY = "organic"
+
+#: Every family at once, the organic set included.
+ALL_FAMILIES = "all"
+
+
+def templates_for(families: Sequence[str]) -> list[ReactionTemplate]:
+    """Fresh copies of the named families' templates, deduplicated.
+
+    Names are `groups()`, `'organic'` for the standard set, or `'all'` for
+    everything shipped. An empty sequence is the standard set, which is what
+    every caller defaulted to when families could not be named at all.
+
+    Deduplicated because the organic set and a family may both be asked for
+    and `ChemTransEngine` refuses a duplicate name; first mention wins, so
+    the order a caller gave is kept.
+    """
+    if not families:
+        return standard_templates()
+    if ALL_FAMILIES in families:
+        return all_templates()
+    chosen: list[ReactionTemplate] = []
+    seen: set[str] = set()
+    for name in families:
+        family = (standard_templates() if name == ORGANIC_FAMILY
+                  else group(name))
+        for item in family:
+            if item.name not in seen:
+                seen.add(item.name)
+                chosen.append(item)
+    return chosen
+
+
+def family_names() -> list[str]:
+    """Every name `templates_for` accepts, in the order a help text wants
+    them: the organic set, then the families, then everything."""
+    return [ORGANIC_FAMILY, *groups(), ALL_FAMILIES]
 
 
 # ==========================================================================

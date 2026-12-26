@@ -29,6 +29,15 @@ The cost grows as `len(substrates) ** max_reactants`, so the enumeration is
 bounded up front and refuses rather than silently truncating: a result list
 that quietly stopped early would be worse than useless for a question of
 the form "is there anything here?".
+
+That bound is also why combining the shelf is not the whole of `explore`.
+A template consuming more molecules than `max_reactants` is unreachable by
+combinations, and 83 of the shipped templates consume three or more -- up to
+ten. Those are enumerated from their own reactant patterns instead, one
+position at a time, which costs a substructure match per position where the
+exhaustive route costs `len(substrates) ** arity`. Coverage is the one thing
+this module honestly offers, so a template it structurally cannot reach is a
+defect in the module rather than a limit of the library.
 """
 from __future__ import annotations
 
@@ -37,7 +46,11 @@ from dataclasses import dataclass, field
 from itertools import product as _tuples
 from typing import Any
 
-from .chemistry import parse_molecule
+from .chemistry import (
+    matching_reactant_positions,
+    parse_molecule,
+    reaction_arity,
+)
 from .models import Molecule, ValidationReport
 
 
@@ -110,6 +123,39 @@ def _combination_count(pool_size: int, max_reactants: int) -> int:
     return sum(pool_size ** n for n in range(1, max_reactants + 1))
 
 
+def _guided_candidates(engine,
+                       pool: list[Molecule],
+                       max_reactants: int) -> dict[str, list[tuple[int, ...]]]:
+    """Reactant sets worth trying for each template the flat sweep misses.
+
+    A template consuming more molecules than `max_reactants` is unreachable
+    by combinations of the pool -- and raising `max_reactants` to its arity
+    costs `len(pool) ** arity`, which for the ten-reactant templates in the
+    library is refused for any shelf worth exploring. So those templates are
+    enumerated from their own reactant patterns instead: each position is
+    matched against the shelf, and the candidates are the product of the
+    matches.
+
+    The matching is the cheap check before the expensive one, and it is what
+    keeps this bounded in practice: of the 83 shipped templates needing
+    three or more reactants, a shelf of ten substrates feeds four. The rest
+    have a position nothing matches and contribute no candidates at all.
+
+    Templates within `max_reactants` are left to the flat sweep, which
+    already covers every combination of them.
+    """
+    candidates: dict[str, list[tuple[int, ...]]] = {}
+    for template in engine.templates:
+        arity = reaction_arity(template.reaction_smarts)
+        if arity <= max_reactants:
+            continue
+        positions = matching_reactant_positions(template.reaction_smarts, pool)
+        if not all(positions):
+            continue
+        candidates[template.name] = list(_tuples(*positions))
+    return candidates
+
+
 def explore(engine,
             substrates: Sequence[str],
             *,
@@ -119,7 +165,8 @@ def explore(engine,
             novel_only: bool = False,
             unify_resonance: bool = False,
             per_combination: int = 50,
-            max_combinations: int = 20000) -> list[Discovery]:
+            max_combinations: int = 20000,
+            guided: bool = True) -> list[Discovery]:
     """Apply every template to every combination of `substrates`.
 
     Combinations are ordered and allow repetition, for two reasons the rest
@@ -148,9 +195,21 @@ def explore(engine,
     Applications that return their own inputs are always discarded: a
     template that does nothing is not a discovery.
 
-    Raises ValueError if the enumeration would exceed `max_combinations`,
+    `guided` (default true) reads `engine.templates` and adds a second pass
+    for the ones the first cannot reach: one consuming more molecules than
+    `max_reactants` is enumerated from its own reactant patterns rather than
+    from the pool, so
+    the ten-reactant templates in the library are reachable from a shelf
+    that holds their reactants. Without it the only route to such a template
+    is `max_reactants` at its arity, which is `len(substrates) ** arity` and
+    refused long before it is reached. Set it false for a flat sweep of the
+    shelf and nothing else.
+
+    Raises ValueError if either enumeration would exceed `max_combinations`,
     naming the size, rather than truncating. An answer to "is there anything
-    here?" that stopped early without saying so would be misleading.
+    here?" that stopped early without saying so would be misleading. The two
+    are counted separately because they are different enumerations: the
+    message says which one is over.
     """
     if max_reactants < 1:
         raise ValueError("max_reactants must be >= 1")
@@ -176,6 +235,23 @@ def explore(engine,
             f"max_combinations deliberately."
         )
 
+    # Built before the first pass runs, because its own bound has to be
+    # checked before any reaction does. Matching patterns against the shelf
+    # is linear in the pool and in the templates; only the product of the
+    # matches can grow, and that is what the bound below counts.
+    guided_sets = (_guided_candidates(engine, pool, max_reactants)
+                   if guided else {})
+    guided_size = sum(len(sets) for sets in guided_sets.values())
+    if guided_size > max_combinations:
+        raise ValueError(
+            f"the {len(guided_sets)} templates needing more than "
+            f"max_reactants={max_reactants} reactants match this shelf in "
+            f"{guided_size} candidate reactant sets, over the limit of "
+            f"{max_combinations}. Narrow the substrate list, raise "
+            f"max_combinations deliberately, or pass guided=False to sweep "
+            f"the shelf flat and skip those templates."
+        )
+
     if unify_resonance:
         from .resonance import canonical_resonance as _form
     else:
@@ -189,34 +265,46 @@ def explore(engine,
     )
 
     discoveries: dict[tuple, Discovery] = {}
+
+    def record(combination: Sequence[Molecule]) -> None:
+        """Apply the library to one reactant set and keep what survives."""
+        reactant_smiles = [m.canonical_smiles for m in combination]
+        for prediction in engine.predict(reactant_smiles,
+                                         top_k=per_combination):
+            if require_valid and not prediction.validation.valid:
+                continue
+            products = list(prediction.products)
+            if sorted(m.canonical_smiles for m in products) == \
+                    sorted(reactant_smiles):
+                continue                          # the template did nothing
+            novel = any(_form(m.canonical_smiles) not in known_set
+                        for m in products)
+            if novel_only and not novel:
+                continue
+            discovery = Discovery(
+                reactants=list(combination),
+                products=products,
+                template_name=prediction.template_name,
+                reaction_class=prediction.reaction_class,
+                confidence=prediction.confidence,
+                evidence=prediction.evidence,
+                validation=prediction.validation,
+                novel=novel,
+                warnings=list(prediction.warnings),
+            )
+            discoveries.setdefault(
+                discovery.identity(unify_resonance), discovery)
+
     for n in range(1, max_reactants + 1):
         for combination in _tuples(pool, repeat=n):
-            reactant_smiles = [m.canonical_smiles for m in combination]
-            for prediction in engine.predict(reactant_smiles,
-                                             top_k=per_combination):
-                if require_valid and not prediction.validation.valid:
-                    continue
-                products = list(prediction.products)
-                if sorted(m.canonical_smiles for m in products) == \
-                        sorted(reactant_smiles):
-                    continue                      # the template did nothing
-                novel = any(_form(m.canonical_smiles) not in known_set
-                            for m in products)
-                if novel_only and not novel:
-                    continue
-                discovery = Discovery(
-                    reactants=list(combination),
-                    products=products,
-                    template_name=prediction.template_name,
-                    reaction_class=prediction.reaction_class,
-                    confidence=prediction.confidence,
-                    evidence=prediction.evidence,
-                    validation=prediction.validation,
-                    novel=novel,
-                    warnings=list(prediction.warnings),
-                )
-                discoveries.setdefault(
-                    discovery.identity(unify_resonance), discovery)
+            record(combination)
+
+    # The second pass: the templates the first could not reach. Deduplication
+    # is shared with the first, so a candidate both passes produce is one
+    # finding.
+    for candidates in guided_sets.values():
+        for indices in candidates:
+            record([pool[index] for index in indices])
 
     return sorted(
         discoveries.values(),
