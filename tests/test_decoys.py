@@ -51,6 +51,7 @@ TRIGGERS = {
     "ozonolysis_charges_dropped": [BUT_2_ENE, OZONE],
     "lead_smelting_implicit_hydrogen": [LEAD_OXIDE, CARBON_MONOXIDE],
     "silver_parting_implicit_hydrogen": SILVER_AND_NITRIC_ACID,
+    "helium_exchange_implicit_hydrogen": ["[He]", "[H][H+]"],
     "glucose_isomerase_attempt": [GLUCOSE],
 }
 
@@ -257,6 +258,14 @@ def test_the_silver_parting_control_passes_its_check():
 
     assert report.checks["no_atoms_created"] is True
     assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_helium_exchange_control_passes_its_check():
+    """The same reaction with H0 on the released atom leaves it an atom."""
+    report = validation_of(library.template("helium_dihydrogen_cation_exchange"),
+                           ["[He]", "[H][H+]"])
+    assert report.checks["no_atoms_created"] is True
     assert report.valid
 
 
