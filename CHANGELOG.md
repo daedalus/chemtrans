@@ -6,6 +6,15 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`maillard` family.** The two Maillard steps that are single graph edits:
+  the aldose/amine Schiff base and the Amadori rearrangement. Both require a
+  reducing sugar's alpha-hydroxy carbon, so they are narrower than
+  `imine_formation` rather than a rename of it. The family stops at the
+  Amadori product; the fragmentation, dicarbonyls, Strecker degradation and
+  melanoidins that make up browning are not template applications.
+  `tests/test_maillard.py` also pins a failure mode no validator catches: a
+  template that maps a reactant atom and omits it from the products
+  truncates the molecule, and atoms going missing is only a warning.
 - **`n_methylation`.** Methylation of a primary or secondary amine by a methyl
   halide, shipped in `standard_templates()`. Amide nitrogens are excluded in
   the SMARTS. It stops at one methyl; the real reaction over-alkylates to the
