@@ -1,0 +1,155 @@
+"""The shipped template library, and the reactions recorded against it.
+
+The package used to ship no templates: they all lived in test modules, so
+using the engine meant importing from `tests/` or writing your own. These
+tests cover the library that replaced that, and the most important one is
+`test_every_known_reaction_still_reproduces` -- it replays every recorded
+reaction, so the catalogue is checked rather than merely asserted.
+"""
+import pytest
+
+pytest.importorskip("rdkit")
+
+from chemtrans import ChemTransEngine, ReactionTemplate, explore
+from chemtrans.library import (
+    KNOWN_REACTIONS, KnownReaction, default_engine, known_molecules,
+    reactions_for, standard_templates,
+)
+
+
+def test_the_library_is_not_empty_and_loads():
+    templates = standard_templates()
+    assert len(templates) >= 15
+    assert all(isinstance(t, ReactionTemplate) for t in templates)
+    assert len(default_engine().templates) == len(templates)
+
+
+def test_every_template_registers():
+    """Registration parses the SMARTS, so this proves every shipped
+    template is at least well-formed."""
+    for template in standard_templates():
+        ChemTransEngine([template])          # raises if unparseable
+
+
+# ==========================================================================
+# The catalogue checks itself
+# ==========================================================================
+
+@pytest.mark.parametrize(
+    "reaction", KNOWN_REACTIONS,
+    ids=[f"{r.template_name}:{'+'.join(r.reactants)}" for r in KNOWN_REACTIONS])
+def test_every_known_reaction_still_reproduces(reaction: KnownReaction):
+    """Replay the catalogue. A template that stops working, or starts
+    producing something else, fails here rather than leaving a stale
+    record in the library."""
+    by_name = {t.name: t for t in standard_templates()}
+    assert reaction.template_name in by_name, "records a template we do not ship"
+    engine = ChemTransEngine([by_name[reaction.template_name]])
+
+    predictions = engine.predict(list(reaction.reactants), top_k=20)
+    assert predictions, f"{reaction.template_name} no longer fires"
+    produced = {tuple(sorted(m.canonical_smiles for m in p.products))
+                for p in predictions}
+    assert tuple(sorted(reaction.products)) in produced
+
+
+@pytest.mark.parametrize(
+    "reaction", KNOWN_REACTIONS,
+    ids=[f"{r.template_name}:{'+'.join(r.reactants)}" for r in KNOWN_REACTIONS])
+def test_every_known_reaction_validates(reaction: KnownReaction):
+    """And balances. The one deliberate exception is recorded in its own
+    note: oxidation with the oxidant left out loses two hydrogens, which
+    validation reports as a warning rather than an error."""
+    by_name = {t.name: t for t in standard_templates()}
+    engine = ChemTransEngine([by_name[reaction.template_name]])
+    wanted = tuple(sorted(reaction.products))
+    for prediction in engine.predict(list(reaction.reactants), top_k=20):
+        if tuple(sorted(m.canonical_smiles for m in prediction.products)) == wanted:
+            assert prediction.validation.valid
+            return
+    pytest.fail("recorded products were not produced")
+
+
+def test_the_self_reactions_are_in_the_catalogue():
+    """The two findings a pairwise scan misses, and the reason the
+    enumeration allows a molecule to react with another copy of itself."""
+    recorded = {(r.template_name, r.reactants) for r in KNOWN_REACTIONS}
+    assert ("fischer_esterification", ("CC(=O)O", "CC(=O)O")) in recorded
+    assert ("diels_alder", ("C=CC=C", "C=CC=C")) in recorded
+
+
+def test_reactions_for_selects_by_template():
+    assert all(r.template_name == "diels_alder"
+               for r in reactions_for("diels_alder"))
+    assert reactions_for("no_such_template") == []
+
+
+# ==========================================================================
+# What the library deliberately leaves out
+# ==========================================================================
+
+def test_no_two_templates_share_a_reaction_smarts():
+    """Duplicate SMARTS would report every finding twice. Peptide bond
+    formation was dropped for exactly this reason: a peptide bond is an
+    amide bond, and the graph edit is byte-identical to
+    amide_formation."""
+    smarts = [t.reaction_smarts for t in standard_templates()]
+    assert len(smarts) == len(set(smarts))
+    names = {t.name for t in standard_templates()}
+    assert "amide_formation" in names
+    assert "peptide_bond_formation" not in names
+
+
+def test_the_template_that_invents_hydrogen_is_not_shipped():
+    """`ketone_reduction_implicit_hydride` reduces a ketone with no
+    reductant, creating two hydrogens from nothing. It is kept in
+    tests/test_known_reactions.py as a worked example of what the mass
+    balance check catches, and it stays out of the library."""
+    names = {t.name for t in standard_templates()}
+    assert "ketone_reduction_implicit_hydride" not in names
+    assert "ketone_reduction" in names        # the sound version ships
+
+
+def test_standard_templates_hands_out_a_fresh_list():
+    """ReactionTemplate is mutable, so a shared sequence would let one
+    caller's edit reach every other."""
+    first, second = standard_templates(), standard_templates()
+    assert first is not second
+    first.pop()
+    assert len(standard_templates()) == len(second)
+
+
+# ==========================================================================
+# Feeding discovery
+# ==========================================================================
+
+def test_known_molecules_covers_the_catalogue():
+    molecules = known_molecules()
+    assert len(molecules) == len(set(molecules))      # deduplicated
+    for reaction in KNOWN_REACTIONS:
+        for smiles in reaction.reactants + reaction.products:
+            assert smiles in molecules
+
+
+def test_the_catalogue_suppresses_novelty_in_discovery():
+    """The point of recording findings: a second run over the same shelf
+    reports them as already catalogued rather than as discoveries."""
+    shelf = ["CC(=O)O", "CCO"]
+    fresh = explore(default_engine(), shelf, max_reactants=2)
+    assert any(d.novel for d in fresh)
+
+    against_catalogue = explore(default_engine(), shelf, max_reactants=2,
+                                known=known_molecules())
+    assert against_catalogue                       # still found
+    assert not any(d.novel for d in against_catalogue)
+    assert explore(default_engine(), shelf, max_reactants=2,
+                   known=known_molecules(), novel_only=True) == []
+
+
+def test_the_library_runs_discovery_out_of_the_box():
+    """What it is for: no test module import, no hand-written template."""
+    found = explore(default_engine(), ["CC(=O)O", "CCO", "CN"],
+                    max_reactants=2)
+    assert len(found) >= 3
+    products = {m.canonical_smiles for d in found for m in d.products}
+    assert "CCOC(C)=O" in products                 # ethyl acetate

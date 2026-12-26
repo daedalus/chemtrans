@@ -191,6 +191,50 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## The template library
+
+The package ships a curated template library. Until recently it shipped none
+at all -- every template lived in a test module, so using the engine meant
+importing from `tests/` or writing your own:
+
+```python
+from chemtrans import default_engine, explore, known_molecules
+
+engine = default_engine()                    # 17 templates, exercised by the suite
+explore(engine, ["CC(=O)O", "CCO", "CN"], max_reactants=2)
+```
+
+`KNOWN_REACTIONS` is the other half. Each entry records a reaction the
+library produces, together with the template that produces it, and the suite
+**replays every one of them**: a template that stops working, or starts
+producing something else, fails the build rather than leaving a stale record
+behind. Several entries were found by running `explore` over a shelf of
+reagents rather than written by hand -- including the two self-reactions,
+acetic anhydride and the butadiene dimerization to 4-vinylcyclohexene, which
+a person enumerating pairs tends to skip because reacting a molecule with
+another copy of itself does not occur to them.
+
+Recording findings also sharpens the novelty flag. Re-running the shelf
+above against the catalogue leaves 2 of 19 results marked novel, and both
+are cases a curator should look at: an imine template firing on a carboxylic
+acid, where the real reaction gives an amide, and a Markovnikov hydration of
+butadiene. That is not cleverness on the library's part -- it is what
+happens when the verified findings are catalogued and the doubtful ones are
+not.
+
+Two deliberate omissions, both pinned as tests. `ketone_reduction_implicit_hydride`
+reduces a ketone with no reductant and invents two hydrogens; it stays in the
+test suite as a worked example of what the mass balance check catches.
+`peptide_bond_formation` was byte-identical to `amide_formation` -- a peptide
+bond *is* an amide bond -- so it reported every finding twice and only the
+general template ships.
+
+**What a known reaction is not.** These are template applications that
+balance and sanitize, curated by hand for chemical sense. They are not
+evidence that a reaction runs under any conditions; the library carries no
+conditions, yields or rates, and `confidence` is a number the template author
+chose. A reaction absent from the catalogue means nobody added it.
+
 ## Reaction discovery
 
 `chemtrans/discovery.py` answers the question the rest of the API does not.
@@ -203,7 +247,7 @@ combinations and applying the library to each. It is forward search where
 ```python
 from chemtrans import ChemTransEngine, explore, summarize
 
-engine = ChemTransEngine([esterification, imine_formation])
+engine = default_engine()        # or ChemTransEngine([...]) with your own
 found = explore(engine, ["CC(=O)O", "CCO"], max_reactants=2)
 summarize(found)["products"]       # ['CC(=O)OC(C)=O', 'CCOC(C)=O', 'O', ...]
 ```
