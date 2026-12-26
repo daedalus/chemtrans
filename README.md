@@ -826,6 +826,10 @@ an answer to "is there anything here?" that stopped early without saying so
 would be worse than no answer. They are counted separately, because they are
 different enumerations, and the message says which one is over its budget.
 
+`FINDINGS.md` is the ledger of what running this module has actually turned
+up -- the over-match bugs, what was fixed, what is wrong on purpose, and the
+counts each shelf gives -- and is updated per run.
+
 **What discovery means here.** Every result is a template application, which is
 a graph-level hypothesis and nothing more. Enumerating hypotheses
 systematically is not discovering chemistry, and `novel` means only "absent
