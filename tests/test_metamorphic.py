@@ -88,3 +88,33 @@ def test_a_raising_mutator_is_reported_as_a_failure():
 
 def _raise():
     return 1 / 0
+
+
+def test_triage_stability_notices_a_missing_tie_break(monkeypatch):
+    """`triage` breaks ties on confidence and then the deduplication key. Take
+    the tie-break away and the order follows whatever order the findings
+    arrived in, which the property must say.
+
+    The planted defect is the real ranking reordered to match its input and
+    then sorted by score alone: Python's sort is stable, so equal scores keep
+    the input order. Several seeds, because a run whose findings all score
+    differently has no tie to break.
+    """
+    import tools.fuzzkit.mutators as mutators
+    from chemtrans import triage as real_triage
+
+    def score_only(discoveries, **kwargs):
+        ranked = {t.discovery.key: t for t in real_triage(discoveries, **kwargs)}
+        in_input_order = [ranked[d.key] for d in discoveries
+                          if d.key in ranked]
+        in_input_order.sort(key=lambda t: t.score, reverse=True)
+        return in_input_order
+
+    monkeypatch.setattr(mutators, "triage", score_only)
+
+    noticed = [
+        seed for seed in range(40)
+        if ALL_MUTATORS["triage_is_a_stable_order_over_findings"](
+            random.Random(seed))()
+    ]
+    assert noticed, "an unstable reading order went unnoticed by every seed"

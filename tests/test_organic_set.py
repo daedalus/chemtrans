@@ -6,13 +6,15 @@ validation of each shipped template are already checked there. This file
 covers what a replay cannot express:
 
   - the retro-aldol, which is the only reverse disconnection in the library
-    that carries every atom back;
+    that carries every atom back. The aldol itself ships in
+    `library.group("basic_chemistry")` rather than in the organic set, so
+    these reach for it by name;
   - where a template fires and should not, which is a property of the SMARTS
     rather than of any one recorded reaction;
   - the two deliberate imbalances, and what validation says about them.
 
-The templates these tests reach for are the second organic batch --
-`grignard_addition` through `decarboxylation` -- but nothing here is
+The templates these tests reach for are mostly the second organic batch --
+`aldehyde_oxidation` through `decarboxylation` -- but nothing here is
 specific to when they were added.
 """
 import pytest
@@ -69,22 +71,21 @@ def test_the_retro_aldol_is_the_forward_reaction_run_backwards():
 # --------------------------------------------------------------------------
 
 def test_regression_the_aldol_does_not_fire_on_carboxylic_acids():
-    """Acetic acid has a methyl next to a C=O, so a naive `[CH3][C]=[O]`
-    matched it and the aldol fired on acetic acid with itself to give a
-    geminal diol -- which `explore` duly reported as a discovery. The
-    carbonyl carbon is now written as what it is not: an acid, ester or
-    amide carbon.
+    """`[C:4]=[O:5]` matched acetic acid's carboxyl, so the aldol fired on
+    acetaldehyde with acetic acid and gave a geminal diol -- which `explore`
+    duly reported as a discovery. The electrophile is now written as what it
+    is not: an acid, ester or amide carbon.
 
-    The control is in the same test: the aldehyde and the ketone still
-    match. A pattern that rejected everything would satisfy the first half
-    alone.
+    The control is in the same test: an aldehyde and a ketone electrophile
+    still react. A pattern that rejected everything would satisfy the first
+    half alone.
     """
-    assert products_of("aldol_addition", ["CC(=O)O", "CC(=O)O"]) == []
-    assert products_of("aldol_addition", ["CC(=O)OC", "CC(=O)OC"]) == []
-    assert products_of("aldol_addition", ["CC(=O)N", "CC(=O)N"]) == []
+    assert products_of("aldol_addition", ["CC=O", "CC(=O)O"]) == []
+    assert products_of("aldol_addition", ["CC=O", "CC(=O)OC"]) == []
+    assert products_of("aldol_addition", ["CC=O", "CC(=O)N"]) == []
 
     assert ["CC(O)CC=O"] in products_of("aldol_addition", ["CC=O", "CC=O"])
-    assert products_of("aldol_addition", ["CC(C)=O", "CC(C)=O"])
+    assert products_of("aldol_addition", ["CC=O", "CC(C)=O"])
 
 
 def test_regression_the_aldehyde_oxidation_does_not_fire_on_formic_acid():
@@ -93,20 +94,6 @@ def test_regression_the_aldehyde_oxidation_does_not_fire_on_formic_acid():
     template is for. Acetaldehyde, the control, still oxidises."""
     assert products_of("aldehyde_oxidation", ["OC=O", "O"]) == []
     assert products_of("aldehyde_oxidation", ["CC=O", "O"]) == [["CC(=O)O"]]
-
-
-def test_the_snar_template_fires_on_an_unactivated_ring():
-    """Fluorobenzene does not undergo SNAr: without electron-withdrawing
-    groups the Meisenheimer intermediate has nothing to stabilise it. The
-    template cannot ask for activation, so it fires anyway, and the notes
-    say so.
-
-    Recorded as the limitation it is. If the template is ever tightened to
-    require a nitro group, this test should be updated rather than deleted.
-    """
-    assert products_of("snar_methoxylation", ["Fc1ccccc1", "CO"]) == \
-        [["COc1ccccc1", "F"]]
-    assert "unactivated" in library.template("snar_methoxylation").notes
 
 
 def test_aromatic_substitution_offers_every_free_position():
@@ -181,7 +168,7 @@ def test_the_grignard_stops_at_the_alkoxide():
     """Same reasoning from the other direction: the alcohol needs a proton
     the reaction has not been given, so the template stops where the
     chemistry does, at the magnesium alkoxide."""
-    products = products_of("grignard_addition", ["CC=O", "C[Mg]Br"])
+    products = products_of("grignard_addition", ["C[Mg]Br", "CC=O"])
     assert products == [["CC(C)[O][Mg][Br]"]]
     assert "CC(C)O" not in products[0]
 
@@ -205,4 +192,4 @@ def test_the_default_engine_still_loads_every_shipped_template():
     """The organic set grew; `default_engine()` is still exactly it."""
     assert {t.name for t in default_engine().templates} == \
         {t.name for t in standard_templates()}
-    assert len(standard_templates()) >= 30
+    assert len(standard_templates()) >= 33

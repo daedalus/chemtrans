@@ -4,15 +4,37 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Coordination chemistry
+
+- **Chelate rings are constructed, not perceived.** `FastFindRings` returns a
+  cycle basis rather than a smallest set, and which cycles it returns depends
+  on atom order, so a ligand binding one centre through many donors came back
+  as macrocycles: the octadentate actinide chelator 3,4,3-LI(1,2-HOPO) on
+  Zr(IV) reported rings of 9, 20, 21 and 29 atoms beside a single correct 5,
+  and a different set again when the same complex was written another way.
+  `chemtrans/chelation.py` now builds each ring from the shortest ligand path
+  between two donors on one centre, keeping it when no third donor lies on
+  that path and the ring is within `MAX_CHELATE_RING_SIZE`. HOPO 14-1 reports
+  its four five-membered rings; ethylenediamine on nickel still reports its
+  one.
+- **`ligand_denticity`.** How many donors *one ligand* binds through, which
+  `denticity` cannot express: it counts bonds arriving at a centre, so one
+  octadentate ligand and eight monodentate ones both read as eight. The
+  distinction is the whole subject of a chelator.
+- **Affinity is now named as absent.** `ChelationReport.limitations` says that
+  denticity is a count and not a stability constant, and that a grip through a
+  macrocycle larger than the cap would be missed.
 ### Chemistry
 
-- **Sixteen more organic templates** in `standard_templates()`, taking it
-  from 17 to 33: Grignard addition, Wittig olefination, aldol addition (with
-  the retro-aldol as its reverse), conjugate addition, epoxidation, alkyne
-  semihydrogenation, amide and nitrile hydrolysis, aldehyde oxidation, SNAr,
-  Friedel-Crafts alkylation, aromatic bromination, nitration, sulfonation,
-  the Cannizzaro reaction and decarboxylation. Each has a `KNOWN_REACTIONS`
-  entry the suite replays.
+- **Twelve more organic templates** in `standard_templates()`, taking it
+  from 21 to 33: Wittig olefination, conjugate addition, epoxidation, alkyne
+  semihydrogenation, amide and nitrile hydrolysis, aldehyde oxidation,
+  Friedel-Crafts alkylation, aromatic bromination, sulfonation, the
+  Cannizzaro reaction and decarboxylation. Each has a `KNOWN_REACTIONS` entry
+  the suite replays. Aldol and Grignard addition were written here too and
+  dropped on the merge: `basic_chemistry` already ships both, and one name
+  means one template. The retro-aldol written for the dropped version is now
+  that family template's `reverse_smarts`.
 - **Four more reaction families.** `cumene_process` (benzene and propene to
   phenol and acetone), `solvay_process` (soda ash from brine and limestone,
   ammonia recovered), `chlor_alkali` (brine electrolysis, and the bleach a
@@ -35,16 +57,71 @@ Notable changes, newest first. Dates are UTC.
   the way to a shipped template: a Grignard run on to the alcohol (invents
   the workup's proton), a conjugate addition that drops the nucleophile's
   charge, and a displacement leaving two electrons unaccounted for.
-- **`carbonyl_templates_skip_acid_derivatives`**, a fifth regression mutator.
-  The first `aldol_addition` matched any `[CH3][C]=[O]`, so it fired on
-  acetic acid with itself and `explore` reported the geminal diol as a
-  discovery; the carbonyl patterns now exclude acid, ester and amide
-  carbons.
+- **`carbonyl_templates_skip_acid_derivatives`**, a sixth regression mutator.
+  `aldol_addition`'s electrophile matched any `[C]=[O]`, acetic acid's
+  carboxyl included, so the aldol gave a geminal diol that `explore`
+  reported as a discovery; the carbonyl patterns now exclude acid, ester and
+  amide carbons.
 - The optional RDKit import is taken from `chemistry.py` rather than
   repeated per module, which removes three entries from the mypy baseline.
 
 ### Library
 
+- **`basic_chemistry` family.** Twelve introductory templates, the one
+  family that is general rather than specific: general chemistry (methane
+  combustion, silver chloride precipitation, zinc with hydrochloric acid,
+  carbonate acidification, H+ with OH-), Bronsted base chemistry (alkoxide,
+  E2) and the core organic transformations `standard_templates()` lacked
+  (aldol addition, Grignard addition, aromatic nitration, SNAr, carboxylic
+  acid reduction). Enolate formation belongs in the Bronsted part and is
+  left out because it ships in `standard_templates()`. Seven are net ionic
+  equations, so they conserve the reactants' charge rather than zero, and
+  are kept out of the default engine because they fire on bare ions. Two new
+  decoys came out of writing it -- a combustion short an O2, and a
+  deprotonation with no base.
+- **`active_ester_aminolysis`.** An N-hydroxy ester plus an amine, with the
+  activation written out instead of assumed, and reversible for
+  retrosynthesis. Four applications over spermine assemble 3,4,3-LI(1,2-HOPO),
+  C34H38N8O12, atom for atom. The reverse SMARTS run forwards conjures the
+  succinimidyl group out of the amide, so it also ships as the
+  `amide_activation_run_forwards` decoy.
+- **`ozone` family.** Seven templates: the Chapman cycle (O + O2 -> O3, its
+  photolysis, and the recombination that closes it), the NOx pair that
+  destroys ozone catalytically, and ozonolysis in two steps -- the
+  1,2,4-trioxolane, then reductive cleavage with Me2S to the two carbonyls.
+  Reached by `library.group("ozone")`, not in `standard_templates()`. The
+  photon, the third body M, the Criegee intermediates and the catalytic
+  turnover are all outside a graph edit; `tests/test_ozone.py` pins each gap.
+  Two new decoys come with it, both mistakes made on the way: an ozonolysis
+  that drops one of ozone's charges and carries the other into a carbonyl
+  (caught on charge), and a photolysis whose oxygen atom RDKit hydrogenates
+  into water (caught on mass balance).
+- **`maillard` family.** The two Maillard steps that are single graph edits:
+  the aldose/amine Schiff base and the Amadori rearrangement. Both require a
+  reducing sugar's alpha-hydroxy carbon, so they are narrower than
+  `imine_formation` rather than a rename of it. The family stops at the
+  Amadori product; the fragmentation, dicarbonyls, Strecker degradation and
+  melanoidins that make up browning are not template applications.
+  `tests/test_maillard.py` also pins a failure mode no validator catches: a
+  template that maps a reactant atom and omits it from the products
+  truncates the molecule, and atoms going missing is only a warning.
+- **`n_methylation`.** Methylation of a primary or secondary amine by a methyl
+  halide, shipped in `standard_templates()`. Amide nitrogens are excluded in
+  the SMARTS. It stops at one methyl; the real reaction over-alkylates to the
+  quaternary ammonium salt, and the biological methyl donor is SAM, not a
+  methyl halide.
+- **Two templates mined out of the test suite.** `enolate_formation` (the
+  carbanion drawing, which the resonance tests needed) and
+  `aldose_ketose_isomerization` (glucose to fructose, confirmed against
+  RDKit) ship in `standard_templates()` with a `KNOWN_REACTIONS` entry each.
+  Nine test modules restated a shipped template or decoy verbatim instead of
+  importing it; they now import it.
+- **A decoy that fails before validation.** `glucose_isomerase_attempt`, from
+  `tests/test_diagnostics.py`, builds a five-valent carbon: RDKit refuses the
+  product, so `predict` returns nothing and no validator check ever runs.
+  `Decoy` carries a `stage` for this, and `tests/test_decoys.py` asks about
+  such a decoy through `diagnose`. Its control is the sound isomerization,
+  which is the same edit on the same glucose.
 - **Reaction families.** The 34 process and biochemistry templates that lived
   in test modules -- Haber-Bosch, the contact process, Fischer-Tropsch,
   Birkeland-Eyde, the Krebs cycle, nitrogenase, electrolysis, metal catalysis
@@ -76,7 +153,7 @@ Notable changes, newest first. Dates are UTC.
   different names), now registered with the check that rejects each and the
   input that exposes it. `tests/test_decoys.py` asserts every one is still
   caught and runs the sound version through the same check first.
-- **`tools/fuzzkit`.** Seven metamorphic properties and five regression
+- **`tools/fuzzkit`.** Eight metamorphic properties and six regression
   mutators, with `tools/fuzz.py --replay mutator:seed` to rebuild any case.
   `tests/test_metamorphic.py` pins a seeded slice for CI, including a
   planted-defect control.

@@ -14,6 +14,7 @@ import random
 from collections.abc import Callable
 
 from chemtrans import ChemTransEngine, ReactionTemplate, library
+from chemtrans.chelation import MAX_CHELATE_RING_SIZE, analyze_chelation
 from chemtrans.chemistry import parse_molecule
 
 from .corpus import CORPUS, molecules
@@ -164,8 +165,10 @@ def carbonyl_templates_skip_acid_derivatives(rng: random.Random) -> Check:
     sound = {"aldol_addition": ["CC=O", "CC=O"],
              "aldehyde_oxidation": ["CC=O", "O"],
              "cannizzaro": ["O=Cc1ccccc1", "O=Cc1ccccc1", "[OH-]"]}[name]
-    tail = sound[1:] if name != "aldol_addition" else [derivative]
-    broken = [derivative, *tail]
+    # The aldol's enol partner must be an aldehyde either way, so the acid
+    # derivative goes in as the electrophile; the other two take it first.
+    broken = (["CC=O", derivative] if name == "aldol_addition"
+              else [derivative, *sound[1:]])
     assert len(broken) == len(sound) == arity
 
     def check() -> str | None:
@@ -178,10 +181,63 @@ def carbonyl_templates_skip_acid_derivatives(rng: random.Random) -> Check:
     return check
 
 
+def polydentate_chelate_rings_are_the_small_ones(rng: random.Random) -> Check:
+    """`FastFindRings` returned a cycle basis, not a smallest set, so a
+    ligand binding one metal through many donors came back as macrocycles:
+    HOPO 14-1 on Zr gave rings of up to 29 atoms where it forms four of
+    five.
+
+    The shape: a chain of donors all bound to one centre forms one ring per
+    neighbouring pair, each the length of one spacer plus three, whatever
+    the metal, however long the chain, and whichever atom order the complex
+    happens to be written in. Both halves have failed: the first version of
+    the fix kept only rings closing through an uncovered bond, which lost
+    the middle ring of any chain of four or more donors.
+    """
+    from rdkit import Chem
+
+    donors = rng.randint(2, 6)
+    spacer = rng.randint(2, 3)        # five- and six-membered chelate rings
+    metal = rng.choice(["Ni", "Cu", "Zn", "Zr", "Gd", "Fe"])
+    ligand = Chem.MolFromSmiles(("N" + "C" * spacer) * (donors - 1) + "N")
+    editable = Chem.RWMol(ligand)
+    centre = editable.AddAtom(Chem.Atom(metal))
+    for atom in ligand.GetAtoms():
+        if atom.GetSymbol() == "N":
+            editable.AddBond(atom.GetIdx(), centre, Chem.BondType.DATIVE)
+    complexed = editable.GetMol()
+    Chem.SanitizeMol(complexed)
+    smiles = Chem.MolToSmiles(complexed)
+    expected = [spacer + 3] * (donors - 1)
+
+    def check() -> str | None:
+        report = analyze_chelation(smiles)
+        sizes = sorted(r.size for r in report.chelate_rings)
+        if sizes != expected:
+            return (f"{donors} donors on {metal} over {spacer}-atom spacers: "
+                    f"rings {sizes}, expected {expected} ({smiles})")
+        if any(size > MAX_CHELATE_RING_SIZE for size in sizes):
+            return f"a ring past the cap was reported for {smiles}"
+        if [x.denticity for x in report.ligands] != [donors]:
+            return (f"{smiles} is one ligand of denticity {donors}, reported "
+                    f"as {[x.denticity for x in report.ligands]}")
+        # The same complex written in another atom order is the same complex.
+        shuffled = Chem.MolToSmiles(Chem.MolFromSmiles(smiles),
+                                    canonical=False, doRandom=True)
+        reordered = sorted(r.size for r in analyze_chelation(shuffled).chelate_rings)
+        if reordered != sizes:
+            return (f"atom order changed the ring set: {sizes} as {smiles}, "
+                    f"{reordered} as {shuffled}")
+        return None
+
+    return check
+
+
 REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "multi_molecule_reverse_arity": multi_molecule_reverse_arity,
     "no_op_templates_are_discarded": no_op_templates_are_discarded,
     "mass_balance_is_checked": mass_balance_is_checked,
     "reactant_count_is_checked_before_matching": reactant_count_is_checked_before_matching,
+    "polydentate_chelate_rings_are_the_small_ones": polydentate_chelate_rings_are_the_small_ones,
     "carbonyl_templates_skip_acid_derivatives": carbonyl_templates_skip_acid_derivatives,
 }

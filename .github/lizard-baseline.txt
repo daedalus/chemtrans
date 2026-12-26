@@ -1,6 +1,5 @@
 chemtrans/catalysis.py analyze_cycle
 chemtrans/catalysis.py turn_over
-chemtrans/chelation.py analyze_chelation
 chemtrans/chemistry.py validate_molecules
 chemtrans/conditions.py one_pot
 chemtrans/discovery.py explore

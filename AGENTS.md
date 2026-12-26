@@ -177,6 +177,7 @@ if a change makes it untrue, the change is wrong, not the section.
 | `python tools/fuzz.py [--cases N] [--seed N] [--only M] [--replay M:SEED]` | Fuzz campaign |
 | `python tools/spec_coverage.py [--strict]` | What is formally modelled |
 | `chemtrans parse CCO c1ccccc1` | CLI smoke check |
+| `chemtrans explore "CC(=O)O" CCO [--json]` | Explore a shelf and print the triage report |
 | `cd specs && java -cp tla2tools.jar tlc2.TLC -config X.cfg MCRetrosynthesis` | Model-check |
 
 ## Layout

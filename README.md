@@ -144,15 +144,25 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: eight templates curated to be **wrong**, each recorded with the check
-that rejects it and the input that exposes it -- four whose electrons cannot
-be written (three half-reactions and a displacement that balances neither
-side), two reductions with no reductant, a Grignard that invents the proton
-of its own workup, and a conjugate addition that drops the nucleophile's
-charge.
-`tests/test_decoys.py` asserts every one is still caught, and runs the sound
-version of the same reaction through the same check first. A decoy is never in
-`standard_templates()`.
+half: fourteen templates curated to be **wrong**, each recorded with the check
+that rejects it, the input that exposes it, and the stage it fails at -- three
+half-reactions whose electrons cannot be written, two reductions with no
+reductant, an amide activation run forwards, a combustion short an O2 whose
+water is conjured, a deprotonation with no base, an ozonolysis that drops one
+of ozone's charges and carries the other into a carbonyl, a photolysis that
+lets RDKit hydrogenate the oxygen atom it releases, and an aldose-to-ketose
+isomerization that builds a five-valent carbon, a Grignard that invents
+the proton of its own workup, a conjugate addition that drops the
+nucleophile's charge, and a displacement that balances neither side. `tests/test_decoys.py` asserts
+every one is still caught, and runs the sound version of the same reaction
+through the same check first. A decoy is never in `standard_templates()`, and
+the two counts in this paragraph are checked against the registry.
+
+The last one fails differently from the rest, which is why it is there. The
+other thirteen produce a well-formed product set and are rejected by a validator;
+that one is refused by RDKit before validation runs, so `predict` returns
+nothing at all and only `diagnose` separates it from a template that matched
+nothing. Its `stage` says so, and the test asks about it through `diagnose`.
 
 A validator never seen failing is not known to work.
 
@@ -469,38 +479,64 @@ report.chelate_rings[0].size        # 5
 report.chelate_rings[0].donor_symbols   # ('N', 'N')
 ```
 
-The fix turned out smaller than expected. RDKit can see the ring: the ring
-finder that runs during sanitization leaves dative bonds out, while
-`FastFindRings` counts them. Calling that explicitly on a copy is the whole
-of it. An earlier version of this module also rewrote coordinate bonds as
-single bonds first, on the assumption they had to be disguised as ordinary
-ones -- they do not, and reverting that step broke no test, which is how
-the dead code was found. The copy is still needed, since `FastFindRings`
-writes its findings into the molecule it is handed.
+`FastFindRings` does count dative bonds, where the ring finder run during
+sanitization does not, and an earlier version of this module used it. It
+returns a cycle basis rather than a smallest set, and which cycles it picks
+depends on atom order: on an octadentate ligand -- the four-armed actinide
+chelator 3,4,3-LI(1,2-HOPO), trialled as HOPO 14-1 -- it reported rings of
+9, 20, 21 and 29 atoms beside a single correct 5, and a different set again
+for the same complex written another way.
+
+So the rings are constructed from the coordinate bonds instead of being
+perceived. For two donors on one centre the chelate ring is the shortest
+path between them through the ligand, plus the centre, and it is reported
+when no third donor lies on that path and the ring is no larger than
+`MAX_CHELATE_RING_SIZE` (8). Both tests are needed: the first keeps the
+outer nitrogens of a linear tetraamine from claiming a ring that runs
+through the two between them, and the second separates a chelate ring from
+the ligand's own backbone.
 
 `covalent_ring_count` is reported alongside, so the difference between it
 and the rings found is exactly what counting dative bonds bought.
-`denticity` counts donors at a centre, and is deliberately a property of the
-centre rather than of one ligand: two monodentate ligands and one bidentate
-ligand both give two, and the ring is what distinguishes them.
 
-**Three things it does not do.**
+```python
+from chemtrans import ligand_denticity
+
+binding = ligand_denticity(hopo_on_zirconium)
+len(binding)                        # 1  -- one ligand, not eight
+binding[0].denticity                # 8
+binding[0].acceptor_symbol          # 'Zr'
+```
+
+`denticity` counts donors at a centre and is deliberately a property of the
+centre: two monodentate ligands and one bidentate ligand both give two.
+`ligand_denticity` is the other question, and the one a chelator is
+described by -- how many donors *one ligand* binds through -- which the
+centre count cannot express.
+
+**Four things it does not do.**
 
 - **It does not give you the chelate effect.** Why a bidentate ligand binds
   orders of magnitude more tightly than two monodentate ones is largely
   entropic -- one ligand displacing two raises the particle count -- and
   that is thermodynamics, not topology. Nothing in this package computes it,
   and `thermo.py` has no data for complexes.
+- **It does not give you affinity.** Denticity is a count of donor atoms. A
+  decorporation agent is chosen on holding Pu(IV) more tightly than the
+  Fe(III) and Zn(II) it must leave alone, and no stability constant,
+  selectivity or pH dependence is represented anywhere here.
 - **Coordination has to be drawn.** A complex written as separate ions has
   no metal-ligand bonds and therefore no ring, and no amount of perception
   will supply one.
-- **Rings come from `FastFindRings`**, a quick ring finder rather than a
-  symmetrized smallest-set: the count is reliable, the particular rings
-  chosen for a fused system need not be.
+- **A macrocyclic grip would be missed.** Loops larger than
+  `MAX_CHELATE_RING_SIZE` through the metal are treated as the ligand's
+  framework, which is what a twenty-atom loop across two arms of a
+  polydentate ligand is. A ligand that genuinely binds through a macrocycle
+  is the case that cut gets wrong.
 
-An unusual ring size is remarked on, not rejected. Five- and six-membered
-chelates are what forms in practice, but a seven-membered one is a fact
-about the structure rather than an error.
+Within that cap an unusual ring size is remarked on, not rejected. Five- and
+six-membered chelates are what forms in practice, but a seven-membered one
+is a fact about the structure rather than an error.
 
 ## Resonance forms
 
@@ -574,19 +610,36 @@ acetic anhydride and the butadiene dimerization to 4-vinylcyclohexene, which
 a person enumerating pairs tends to skip because reacting a molecule with
 another copy of itself does not occur to them.
 
-Recording findings also sharpens the novelty flag. Re-running the shelf
-above against the catalogue leaves 1 of 6 results marked novel, and it is a
-case a curator should look at: an imine template firing on a carboxylic
-acid, where the real reaction gives an amide. That is not cleverness on the
-library's part -- it is what happens when the verified findings are
-catalogued and the doubtful ones are not.
+Recording findings also sharpens the novelty flag. Re-running the shelf above
+against the catalogue leaves 1 of 6 results marked novel, and it is a case a
+curator should look at: an imine template firing on a carboxylic acid, where
+the real reaction gives an amide. That is not cleverness on the library's part
+-- it is what happens when the verified findings are catalogued and the
+doubtful ones are not.
+
+`active_ester_aminolysis` is the newest entry and the one with a target
+behind it: an N-hydroxy ester plus an amine, which is how a polyamine is
+acylated arm by arm where direct condensation with the acid would not go.
+Run four times over spermine it assembles 3,4,3-LI(1,2-HOPO) -- the oral
+actinide chelator trialled as HOPO 14-1 -- atom for atom, and its reverse
+SMARTS disconnects the same bond. `tests/test_hopo_chelator.py` carries that
+route end to end, along with what it leaves out: the real synthesis protects
+the hydroxypyridinone oxygens as benzyl ethers, and no protecting group has
+any representation here.
 
 Two deliberate omissions, both pinned as tests. `ketone_reduction_implicit_hydride`
-reduces a ketone with no reductant and invents two hydrogens; it stays in the
-test suite as a worked example of what the mass balance check catches.
+reduces a ketone with no reductant and invents two hydrogens; it stays in
+`library.DECOYS` as a worked example of what the mass balance check catches.
 `peptide_bond_formation` was byte-identical to `amide_formation` -- a peptide
 bond *is* an amide bond -- so it reported every finding twice and only the
-general template ships.
+general template ships. `tests/test_library.py` pins both.
+
+Two templates arrived the other way round, having been written in a test
+module and left there: `enolate_formation`, which the resonance tests needed
+because it emits the carbanion drawing of an anion the catalogue records as
+the alkoxide, and `aldose_ketose_isomerization`, glucose to fructose, which
+was only present as the broken version in `tests/test_diagnostics.py`. The
+broken version is now a decoy and the sound one ships.
 
 **What a known reaction is not.** These are template applications that
 balance and sanitize, curated by hand for chemical sense. They are not
@@ -598,16 +651,16 @@ chose. A reaction absent from the catalogue means nobody added it.
 
 The organic set is what `default_engine()` loads and what `explore` sweeps
 with. The process and biochemistry templates -- Haber-Bosch, the contact
-process, Fischer-Tropsch, Birkeland-Eyde, the Krebs cycle, nitrogenase,
-water electrolysis, metal catalysis and chelation, the enzyme steps -- used
-to live inside the test file that exercised each, so a caller could not
-reach them without importing from `tests/`. They now ship as named families,
-alongside four more: the **cumene process** (benzene and propene to phenol
-and acetone, the route almost all phenol comes by), the **Solvay process**
-(soda ash from brine and limestone, ammonia recovered), **chlor-alkali**
-(electrolysis of brine, and the bleach a leaking membrane makes instead),
-and **metal displacement** (the activity series, written as net ionic
-equations):
+process, Fischer-Tropsch, Birkeland-Eyde, ozone, the Krebs cycle,
+nitrogenase, water electrolysis, metal catalysis and chelation, the enzyme
+steps -- used to live inside the test file that exercised each, so a caller
+could not reach them without importing from `tests/`. They now ship as named
+families, alongside four more: the **cumene process** (benzene and propene
+to phenol and acetone, the route almost all phenol comes by), the **Solvay
+process** (soda ash from brine and limestone, ammonia recovered),
+**chlor-alkali** (electrolysis of brine, and the bleach a leaking membrane
+makes instead), and **metal displacement** (the activity series, written as
+net ionic equations):
 
 ```python
 from chemtrans import ChemTransEngine, library
@@ -619,12 +672,51 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
+The `maillard` family is the one not lifted from a test file. It holds the
+two steps of non-enzymatic browning that are single graph edits -- the
+aldose/amine Schiff base and the Amadori rearrangement to the
+1-amino-1-deoxy-2-ketose -- and stops there. Everything a cook means by the
+Maillard reaction happens after the Amadori product: fragmentation,
+dehydration to dicarbonyls, Strecker degradation, and polymerization to
+melanoidins, which are not one compound and have no structure to write.
+Neither template is `imine_formation` with a longer pattern: both require a
+reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
+is a SMARTS restriction a curator wrote, not selectivity the engine derived.
+
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
 templates over organic substrates on every `explore` run. One name means one
 template across the whole library, which `tests/test_library.py` checks --
 before the move, two test files defined different templates both called
 `haber_bosch`.
+
+`basic_chemistry` is the one family that is general rather than specific: the
+introductory set, in three parts. General chemistry (methane combustion,
+silver chloride precipitation, zinc with hydrochloric acid, carbonate
+acidification, H+ with OH-), Bronsted base chemistry (alkoxide formation and
+E2 dehydrohalogenation) and the core organic transformations the organic set
+was missing (aldol addition, Grignard addition, aromatic nitration, SNAr,
+carboxylic acid reduction). Enolate formation belongs in the Bronsted part
+and is left out because it ships in `standard_templates()`: one name, one
+template. It is a family and not an addition to the standard set for the
+usual reason: seven of its twelve templates fire on bare ions, and
+`default_engine()` should not sweep hydroxide and nitronium over organic
+substrates.
+
+Those seven are written as **net ionic equations**, so the quantity
+conserved is the reactants' charge rather than zero -- hydroxide in, -1 out.
+Spectator ions are absent because a dissolved salt has no single graph:
+`[Na+].[Cl-]` is two fragments in one SMILES, which the engine reads as one
+reactant molecule.
+
+`nucleophilic_aromatic_substitution` is the sharpest limitation in the
+library and is pinned as a test. It fires on chlorobenzene and methoxide and
+returns anisole: balanced, charge-conserving, every species sanitizing, for a
+reaction that does not go. SNAr needs an electron-withdrawing group ortho or
+para to the halide, and that is an electronic property of a substituent
+elsewhere on the ring -- nothing a reaction SMARTS can require. The template
+reports the dead substrate and the activated one identically, and its
+confidence of 0.4 is a curator's number, not a derived one.
 
 ## Reaction discovery
 
@@ -671,6 +763,58 @@ C=O, including a carboxylic acid's, so exploring acetic acid with methylamine
 and every check are content. **The filter removes results that break
 conservation laws; it cannot remove results that obey them and are still
 wrong.**
+
+### Triage and reporting
+
+A shelf of ten substrates produces more findings than anyone will read, and
+`explore` orders them only by the template's curated confidence. `triage`
+supplies a reading order from five criteria, each decidable from the finding
+itself:
+
+| Criterion | Met when |
+|-----------|----------|
+| `novel_product` | a product is absent from the declared known set |
+| `atoms_accounted` | every reactant atom appears in the products |
+| `fully_specified` | no wildcard atoms in the reactants or products |
+| `curated_transformation` | the template cites literature, not a hypothesis |
+| `confident_template` | the template's curated confidence is at least 0.5 |
+
+```python
+from chemtrans import explore, render_report, triage, triage_report
+
+found = explore(default_engine(), ["CC(=O)O", "CCO", "CN"], max_reactants=2)
+best = triage(found, min_score=1.0)        # the findings meeting all five
+best[0].score, best[0].met, best[0].unmet  # the arithmetic, not just the rank
+print(render_report(triage_report(found)))
+```
+
+`score` is the fraction of criteria met -- all five count equally, because
+weighting them would invent a precision the inputs do not have -- and `met`
+and `unmet` name every one, so a rank can be audited rather than trusted.
+Findings that fail validation are dropped rather than ranked low: a result
+that breaks conservation of charge or matter is not worth reading whatever
+else is true of it. Ties break on confidence and then the deduplication key,
+so a report does not reshuffle between runs.
+
+`triage_report` attaches the counts, the criteria and the limitations;
+`render_report` prints it with the limitations first. A report may shorten
+its list of findings, but says so and states the full count -- unlike
+`explore`, which refuses to truncate, because there the omission would be
+invisible. From the CLI:
+
+```console
+$ chemtrans explore "CC(=O)O" "CCO" "CN" --limit 5
+$ chemtrans explore "CC(=O)O" "CCO" --min-score 1.0 --json
+```
+
+**A rank is a reading order and nothing else.** No criterion is evidence that
+a reaction occurs, and `curated_transformation` means the template cites
+literature for the transformation *class*, not that a validated procedure
+backs this application of it. The imine above makes the point, and is pinned
+as a triage test too: it and the amide are both novel, balanced, fully
+specified, literature-backed and confident, so **both score 1.0**. Triage
+orders reading; it does not know which one is chemistry. Nothing in this
+package detects a breakthrough.
 
 ## Thermodynamics and kinetics
 
@@ -1087,6 +1231,46 @@ why:
   half of a process
   whose difficulty lay entirely in the other half -- and will equally happily
   apply the reverse edit.
+
+## Ozone chemistry
+
+`tests/test_ozone.py` covers the `ozone` family: the Chapman cycle, its
+catalytic destruction by NOx, and ozonolysis.
+
+    O + O2 -> O3        O3 -> O2 + O        O3 + O -> 2 O2
+    NO + O3 -> NO2 + O2             NO2 + O -> NO + O2
+    C=C + O3 -> 1,2,4-trioxolane -> 2 C=O   (Me2S workup)
+
+Ozone is neutral and has no neutral SMILES: it is `O=[O+][O-]`, so every
+template consuming it has to say what becomes of both charges. Forget, and the
+result is a valence error or a cation from neutral reactants -- registered as
+the `ozonolysis_charges_dropped` decoy. Atomic oxygen carries the trap from
+Birkeland-Eyde: `[O]` written back without `[OH0:]` picks up two implicit
+hydrogens and the product is water, which is the second new decoy. Both are
+caught by the checks they name, and the same checks accept the sound versions.
+
+What stays outside the templates:
+
+- **The photon.** `O3 -> O2 + O` is written as a thermal step. The wavelength
+  sits in `conditions` as free text, and nothing distinguishes the short
+  wavelengths that give O(1D) from the longer ones that give O(3P).
+- **The third body.** O + O2 sticks only because M carries off the excess
+  energy. Without it the adduct redissociates; the template just forms O3.
+- **The cycle is only in the reader's head.** Formation then photolysis
+  returns the starting materials exactly -- the Chapman cycle converts nothing
+  and absorbs ultraviolet, which is the point and is absent from the result.
+  The NOx pair is worse: it returns its own reagent, so trace NO destroys
+  ozone catalytically, and the engine applies two unrelated templates and
+  counts no turnover.
+- **The Criegee mechanism.** The molozonide, its retro-[3+2] and the
+  recombination are collapsed into one cycloaddition, so the carbonyl oxide
+  never appears. The ozonide is written because the third oxygen needs
+  somewhere to be: cleave the alkene directly and that oxygen vanishes, which
+  atom accounting reports as a warning only.
+- **Benzene is spared for the wrong reason.** The SMARTS is aliphatic, so
+  aromatic carbons do not match. Aromatic stabilization is the real reason and
+  is nowhere in the template -- a Kekule-written ring would be attacked, which
+  makes the outcome a property of the input string.
 
 ## Biological nitrogen fixation
 

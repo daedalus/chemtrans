@@ -16,7 +16,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 
 # --------------------------------------------------------------------------
 # Curated templates
@@ -45,18 +45,10 @@ from chemtrans.library import (
 
 # The reductant is written out. An earlier version left the hydride source
 # implicit, so the two hydrogens of the product came from nowhere; the mass
-# balance check now rejects that, and KETONE_REDUCTION_IMPLICIT_HYDRIDE below
-# keeps it as a worked example.
+# balance check now rejects that, and the decoy registry keeps it as a worked
+# example -- imported here rather than restated.
 
-KETONE_REDUCTION_IMPLICIT_HYDRIDE = ReactionTemplate(
-    name="ketone_reduction_implicit_hydride",
-    reaction_smarts="[C:1][C:2](=[O:3])[C:4]>>[C:1][CH1:2]([OH:3])[C:4]",
-    reaction_class="reduction",
-    evidence="literature",
-    confidence=0.5,
-    notes="Not usable: the hydride source is implicit, so the product's two "
-          "hydrogens have no origin.",
-)
+KETONE_REDUCTION_IMPLICIT_HYDRIDE = template("ketone_reduction_implicit_hydride")
 
 
 PEPTIDE_BOND_FORMATION = ReactionTemplate(

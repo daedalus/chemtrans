@@ -26,6 +26,13 @@ N2 = "N#N"
 PROTON = "[H+]"
 WATER = "O"
 ACETONE = "CC(C)=O"
+METHANE = "C"
+O2 = "O=O"
+HYDROXIDE = "[OH-]"
+N_METHYLACETAMIDE = "CNC(C)=O"
+GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
+OZONE = "O=[O+][O-]"
+BUT_2_ENE = "CC=CC"
 ACETALDEHYDE = "CC=O"
 GRIGNARD = "C[Mg]Br"
 ACROLEIN = "C=CC=O"
@@ -35,13 +42,22 @@ CYANIDE = "[C-]#N"
 TRIGGERS = {
     "ketone_reduction_implicit_hydride": [ACETONE],
     "reduction_without_a_reductant": [ACETONE],
+    "amide_activation_run_forwards": [N_METHYLACETAMIDE],
     "anode_half_reaction_missing_electrons": [WATER, WATER],
     "cathode_half_reaction_missing_electrons": [WATER, WATER],
     "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,
+    "methane_combustion_water_from_nowhere": [METHANE, O2],
+    "enolate_formation_without_a_base": [ACETONE],
+    "ozone_photolysis_implicit_hydrogen": [OZONE],
+    "ozonolysis_charges_dropped": [BUT_2_ENE, OZONE],
+    "glucose_isomerase_attempt": [GLUCOSE],
     "grignard_addition_without_workup": [ACETALDEHYDE, GRIGNARD],
     "michael_addition_losing_the_charge": [ACROLEIN, CYANIDE],
     "displacement_without_electron_balance": ["[Al]", "[Fe+3]"],
 }
+
+VALIDATION_DECOYS = [d for d in DECOYS if d.stage == "validation"]
+SANITIZATION_DECOYS = [d for d in DECOYS if d.stage == "product_sanitization"]
 
 
 def validation_of(template, reactants):
@@ -55,7 +71,8 @@ def validation_of(template, reactants):
 # Every decoy is still caught, by the check it names
 # --------------------------------------------------------------------------
 
-@pytest.mark.parametrize("entry", DECOYS, ids=[d.name for d in DECOYS])
+@pytest.mark.parametrize("entry", VALIDATION_DECOYS,
+                         ids=[d.name for d in VALIDATION_DECOYS])
 def test_every_decoy_is_still_caught(entry: Decoy):
     """A decoy whose check starts passing is either chemistry that was fixed
     and left recorded as broken, or a validator that has stopped working.
@@ -70,6 +87,25 @@ def test_every_decoy_is_still_caught(entry: Decoy):
     assert report.checks["rdkit_parse_and_sanitize"] is True
 
 
+@pytest.mark.parametrize("entry", SANITIZATION_DECOYS,
+                         ids=[d.name for d in SANITIZATION_DECOYS])
+def test_every_sanitization_decoy_is_still_refused(entry: Decoy):
+    """The other kind. These never reach validation: RDKit refuses the
+    product, so `predict` returns nothing and the defect is only visible
+    through `diagnose`, which separates "matched and broke" from "matched
+    nothing".
+    """
+    engine = ChemTransEngine([entry.build()])
+    reactants = TRIGGERS[entry.name]
+
+    assert engine.predict(reactants) == []
+    report = engine.diagnose(reactants)
+    assert report["matched_nothing"] is False, "it must still match"
+    assert [f["stage"] for f in report["failures"]] == [entry.stage]
+    # The unsanitized product is kept, which is how the defect is read off.
+    assert report["failures"][0]["raw_smiles"]
+
+
 @pytest.mark.parametrize("entry", DECOYS, ids=[d.name for d in DECOYS])
 def test_every_decoy_is_covered_and_documented(entry: Decoy):
     """A decoy with no trigger recorded here would be a wrong template
@@ -79,6 +115,35 @@ def test_every_decoy_is_covered_and_documented(entry: Decoy):
     assert len(entry.counterexample) > 40
     assert entry.caught_by in {"charge_conserved", "no_atoms_created",
                                "rdkit_parse_and_sanitize"}
+    assert entry.stage in {"validation", "product_sanitization"}
+
+
+def test_the_readme_counts_the_decoys_it_claims():
+    """README's decoy paragraph states how many there are and how many fail
+    at validation. Three successive merges each added decoys and left those
+    numbers describing one side's additions only -- the prose said seven,
+    then ten, with eight and eleven in the registry. Nothing caught it,
+    because a count in prose is not a checked fact. Now it is one.
+    """
+    from pathlib import Path
+
+    words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
+             12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen"}
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+
+    total = len(DECOYS)
+    validation = len(VALIDATION_DECOYS)
+    assert f"half: {words[total]} templates curated to be" in readme, \
+        f"README does not say there are {total} decoys"
+    assert f"other {words[validation]} produce a well-formed product set" in readme, \
+        f"README does not say {validation} decoys are caught at validation"
+
+
+def test_both_stages_are_represented():
+    """Without this the split above is satisfied by a registry that holds
+    only one kind, and the other branch never runs."""
+    assert VALIDATION_DECOYS and SANITIZATION_DECOYS
+    assert len(VALIDATION_DECOYS) + len(SANITIZATION_DECOYS) == len(DECOYS)
 
 
 def test_decoys_are_not_shipped():
@@ -130,18 +195,75 @@ def test_the_mass_balance_check_passes_its_control():
     assert report.valid
 
 
-def test_the_mass_balance_check_accepts_the_grignard_that_stops_at_the_alkoxide():
-    """`grignard_addition_without_workup` runs on to the alcohol and invents
-    the proton that frees it. The shipped template stops at the magnesium
-    alkoxide, and the same check accepts it."""
-    report = validation_of(library.template("grignard_addition"),
-                           [ACETALDEHYDE, GRIGNARD])
+def test_the_mass_balance_check_passes_its_combustion_control():
+    """`methane_combustion` is the sound version of the decoy above: the same
+    equation with the second O2 supplied instead of its oxygens appearing in
+    the water. The check that rejects the decoy accepts it."""
+    report = validation_of(library.template("methane_combustion"),
+                           [METHANE, O2, O2])
 
     assert report.checks["no_atoms_created"] is True
     assert report.atom_delta == {}
     assert report.valid
 
 
+def test_the_mass_balance_check_accepts_the_grignard_that_stops_at_the_alkoxide():
+    """`grignard_addition_without_workup` runs on to the alcohol and invents
+    the proton that frees it. The shipped template stops at the magnesium
+    alkoxide, and the same check accepts it."""
+    report = validation_of(library.template("grignard_addition"),
+                           [GRIGNARD, ACETALDEHYDE])
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_charge_check_passes_its_deprotonation_control():
+    """`enolate_formation` is the sound version: the same deprotonation with
+    the base written out, so the proton has somewhere to go."""
+    report = validation_of(library.template("enolate_formation"),
+                           [ACETONE, HYDROXIDE])
+
+    assert report.checks["charge_conserved"] is True
+    assert report.net_charge == -1          # the hydroxide's charge, kept
+    assert report.valid
+
+
+def test_the_ozone_controls_pass_their_checks():
+    """The sound versions of the two ozone decoys. `ozone_photolysis` is the
+    same dissociation with [OH0:] on the oxygen atom, and the two-step route
+    via the ozonide is what `ozonolysis_charges_dropped` should have been:
+    the first step alone keeps every atom and every charge the decoy loses.
+    """
+    photolysis = validation_of(library.template("ozone_photolysis"), [OZONE])
+    assert photolysis.checks["no_atoms_created"] is True
+    assert photolysis.atom_delta == {}
+    assert photolysis.valid
+
+    ozonide = validation_of(library.template("ozonide_formation"),
+                            [BUT_2_ENE, OZONE])
+    assert ozonide.checks["charge_conserved"] is True
+    assert ozonide.net_charge == 0
+    assert ozonide.valid
+
+
+def test_sanitization_passes_its_control():
+    """`aldose_ketose_isomerization` is the sound version of
+    `glucose_isomerase_attempt`: the same aldose-to-ketose edit on the same
+    glucose, with the alpha carbon's hydrogen accounted for. The step that
+    refuses the decoy accepts it, so the refusal is about the valence and
+    not about the molecule being large or stereochemically busy."""
+    engine = ChemTransEngine([library.template("aldose_ketose_isomerization")])
+    report = engine.diagnose([GLUCOSE])
+
+    assert report["failures"] == []
+    assert report["predictions"]
+    prediction = report["predictions"][0]
+    assert [m.canonical_smiles for m in prediction.products] == \
+        ["O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO"]          # D-fructose
+    assert prediction.validation.checks["rdkit_parse_and_sanitize"] is True
+    assert prediction.validation.valid
 def test_the_charge_check_accepts_the_michael_adduct_enolate():
     """The decoy drops the nucleophile's charge; the shipped template puts it
     on the enolate oxygen, where it belongs, and the charge check accepts a

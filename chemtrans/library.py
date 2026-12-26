@@ -60,6 +60,31 @@ AMIDE_FORMATION = ReactionTemplate(
     notes="Direct thermal condensation is poor; real routes activate the acid.",
 )
 
+ACTIVE_ESTER_AMINOLYSIS = ReactionTemplate(
+    name="active_ester_aminolysis",
+    # The amine excludes a nitrogen already bearing an acyl group, so the
+    # amide this forms is not acylated again on the next pass. The leaving
+    # group is any N-hydroxy ester -- succinimidyl, benzotriazolyl -- which
+    # is how a polyamine is acylated arm by arm where direct condensation
+    # with the acid would not go.
+    reaction_smarts="[C:1](=[O:2])[O:3][N:4].[NX3;H1,H2;!$([NX3][C,c]=[O,S]):5]"
+                    ">>[C:1](=[O:2])[N:5].[OH:3][N:4]",
+    reaction_class="acyl_substitution",
+    reversible=True,
+    # The disconnection breaks the C-N bond and writes the acyl half back as
+    # the succinimidyl ester, which is a choice of reagent rather than
+    # something read off the amide: those four carbons and three oxygens are
+    # not in the target. Any other activation -- acid chloride, benzotriazolyl
+    # ester, the thiazolide the HOPO route uses -- disconnects the same bond.
+    reverse_smarts="[C:1](=[O:2])[NX3:3]>>[C:1](=[O:2])ON1C(=O)CCC1=O.[NX3:3]",
+    evidence="literature",
+    confidence=0.6,
+    notes="Activation, coupling additive, base and solvent are not "
+          "represented, and neither is which amine of a polyamine reacts "
+          "first: the template acylates each in turn and says nothing about "
+          "the order or the statistics.",
+)
+
 DIELS_ALDER = ReactionTemplate(
     name="diels_alder",
     reaction_smarts="[C:1]=[C:2][C:3]=[C:4].[C:5]=[C:6]>>[C:1]1[C:2]=[C:3][C:4][C:6][C:5]1",
@@ -205,6 +230,55 @@ ACID_BASE_NEUTRALIZATION = ReactionTemplate(
     notes="The water oxygen needs +0 explicitly, or it stays hydroxide.",
 )
 
+N_METHYLATION = ReactionTemplate(
+    name="n_methylation",
+    # The halide leaving group is unmapped, as in williamson_ether: it is not
+    # in the products, and mapping it would make RDKit warn on every call.
+    # An amide nitrogen is excluded by !$([N][C]=[O]) -- it is not nucleophilic
+    # enough for a neutral SN2, so CC(=O)N + CI does not fire.
+    reaction_smarts="[NX3;H1,H2;!$([N][C]=[O]):1].[CH3:2][I,Br]>>[N:1][CH3:2]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.5,
+    notes="SN2 on the methyl halide. Stops at one methyl by construction; the "
+          "real reaction over-alkylates to the quaternary ammonium salt. "
+          "The base, the ammonium salt and the biological methyl donor "
+          "(SAM, not a methyl halide) are all absent.",
+)
+
+ENOLATE_FORMATION = ReactionTemplate(
+    name="enolate_formation",
+    # Only the methyl ketone's alpha carbon: which of several alpha
+    # positions deprotonates, and the equilibrium that decides whether any
+    # of it does, are not represented.
+    reaction_smarts="[CH3:1][C:2](=[O:3])[C:4].[OH-:5]"
+                    ">>[CH2-:1][C:2](=[O:3])[C:4].[OH2+0:5]",
+    reaction_class="deprotonation",
+    evidence="literature",
+    confidence=0.5,
+    notes="The enolate is written as the carbanion; the alkoxide form is "
+          "the same species, which is what `resonance.unify` is for. "
+          "Thermodynamic vs kinetic control is absent.",
+)
+
+ALDOSE_KETOSE_ISOMERIZATION = ReactionTemplate(
+    name="aldose_ketose_isomerization",
+    # The alpha carbon must be [CH0:3] in the PRODUCT: it becomes a
+    # carbonyl, and without that it keeps its implicit hydrogen and goes
+    # five-valent. [OH1:2] for the same reason, or the new alcohol oxygen
+    # comes out a radical.
+    reaction_smarts="[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]"
+                    ">>[CH2:1]([OH1:2])[CH0:3](=[OH0:4])[#6:5]",
+    reaction_class="isomerization",
+    evidence="literature",
+    confidence=0.4,
+    notes="Glucose isomerase, as the graph edit alone. The enediol "
+          "intermediate, the metal centre and the equilibrium position "
+          "(roughly 50:50 at process temperature) are not represented, and "
+          "the template says nothing about which anomer or open form is "
+          "present to react.",
+)
+
 
 #: A ketone or aldehyde carbonyl carbon, written as what it is not: an acid,
 #: ester or amide carbon. Without the exclusions `[C]=[O]` matches the
@@ -229,18 +303,6 @@ ALDEHYDE_OXIDATION = ReactionTemplate(
           "short on purpose and validation reports that as a warning.",
 )
 
-GRIGNARD_ADDITION = ReactionTemplate(
-    name="grignard_addition",
-    # Stops at the magnesium alkoxide, which is what the addition produces.
-    # Going straight to the alcohol would invent a proton; that version is
-    # kept as a decoy.
-    reaction_smarts="[C:1]=[O:2].[C:3][Mg:4][Br:5]>>[C:1]([C:3])[O:2][Mg:4][Br:5]",
-    reaction_class="addition",
-    evidence="literature",
-    confidence=0.5,
-    notes="The aqueous workup that frees the alcohol is a separate step, and "
-          "no solvent, Schlenk technique or ether coordination is modelled.",
-)
 
 WITTIG_OLEFINATION = ReactionTemplate(
     name="wittig_olefination",
@@ -254,24 +316,6 @@ WITTIG_OLEFINATION = ReactionTemplate(
           "the point of choosing a Wittig -- is outside what this expresses.",
 )
 
-ALDOL_ADDITION = ReactionTemplate(
-    name="aldol_addition",
-    reaction_smarts=f"[CH3:1]{_KETONE_OR_ALDEHYDE_C}:2]=[O:3]"
-                    f".{_KETONE_OR_ALDEHYDE_C}:4]=[O:5]"
-                    ">>[O:3]=[C:2][CH2:1][C:4][O:5]",
-    reaction_class="addition",
-    reversible=True,
-    # The retro-aldol: one bond breaks and both carbonyls come back, so the
-    # disconnection carries every atom, unusually for this library.
-    reverse_smarts=f"[O:3]={_KETONE_OR_ALDEHYDE_C}:2][CH2:1][C:4][OH:5]"
-                   ">>[CH3:1][C:2]=[O:3].[C:4]=[O:5]",
-    evidence="literature",
-    confidence=0.5,
-    notes="Enolisable methyl ketones and acetaldehyde only, and the enolate "
-          "is never written: the base, the equilibrium and which partner "
-          "enolises are all absent. Stops at the aldol; dehydration to the "
-          "enone is `alcohol_dehydration`.",
-)
 
 MICHAEL_ADDITION = ReactionTemplate(
     name="michael_addition",
@@ -333,16 +377,6 @@ NITRILE_HYDROLYSIS = ReactionTemplate(
           "ammonium salt the acidic conditions would give.",
 )
 
-SNAR_METHOXYLATION = ReactionTemplate(
-    name="snar_methoxylation",
-    reaction_smarts="[c:1][F:4].[OH1:2][C:3]>>[c:1][O:2][C:3].[F:4]",
-    reaction_class="nucleophilic_aromatic_substitution",
-    evidence="literature",
-    confidence=0.4,
-    notes="SNAr needs the ring activated by electron-withdrawing groups, "
-          "which the SMARTS does not require and cannot check: it fires on "
-          "unactivated fluoroarenes, where the reaction does not run.",
-)
 
 FRIEDEL_CRAFTS_ALKYLATION = ReactionTemplate(
     name="friedel_crafts_alkylation",
@@ -366,16 +400,6 @@ AROMATIC_BROMINATION = ReactionTemplate(
           "on a substituted ring every free position is offered.",
 )
 
-BENZENE_NITRATION = ReactionTemplate(
-    name="benzene_nitration",
-    reaction_smarts="[cH:1].[OH:2][N+:3](=[O:4])[O-:5]"
-                    ">>[c:1][N+:3](=[O:4])[O-:5].[OH2:2]",
-    reaction_class="electrophilic_aromatic_substitution",
-    evidence="literature",
-    confidence=0.6,
-    notes="The sulfuric acid that makes the nitronium ion is not written, "
-          "and the nitronium ion itself never appears.",
-)
 
 BENZENE_SULFONATION = ReactionTemplate(
     name="benzene_sulfonation",
@@ -419,6 +443,7 @@ DECARBOXYLATION = ReactionTemplate(
 _STANDARD: tuple[ReactionTemplate, ...] = (
     FISCHER_ESTERIFICATION,
     AMIDE_FORMATION,
+    ACTIVE_ESTER_AMINOLYSIS,
     DIELS_ALDER,
     WILLIAMSON_ETHER,
     SUZUKI_COUPLING,
@@ -434,19 +459,18 @@ _STANDARD: tuple[ReactionTemplate, ...] = (
     SN2_CYANIDE,
     SAPONIFICATION,
     ACID_BASE_NEUTRALIZATION,
+    N_METHYLATION,
+    ENOLATE_FORMATION,
+    ALDOSE_KETOSE_ISOMERIZATION,
     ALDEHYDE_OXIDATION,
-    GRIGNARD_ADDITION,
     WITTIG_OLEFINATION,
-    ALDOL_ADDITION,
     MICHAEL_ADDITION,
     EPOXIDATION,
     ALKYNE_SEMIHYDROGENATION,
     AMIDE_HYDROLYSIS,
     NITRILE_HYDROLYSIS,
-    SNAR_METHOXYLATION,
     FRIEDEL_CRAFTS_ALKYLATION,
     AROMATIC_BROMINATION,
-    BENZENE_NITRATION,
     BENZENE_SULFONATION,
     CANNIZZARO,
     DECARBOXYLATION,
@@ -499,6 +523,27 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   "acetic acid + methylamine -> N-methylacetamide. The same "
                   "graph edit forms a peptide bond, a peptide bond being an "
                   "amide bond, which is why no separate template ships."),
+    KnownReaction("active_ester_aminolysis",
+                  ("CC(=O)ON1C(=O)CCC1=O", "CN"),
+                  ("CNC(C)=O", "O=C1CCC(=O)N1O"),
+                  "succinimidyl acetate + methylamine -> N-methylacetamide "
+                  "and N-hydroxysuccinimide. The same edit as "
+                  "amide_formation, with the activation written out instead "
+                  "of assumed."),
+    KnownReaction("active_ester_aminolysis",
+                  ("O=C(ON1C(=O)CCC1=O)c1cccc(=O)n1O", "NCCCNCCCCNCCCN"),
+                  ("NCCCNCCCCNCCCNC(=O)c1cccc(=O)n1O", "O=C1CCC(=O)N1O"),
+                  "the 1,2-HOPO succinimidyl ester acylates a terminal amine "
+                  "of spermine: the first of the four couplings that build "
+                  "3,4,3-LI(1,2-HOPO), the actinide chelator trialled as "
+                  "HOPO 14-1."),
+    KnownReaction("active_ester_aminolysis",
+                  ("O=C(ON1C(=O)CCC1=O)c1cccc(=O)n1O", "NCCCNCCCCNCCCN"),
+                  ("NCCCNCCCCN(CCCN)C(=O)c1cccc(=O)n1O", "O=C1CCC(=O)N1O"),
+                  "the same ester on one of spermine's internal amines, "
+                  "giving the tertiary amide. Both regiochemical outcomes "
+                  "are recorded because the template produces both and "
+                  "nothing here says which the flask gives."),
     KnownReaction("diels_alder", ("C=CC=C", "C=C"), ("C1=CCCCC1",),
                   "butadiene + ethene -> cyclohexene"),
     KnownReaction("williamson_ether", ("CCO", "CI"), ("CCOC",),
@@ -529,6 +574,24 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("CC(=O)[O-]", "CCO"), "ethyl acetate + hydroxide"),
     KnownReaction("acid_base_neutralization", ("CC(=O)O", "[OH-]"),
                   ("CC(=O)[O-]", "O"), "acetic acid + hydroxide"),
+    KnownReaction("n_methylation", ("CN", "CI"), ("CNC",),
+                  "methylamine + iodomethane -> dimethylamine. The iodide is "
+                  "not written, so the equation is short HI on purpose."),
+    KnownReaction("n_methylation", ("c1ccccc1N", "CI"), ("CNc1ccccc1",),
+                  "aniline + iodomethane -> N-methylaniline"),
+    KnownReaction("enolate_formation", ("CC(C)=O", "[OH-]"),
+                  ("O", "[CH2-]C(C)=O"),
+                  "acetone + hydroxide -> acetone enolate. Recorded in the "
+                  "carbanion form; the alkoxide drawing C=C(C)[O-] is the "
+                  "same anion and `explore(unify_resonance=True)` is what "
+                  "recognises it as this entry."),
+    KnownReaction("aldose_ketose_isomerization",
+                  ("OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O",),
+                  ("O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO",),
+                  "D-glucose -> D-fructose, the open-chain forms. The sound "
+                  "version of the glucose_isomerase_attempt decoy: same "
+                  "disconnection, with the alpha carbon's hydrogen "
+                  "accounted for."),
 
     # --- found by running explore() over a shelf of common reagents
     KnownReaction("fischer_esterification", ("CC(=O)O", "CC(=O)O"),
@@ -555,18 +618,11 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
     KnownReaction("aldehyde_oxidation", ("CC=O", "O"), ("CC(=O)O",),
                   "acetaldehyde -> acetic acid. Two hydrogens short, like "
                   "primary_alcohol_oxidation: the oxidant is not written."),
-    KnownReaction("grignard_addition", ("CC=O", "C[Mg]Br"),
-                  ("CC(C)[O][Mg][Br]",),
-                  "acetaldehyde + methylmagnesium bromide -> the magnesium "
-                  "alkoxide, not the alcohol"),
     KnownReaction("wittig_olefination",
                   ("CC=O", "[CH2-][P+](c1ccccc1)(c1ccccc1)c1ccccc1"),
                   ("C=CC", "O=P(c1ccccc1)(c1ccccc1)c1ccccc1"),
                   "acetaldehyde + methylenetriphenylphosphorane -> propene "
                   "and triphenylphosphine oxide"),
-    KnownReaction("aldol_addition", ("CC=O", "CC=O"), ("CC(O)CC=O",),
-                  "acetaldehyde with itself -> 3-hydroxybutanal. A third "
-                  "self-reaction, and the one the aldol is named for."),
     KnownReaction("michael_addition", ("C=CC=O", "[C-]#N"),
                   ("N#CCC=C[O-]",),
                   "acrolein + cyanide -> the adduct enolate, charge carried "
@@ -580,19 +636,10 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   "amide_formation entry above."),
     KnownReaction("nitrile_hydrolysis", ("CC#N", "O", "O"), ("CC(=O)O", "N"),
                   "acetonitrile + two waters -> acetic acid + ammonia"),
-    KnownReaction("snar_methoxylation",
-                  ("Fc1ccc([N+](=O)[O-])cc1", "CO"),
-                  ("COc1ccc([N+](=O)[O-])cc1", "F"),
-                  "4-fluoronitrobenzene + methanol -> the aryl methyl ether "
-                  "and HF. The activating nitro group is present here but "
-                  "the template does not require it."),
     KnownReaction("friedel_crafts_alkylation", ("c1ccccc1", "CCl"),
                   ("Cc1ccccc1", "Cl"), "benzene + chloromethane -> toluene"),
     KnownReaction("aromatic_bromination", ("c1ccccc1", "BrBr"),
                   ("Br", "Brc1ccccc1"), "benzene -> bromobenzene + HBr"),
-    KnownReaction("benzene_nitration", ("c1ccccc1", "O[N+](=O)[O-]"),
-                  ("O", "O=[N+]([O-])c1ccccc1"),
-                  "benzene + nitric acid -> nitrobenzene"),
     KnownReaction("benzene_sulfonation", ("c1ccccc1", "OS(=O)(=O)O"),
                   ("O", "O=S(=O)(O)c1ccccc1"),
                   "benzene + sulfuric acid -> benzenesulfonic acid"),
@@ -634,7 +681,9 @@ def reactions_for(template_name: str) -> list[KnownReaction]:
 # families below are specific -- one industrial process, one metabolic cycle,
 # one catalytic cycle each -- and were defined inside the test file that
 # exercised them, which meant a caller could not reach them without importing
-# from `tests/`.
+# from `tests/`. `basic_chemistry` is the exception to "specific": it is a
+# general set, kept a family because it is introductory rather than because it
+# is narrow.
 #
 # They are grouped rather than folded into `_STANDARD` on purpose. A library
 # holding the Krebs cycle and the contact process at once makes every
@@ -1032,6 +1081,153 @@ GOLD_CHLORIDE_COMPLEXATION = ReactionTemplate(
 )
 
 
+# --- ozone: Ozone, in the air and across a double bond.
+#     Lifted from tests/test_ozone.py.
+
+# Ozone is charge-separated in SMILES: O=[O+][O-]. Every template below
+# either writes that form or neutralizes it explicitly with [O+0:], because
+# carrying the + into a product that no longer deserves it is a valence
+# error or a charge-check failure -- see the decoy at the end of this file.
+#
+# Atomic oxygen is [O] and needs [OH0+0:] on the product side for the same
+# reason [NH0:] is load-bearing in birkeland_eyde: RDKit fills an open
+# valence with implicit hydrogen, and O becomes water without a word.
+
+OZONE_FORMATION = ReactionTemplate(
+    name="ozone_formation",
+    reaction_smarts="[O:1]=[O:2].[O:3]>>[O:1]=[O+:2][O-:3]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"third_body": "required", "source": "UV photolysis of O2, "
+                                                    "or an electric discharge"},
+    notes="O + O2 -> O3. The third body M that carries off the excess energy "
+          "is not represented, and without it the adduct redissociates; nor "
+          "is the O2 photolysis that supplies the oxygen atom.",
+)
+
+OZONE_PHOTOLYSIS = ReactionTemplate(
+    name="ozone_photolysis",
+    reaction_smarts="[O:1]=[O+:2][O-:3]>>[O+0:1]=[O+0:2].[OH0+0:3]",
+    reaction_class="dissociation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"wavelength_nm": "<320", "phase": "gas"},
+    notes="O3 -> O2 + O. The photon is not a reactant here, so nothing "
+          "distinguishes this from a thermal step; the O(1D) excited state "
+          "the short wavelengths actually give is not expressible either.",
+)
+
+OZONE_RECOMBINATION = ReactionTemplate(
+    name="ozone_recombination",
+    reaction_smarts="[O:1]=[O+:2][O-:3].[O:4]>>[O+0:1]=[O+0:2].[O+0:3]=[O+0:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="O3 + O -> 2 O2, the step that closes the Chapman cycle. Which of "
+          "the four oxygens ends up in which product molecule is a mapping "
+          "choice, not a fact about the reaction.",
+)
+
+# The catalytic depletion pair. NO is written as in birkeland_eyde, and the
+# two steps together consume O3 and O and return the NO unchanged, which is
+# what makes it catalytic -- the engine has no concept of a cycle and cannot
+# see that; chemtrans.catalysis is where turnover is counted.
+NO_OZONE_DEPLETION = ReactionTemplate(
+    name="no_ozone_depletion",
+    reaction_smarts="[NH0:1]=[O:2].[O:3]=[O+:4][O-:5]"
+                    ">>[O:2]=[N+H0:1][O-:5].[O+0:3]=[O+0:4]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="NO + O3 -> NO2 + O2. Also the chemiluminescent step NOx analysers "
+          "measure; the emission is outside what a graph edit says.",
+)
+
+NO2_PHOTOLYSIS_BY_OXYGEN = ReactionTemplate(
+    name="no2_reduction_by_oxygen_atom",
+    reaction_smarts="[O:1]=[N+:2][O-:3].[O:4]>>[NH0+0:2]=[O+0:1].[O+0:3]=[O+0:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.7,
+    notes="NO2 + O -> NO + O2, which returns the catalyst. Nothing here "
+          "represents that this step competes with NO2 photolysis.",
+)
+
+# Ozonolysis, in two steps. The 1,2,3-trioxolane (molozonide) that forms
+# first, its retro-[3+2] to a carbonyl oxide, and the recombination to the
+# 1,2,4-trioxolane are collapsed into one template: the intermediates are
+# real, and the shortcut is why this says nothing about the Criegee
+# mechanism.
+OZONIDE_FORMATION = ReactionTemplate(
+    name="ozonide_formation",
+    reaction_smarts="[C:1]=[C:2].[O:3]=[O+:4][O-:5]"
+                    ">>[C:1]1[O:3][O+0:4][C:2][O+0:5]1",
+    reaction_class="cycloaddition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "-78", "solvent": "CH2Cl2 or MeOH"},
+    notes="Gives the 1,2,4-trioxolane. Ozonides are explosive and are never "
+          "isolated; aromatic rings are untouched because the SMARTS is "
+          "aliphatic, which is right for benzene and wrong for the reason "
+          "that it is right -- ring strain and aromaticity are not modelled.",
+)
+
+OZONIDE_REDUCTIVE_CLEAVAGE = ReactionTemplate(
+    name="ozonide_reductive_cleavage",
+    # Dimethyl sulfide is written out because the third oxygen has to go
+    # somewhere: without a reductant it would simply vanish, which the atom
+    # check reports as a warning rather than an error.
+    reaction_smarts="[C:1]1[O:2][O:3][C:4][O:5]1.[CH3:6][S:7][CH3:8]"
+                    ">>[C:1]=[O:2].[C:4]=[O:5].[CH3:6][S:7](=[O:3])[CH3:8]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"reductant": "Me2S or Zn/AcOH", "workup": "reductive"},
+    notes="Reductive workup, so the products are the two carbonyls. An "
+          "oxidative workup (H2O2) would give carboxylic acids instead and "
+          "needs its own template; which oxygen of the ring reaches the "
+          "sulfoxide is a mapping choice.",
+)
+
+
+# --- maillard: The first two steps of non-enzymatic browning.
+#     Written for tests/test_maillard.py.
+
+MAILLARD_SCHIFF_BASE = ReactionTemplate(
+    name="maillard_schiff_base",
+    # An aldose, not any aldehyde: the [CH1:3][OH:4] neighbour is what makes
+    # the sugar reducing, so acetaldehyde does not fire. It is mapped into
+    # the product unchanged -- mapping it in the reactants and leaving it out
+    # of the products truncates the sugar to [CH]=NC instead, which no
+    # validator rejects (tests/test_maillard.py pins that).
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH:4].[NH2:5][C:6]"
+                    ">>[CH1:1](=[N:5][C:6])[CH1:3][OH:4].[OH2:2]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"temperature_C": "140-165"},
+    notes="Condensation and dehydration in one edit; the glycosylamine "
+          "between them is skipped. The amine is any primary amine, which is "
+          "what a lysine side chain looks like to this template.",
+)
+
+AMADORI_REARRANGEMENT = ReactionTemplate(
+    name="amadori_rearrangement",
+    # C1 takes a hydrogen and the nitrogen keeps one, C2 loses its hydrogen
+    # to the new carbonyl: aldosylamine -> 1-amino-1-deoxy-2-ketose.
+    reaction_smarts="[CH1:1](=[N:2][C:3])[CH1:4][OH:5]"
+                    ">>[CH2:1]([NH1:2][C:3])[C:4]=[O:5]",
+    reaction_class="rearrangement",
+    evidence="literature",
+    confidence=0.5,
+    notes="The enol between the two tautomers is skipped, as is the acid "
+          "catalysis. The Amadori product is where this family stops: the "
+          "dicarbonyls, melanoidins, colour and aroma that follow are not "
+          "single graph edits and nothing here represents them.",
+)
+
+
 # --- discovery: Templates the discovery tests need and the organic set lacks.
 #     Lifted from tests/test_discovery.py.
 
@@ -1275,6 +1471,210 @@ THERMITE = ReactionTemplate(
 )
 
 
+# --- basic_chemistry: the introductory set -- general chemistry, Bronsted
+#     acid-base, and the core organic transformations `_STANDARD` lacks.
+#     Written for this family rather than lifted from a test file.
+#
+# A family, not an addition to `_STANDARD`, for the reason given above: seven
+# of the twelve fire on bare ions, and folding them in would have every
+# `explore` run sweep hydroxide and nitronium over organic substrates.
+#
+# Those seven are written as net ionic equations. Spectator ions are absent
+# because a dissolved salt has no single graph: `[Na+].[Cl-]` is two fragments
+# in one SMILES, which the engine would treat as one reactant molecule. So
+# `carbonate_acidification` takes carbonate and two protons, not limestone and
+# hydrochloric acid, and nothing here represents a counter-ion, a solvent or a
+# phase.
+
+# --- general chemistry ----------------------------------------------------
+
+METHANE_COMBUSTION = ReactionTemplate(
+    name="methane_combustion",
+    # The product carbon needs CH0: without it RDKit keeps methane's four
+    # hydrogens on an atom that already has two double bonds to oxygen.
+    reaction_smarts="[CH4:1].[O:2]=[O:3].[O:4]=[O:5]"
+                    ">>[O:2]=[CH0:1]=[O:4].[OH2:3].[OH2:5]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.8,
+    notes="Complete combustion, methane only. Both oxygens must be supplied "
+          "as separate molecules; the flame, the radical chain and the "
+          "incomplete-combustion products (CO, soot) are not represented.",
+)
+
+SILVER_CHLORIDE_PRECIPITATION = ReactionTemplate(
+    name="silver_chloride_precipitation",
+    # Both product atoms need +0 explicitly, or each keeps the charge it
+    # arrived with and the pair comes out as the two ions again.
+    reaction_smarts="[Ag+:1].[Cl-:2]>>[Ag+0:1][Cl+0:2]",
+    reaction_class="precipitation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Net ionic. The product is a two-atom graph, not a lattice, and "
+          "nothing here derives solubility: the engine cannot tell this from "
+          "a metathesis that stays in solution.",
+)
+
+METAL_ACID_DISPLACEMENT = ReactionTemplate(
+    name="metal_acid_displacement",
+    # HCl is `Cl` in SMILES -- one chlorine with one implicit hydrogen -- so
+    # the product chlorines need ClH0 or they keep it. The H2 is created
+    # unmapped: implicit hydrogens cannot be carried across the arrow.
+    reaction_smarts="[Zn:1].[ClH1:2].[ClH1:3]>>[ClH0:2][Zn:1][ClH0:3].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="Zn + 2 HCl. The activity series that decides which metals do this "
+          "is not represented, so the template fires on the zinc it was "
+          "written for and says nothing about copper.",
+)
+
+CARBONATE_ACIDIFICATION = ReactionTemplate(
+    name="carbonate_acidification",
+    # CO2's atoms need +0 or they inherit the carboxylate's charge, the same
+    # trap pyruvate_decarboxylase documents.
+    reaction_smarts="[O-:1][C:2](=[O:3])[O-:4].[H+:5].[H+:6]"
+                    ">>[O+0:1]([H+0:5])[H+0:6].[O+0:3]=[C+0:2]=[O+0:4]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Net ionic: carbonate plus two protons, not a carbonate salt plus "
+          "an acid. Carbonic acid is skipped, and the CO2 is written as a "
+          "molecule with no indication that it leaves as a gas.",
+)
+
+MINERAL_ACID_NEUTRALIZATION = ReactionTemplate(
+    name="mineral_acid_neutralization",
+    reaction_smarts="[H+:1].[OH-:2]>>[OH1+0:2][H+0:1]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.9,
+    notes="H+ + OH- -> H2O, which is every strong acid with every strong base "
+          "once the spectators are dropped. `acid_base_neutralization` is the "
+          "carboxylic acid case, where the acid stays in the graph.",
+)
+
+# --- Bronsted base --------------------------------------------------------
+
+ALKOXIDE_FORMATION = ReactionTemplate(
+    name="alkoxide_formation",
+    # The hydride's hydrogen needs +0 in the product or the evolved H2 comes
+    # out as [H-][H]. The alcohol's hydrogen is implicit and cannot be
+    # mapped, so H2's second atom is created unmapped.
+    reaction_smarts="[C:1][OH1:2].[H-:3]>>[C:1][O-:2].[H+0:3][H]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="Deprotonation by hydride, which is irreversible because the H2 "
+          "leaves. The metal counter-ion and the solvent are absent, and no "
+          "pKa is represented: hydroxide would not do this and the template "
+          "cannot say so.",
+)
+
+E2_DEHYDROHALOGENATION = ReactionTemplate(
+    name="e2_dehydrohalogenation",
+    # Written for a primary bromide with a CH3 beta carbon: the hydrogen
+    # counts have to be decremented by hand, so the regiochemistry is baked
+    # into the SMARTS rather than derived, as in markovnikov_hydration.
+    reaction_smarts="[CH3:1][CH2:2][Br:3]"
+                    ".[OH-:4]>>[CH2:1]=[CH2:2].[OH2+0:4].[Br-:3]",
+    reaction_class="elimination",
+    evidence="literature",
+    confidence=0.6,
+    notes="E2 on a primary bromide. The anti-periplanar requirement, "
+          "Zaitsev's rule and the competing SN2 are not represented -- and "
+          "SN2 is what hydroxide mostly does to a primary bromide.",
+)
+
+# Enolate formation belongs in this section and is deliberately absent: it
+# ships in `_STANDARD` as `enolate_formation`, so a family copy would be two
+# templates under one name. The shipped one is the ketone case; an aldehyde
+# alpha-deprotonation is still unwritten.
+
+# --- core organic ---------------------------------------------------------
+
+ALDOL_ADDITION = ReactionTemplate(
+    name="aldol_addition",
+    # The electrophile is written as what it is not -- an acid, ester or
+    # amide carbon -- because `[C:4]=[O:5]` alone matched acetic acid's
+    # carboxyl, and the aldol then fired on acetaldehyde with acetic acid to
+    # give a geminal diol, which `explore` reported as a discovery.
+    reaction_smarts=f"[CH3:1][CH:2]=[O:3].{_KETONE_OR_ALDEHYDE_C}:4]=[O:5]"
+                    ">>[OH1:5][C:4][CH2:1][CH:2]=[O:3]",
+    reaction_class="addition",
+    reversible=True,
+    # The retro-aldol: one bond breaks and both carbonyls come back, so this
+    # disconnection carries every atom, unusually for this library.
+    reverse_smarts=f"[OH1:5][C:4][CH2:1]{_KETONE_OR_ALDEHYDE_C};H1:2]=[O:3]"
+                   ">>[CH3:1][CH:2]=[O:3].[C:4]=[O:5]",
+    evidence="literature",
+    confidence=0.6,
+    notes="The addition, not the condensation: dehydration to the enone is a "
+          "separate step and is not included. The enolate is implicit, the "
+          "catalyst absent, and the new stereocentre unassigned.",
+)
+
+GRIGNARD_ADDITION = ReactionTemplate(
+    name="grignard_addition",
+    reaction_smarts="[C:1][Mg:2][Br:3].[C:4]=[O:5]>>[C:1][C:4][O:5][Mg:2][Br:3]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.7,
+    notes="Stops at the magnesium alkoxide, which is what the reaction "
+          "produces; the aqueous workup that gives the alcohol is a separate "
+          "step and is not here. The Schlenk equilibrium, the ether solvent "
+          "and the reagent's intolerance of protic groups are not "
+          "represented -- the template will happily add to a carbonyl in a "
+          "molecule that also bears an OH.",
+)
+
+AROMATIC_NITRATION = ReactionTemplate(
+    name="aromatic_nitration",
+    # cH0 on the product carbon: the ring hydrogen has to be dropped by hand
+    # or the substituted carbon ends up five-valent. It leaves as an unmapped
+    # proton, implicit hydrogens being unmappable.
+    reaction_smarts="[cH:1].[N+:2](=[O:3])=[O:4]"
+                    ">>[cH0:1][N+:2](=[O:3])[O-:4].[H+]",
+    reaction_class="electrophilic_aromatic_substitution",
+    evidence="literature",
+    confidence=0.7,
+    notes="Nitronium is supplied ready-made; the mixed-acid equilibrium that "
+          "generates it is not represented. Directing effects are absent, so "
+          "every ring hydrogen is treated as equivalent and a substituted "
+          "ring gives every position at once.",
+)
+
+NUCLEOPHILIC_AROMATIC_SUBSTITUTION = ReactionTemplate(
+    name="nucleophilic_aromatic_substitution",
+    # The methoxide oxygen needs +0 in the product or the ether carries the
+    # negative charge.
+    reaction_smarts="[c:1][Cl:2].[CH3:3][O-:4]>>[c:1][O+0:4][CH3:3].[Cl-:2]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.4,
+    notes="Addition-elimination through the Meisenheimer complex, written as "
+          "one step. The electron-withdrawing activation the mechanism "
+          "requires is not represented at all, which is why the confidence is "
+          "low: the template fires on chlorobenzene, where the reaction does "
+          "not go.",
+)
+
+CARBOXYLIC_ACID_REDUCTION = ReactionTemplate(
+    name="carboxylic_acid_reduction",
+    # Two H2 written out, as ketone_reduction writes one: the reductant has to
+    # be a graph node for the product hydrogens to have an origin.
+    reaction_smarts="[C:1](=[O:2])[OH:3].[H:4][H:5].[H:6][H:7]"
+                    ">>[C:1]([H:4])([H:5])[OH1:3].[O:2]([H:6])[H:7]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    notes="Acid to primary alcohol, via no intermediate: the aldehyde is "
+          "skipped. H2 stands in for the hydride reagent this actually takes "
+          "(LiAlH4; borohydride will not do it), so the stoichiometry is "
+          "right and the reagent is a surrogate.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -1354,8 +1754,35 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         COPPER_DISPLACES_SILVER,
         THERMITE,
     ),
+    "ozone": (
+        OZONE_FORMATION,
+        OZONE_PHOTOLYSIS,
+        OZONE_RECOMBINATION,
+        NO_OZONE_DEPLETION,
+        NO2_PHOTOLYSIS_BY_OXYGEN,
+        OZONIDE_FORMATION,
+        OZONIDE_REDUCTIVE_CLEAVAGE,
+    ),
+    "maillard": (
+        MAILLARD_SCHIFF_BASE,
+        AMADORI_REARRANGEMENT,
+    ),
     "discovery": (
         DEHYDRATION,
+    ),
+    "basic_chemistry": (
+        METHANE_COMBUSTION,
+        SILVER_CHLORIDE_PRECIPITATION,
+        METAL_ACID_DISPLACEMENT,
+        CARBONATE_ACIDIFICATION,
+        MINERAL_ACID_NEUTRALIZATION,
+        ALKOXIDE_FORMATION,
+        E2_DEHYDROHALOGENATION,
+        ALDOL_ADDITION,
+        GRIGNARD_ADDITION,
+        AROMATIC_NITRATION,
+        NUCLEOPHILIC_AROMATIC_SUBSTITUTION,
+        CARBOXYLIC_ACID_REDUCTION,
     ),
 }
 
@@ -1397,10 +1824,10 @@ def all_templates() -> list[ReactionTemplate]:
 # work.
 #
 # So the known-wrong templates are registered here, each with the check that
-# catches it and the input that exposes it, and `tests/test_decoys.py`
-# asserts every one is still caught. Three of them were defined twice in
-# different test files before this registry existed, with the same SMARTS
-# and different names.
+# catches it, the input that exposes it, and the stage it fails at --
+# validation, or sanitization before validation ever runs. Three of them
+# were defined twice in different test files before this registry existed,
+# with the same SMARTS and different names.
 #
 # A decoy is NOT shipped: `_STANDARD` and `DECOYS` are disjoint, which
 # `tests/test_decoys.py` checks. `decoy_templates()` is for tests and for a
@@ -1415,10 +1842,18 @@ class Decoy:
     False. A decoy whose check starts passing is either fixed chemistry
     recorded as broken, or a validator that has stopped working; both are
     failures and the test suite reports them as such.
+
+    `stage` says where the defect surfaces, and the two cases need asking
+    about differently. A decoy caught at `validation` produces a product
+    set, so `predict` returns a prediction whose report names the failed
+    check. One caught at `product_sanitization` never gets that far: RDKit
+    refuses the product, `predict` returns nothing at all, and only
+    `diagnose` distinguishes that from a template which matched nothing.
     """
     template: ReactionTemplate
     caught_by: str
     counterexample: str
+    stage: str = "validation"
 
     @property
     def name(self) -> str:
@@ -1459,6 +1894,27 @@ DECOYS: tuple[Decoy, ...] = (
         caught_by="no_atoms_created",
         counterexample="CC(C)=O alone gives CC(C)O: atom_delta {'H': 2}, so "
                        "explore(require_valid=True) returns nothing at all.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="amide_activation_run_forwards",
+            # ACTIVE_ESTER_AMINOLYSIS's reverse SMARTS, shipped as a forward
+            # template. It is a sound disconnection and not a reaction: the
+            # succinimidyl group it writes is a choice of reagent, so run
+            # forwards it conjures one out of the amide.
+            reaction_smarts="[C:1](=[O:2])[NX3:3]"
+                            ">>[C:1](=[O:2])ON1C(=O)CCC1=O.[NX3:3]",
+            reaction_class="acyl_substitution",
+            evidence="hypothesis",
+            confidence=0.1,
+            notes="Not usable forwards: a reverse template names the bond "
+                  "that breaks, not where the reagent came from.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="N-methylacetamide alone gives succinimidyl acetate "
+                       "and methylamine: atom_delta {'C': 4, 'H': 5, 'N': 1, "
+                       "'O': 3}, a whole N-hydroxysuccinimide from nowhere. "
+                       "Every species sanitizes and the charge balances.",
     ),
     Decoy(
         ReactionTemplate(
@@ -1562,6 +2018,106 @@ DECOYS: tuple[Decoy, ...] = (
                        "+5 against an expected +3. Both species sanitize and "
                        "both oxidation states are real, which is what makes "
                        "the equation look plausible.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="methane_combustion_water_from_nowhere",
+            # Should take two O2. Written with one, and the two waters
+            # everyone knows appear written in as new atoms.
+            reaction_smarts="[CH4:1].[O:2]=[O:3]"
+                            ">>[O:2]=[CH0:1]=[O:3].[OH2].[OH2]",
+            reaction_class="oxidation",
+            evidence="literature",
+            confidence=0.8,
+            notes="Not usable: only one O2 is consumed, so the two waters are "
+                  "conjured rather than formed.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="C with one O=O gives CO2 and two waters: atom_delta "
+                       "{'O': 2}, the oxygen of the second O2 that was never "
+                       "supplied. The carbon and hydrogen balance, which is "
+                       "what makes it look right. METHANE_COMBUSTION ships "
+                       "instead, taking both oxygens as reactants.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="enolate_formation_without_a_base",
+            reaction_smarts="[CH3:1][C:2]=[O:3]>>[CH2-:1][C:2]=[O:3]",
+            reaction_class="acid_base",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the proton has nowhere to go, so the product "
+                  "is an anion made from a neutral reactant.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="CC(C)=O alone gives the enolate at net charge -1 "
+                       "against an expected 0. A deprotonation needs the base "
+                       "written out to balance; ENOLATE_FORMATION ships with "
+                       "hydroxide and the water it becomes.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="ozone_photolysis_implicit_hydrogen",
+            # Should be [O+0:1]=[O+0:2].[OH0+0:3]
+            reaction_smarts="[O:1]=[O+:2][O-:3]>>[O+0:1]=[O+0:2].[O+0:3]",
+            reaction_class="dissociation",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: the oxygen atom is written without [OH0:], "
+                  "so RDKit fills its valence and the product is water.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="O=[O+][O-] alone gives O2 and water: atom_delta "
+                       "{'H': 2}, two hydrogens out of a molecule that had "
+                       "none. Charge is conserved and both products "
+                       "sanitize, so the mass balance is the only check "
+                       "that sees it. OZONE_PHOTOLYSIS ships instead.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="ozonolysis_charges_dropped",
+            # Should be the two-step route via the ozonide: OZONIDE_FORMATION
+            # then OZONIDE_REDUCTIVE_CLEAVAGE.
+            reaction_smarts="[C:1]=[C:2].[O:3]=[O+:4][O-:5]"
+                            ">>[C:1]=[O:3].[C:2]=[O:4]",
+            reaction_class="oxidation",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: ozone is charge-separated, and the [O-] is "
+                  "dropped while the [O+] is carried into a carbonyl that "
+                  "does not deserve it.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="CC=CC with O=[O+][O-] gives acetaldehyde and a "
+                       "protonated one, net charge +1 from neutral "
+                       "reactants: the cation keeps ozone's [O+] because "
+                       "nothing wrote [O+0:], and RDKit satisfies its "
+                       "valence with a hydrogen. The missing oxygen is only "
+                       "a warning, so the charge check is what rejects it.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="glucose_isomerase_attempt",
+            # Aldose -> ketose. [CH:3] keeps the stereocentre's implicit
+            # hydrogen while [C:3](=[OH0:4]) makes it a carbonyl, so the
+            # carbon ends up with five bonds.
+            reaction_smarts="[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]"
+                            ">>[CH2:1]([OH0:2])[C:3](=[OH0:4])[#6:5]",
+            reaction_class="isomerization",
+            evidence="computational",
+            confidence=0.3,
+            notes="Not usable: the product carbon is five-valent. "
+                  "ALDOSE_KETOSE_ISOMERIZATION ships instead, with "
+                  "[CH0:3] in the product.",
+        ),
+        caught_by="rdkit_parse_and_sanitize",
+        counterexample="Glucose OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O "
+                       "matches and the product cannot be sanitized: "
+                       "AtomValenceException on the carbonyl carbon that "
+                       "kept its hydrogen. The only decoy here that fails "
+                       "before validation runs, so `predict` returns "
+                       "nothing and `diagnose` is what shows it.",
+        stage="product_sanitization",
     ),
 )
 
