@@ -160,6 +160,14 @@ IMINE_FORMATION = ReactionTemplate(
     name="imine_formation",
     reaction_smarts="[C:1]=[O:2].[NH2:3][C:4]>>[C:1]=[N:3][C:4].[OH2:2]",
     reaction_class="condensation",
+    reversible=True,
+    # Hydrolysis of an imine, the equilibrium Schiff bases live in. The
+    # carbonyl oxygen is not carried back from the water, as in
+    # `fischer_esterification`. Only a ketimine or aldimine with an
+    # sp3 carbon on nitrogen matches, so a carbamate, an isocyanate and an
+    # N-aryl or N-acyl imine are not disconnected as if this made them.
+    reverse_smarts="[C;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3]);X3:1]"
+                   "=[NX2;H0:3][CX4:4]>>[C:1]=[O].[NH2:3][C:4]",
     evidence="literature",
     confidence=0.5,
     notes="Schiff base. Acid catalysis and the carbinolamine step are absent.",
@@ -175,6 +183,17 @@ ACETAL_FORMATION = ReactionTemplate(
                     ".[OH1:3][C:4].[OH1:5][C:6]"
                     ">>[C:1]([O:3][C:4])[O:5][C:6].[OH2:2]",
     reaction_class="protection",
+    reversible=True,
+    # Deprotection: an acyclic acetal or ketal gives back the carbonyl and
+    # both alcohols, the water dropped as in `fischer_esterification`. The
+    # acetal oxygens must be out of any ring: with one in a ring the
+    # reverse would cut the diol's own C-C bond, and a glycoside is
+    # `fischer_glycosidation`'s. A cyclic acetal built from a diol is
+    # therefore not disconnected, and nothing here says it was not made
+    # by another route. Orthoesters and carbonates do not match.
+    reverse_smarts="[CX4;!$([CX4]([OX2])([OX2])[!#6]):1]"
+                   "([OX2;!R:3][CX4:4])[OX2;!R:5][CX4:6]"
+                   ">>[C:1]=[O].[OH1:3][C:4].[OH1:5][C:6]",
     evidence="literature",
     confidence=0.5,
     notes="Both alcohol equivalents must be supplied; the hemiacetal is "

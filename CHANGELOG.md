@@ -6,6 +6,12 @@ Notable changes, newest first. Dates are UTC.
 
 ### Disconnections
 
+- **Two more reverses.** `imine_formation` and `acetal_formation` gain a
+  reverse (`reversible`), so Schiff bases and acyclic acetals are reachable
+  backwards. The imine reverse refuses amides and isocyanates; the acetal
+  reverse refuses orthoesters, glycosides and cyclic acetals, the last
+  because with a ring oxygen it would cut the diol's own C-C bond.
+  `tests/test_reverse_rules.py` runs the round trip and a control for each.
 - **`ReactionTemplate.disconnection_smarts`**: a retrosynthetic rule, kept
   separate from `reversible` + `reverse_smarts` because disconnecting
   aspirin is not a claim that aspirin reverts. A template carries one or the
