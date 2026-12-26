@@ -5,17 +5,26 @@ the library to every combination of a set of substrates and reports what
 comes out. The tests below pin the enumeration semantics, the filtering, and
 -- at the end -- the limit of what filtering can do.
 """
+import json
+import pathlib
+import subprocess
+import sys
+
 import pytest
 
 pytest.importorskip("rdkit")
 
 from chemtrans import (
+    TRIAGE_CRITERIA,
     ChemTransEngine,
     ReactionTemplate,
     explore,
     find_gaps,
+    render_report,
     summarize,
     template,
+    triage,
+    triage_report,
 )
 
 # All four ship in the package; imported rather than restated so the two
@@ -247,3 +256,255 @@ def test_filtering_removes_broken_bookkeeping_not_bad_chemistry():
     assert suspect[0].validation.net_charge == 0
     # The only thing warning the reader is the standing caveat.
     assert any("graph-level hypothesis" in w for w in suspect[0].warnings)
+
+
+# ==========================================================================
+# Triage: a reading order, not a verdict
+# ==========================================================================
+
+# A shelf entry with an unspecified substituent. A template cannot conjure a
+# wildcard -- that is an atom appearing, which fails validation outright --
+# so the only wildcard triage ever sees came in with a substrate.
+WILDCARD_ALCOHOL = "*CCO"
+
+
+def test_triage_ranks_the_clean_novel_finding_first():
+    found = explore(library(), [ACETIC_ACID, ETHANOL], max_reactants=2)
+    ranked = triage(found)
+    assert ranked
+    assert ranked[0].score == 1.0
+    assert ranked[0].unmet == []
+    assert "CCOC(C)=O" in {m.canonical_smiles
+                           for m in ranked[0].discovery.products}
+    # Descending, so the list reads top to bottom.
+    assert [t.score for t in ranked] == sorted((t.score for t in ranked),
+                                               reverse=True)
+
+
+def test_the_score_is_the_fraction_of_criteria_met():
+    """And `met` plus `unmet` names every one of them, so the arithmetic is
+    visible rather than asserted."""
+    found = explore(library(), [ACETIC_ACID, ETHANOL, METHYLAMINE],
+                    max_reactants=2)
+    for item in triage(found):
+        assert sorted(item.met + item.unmet) == sorted(TRIAGE_CRITERIA)
+        assert item.score == len(item.met) / len(TRIAGE_CRITERIA)
+
+
+def test_a_hypothesis_template_ranks_below_a_literature_one():
+    """The control: the same reaction, the same products, one curated
+    difference. Nothing else may move the rank."""
+    literature = ReactionTemplate(
+        name="cited", reaction_smarts=ESTERIFICATION.reaction_smarts,
+        reaction_class="condensation", evidence="literature", confidence=0.6)
+    guess = ReactionTemplate(
+        name="guessed", reaction_smarts=ESTERIFICATION.reaction_smarts,
+        reaction_class="condensation", evidence="hypothesis", confidence=0.6)
+    found = explore(ChemTransEngine([literature, guess]),
+                    [ACETIC_ACID, ETHANOL], max_reactants=2)
+    ranked = {t.discovery.template_name: t for t in triage(found)}
+    assert ranked["cited"].score > ranked["guessed"].score
+    assert "curated_transformation" in ranked["cited"].met
+    assert "curated_transformation" in ranked["guessed"].unmet
+
+
+def test_a_wildcard_product_loses_exactly_one_criterion():
+    """Underspecification is scored once. The accompanying criteria are
+    asserted unchanged, so a later rewrite of the warning text cannot
+    quietly charge for it twice."""
+    found = explore(library(), [ACETIC_ACID, WILDCARD_ALCOHOL],
+                    max_reactants=2)
+    item = next(t for t in triage(found)
+                if any("*" in m.canonical_smiles
+                       for m in t.discovery.products))
+    assert "fully_specified" in item.unmet
+    assert "atoms_accounted" in item.met
+    assert "novel_product" in item.met
+
+
+def test_invalid_findings_are_dropped_rather_than_ranked_low():
+    """A result that breaks conservation of matter is not worth reading
+    whatever else is true of it. The control is the same run filtered: the
+    valid findings survive triage unchanged."""
+    engine = ChemTransEngine([ESTERIFICATION, BAD_REDUCTION])
+    substrates = [ACETIC_ACID, ETHANOL, "CC(C)=O"]
+    everything = explore(engine, substrates, max_reactants=2,
+                         require_valid=False)
+    assert any(not d.validation.valid for d in everything)
+    ranked = triage(everything)
+    assert ranked
+    assert all(t.discovery.validation.valid for t in ranked)
+    assert {t.discovery.key for t in ranked} == {
+        d.key for d in explore(engine, substrates, max_reactants=2)}
+
+
+def test_min_score_keeps_only_the_findings_that_meet_enough():
+    # DEHYDRATION drops water, so its findings lose `atoms_accounted` and
+    # score below 1.0; without it every finding here is perfect and the
+    # filter would have nothing to remove.
+    found = explore(ChemTransEngine([ESTERIFICATION, DEHYDRATION]),
+                    [ACETIC_ACID, ETHANOL], max_reactants=2)
+    perfect = triage(found, min_score=1.0)
+    assert perfect
+    assert all(t.score == 1.0 for t in perfect)
+    assert len(perfect) < len(triage(found))
+    assert triage(found, min_score=0.0) == triage(found)
+
+
+@pytest.mark.parametrize("min_score", [-0.1, 1.1])
+def test_a_nonsensical_min_score_is_rejected(min_score):
+    with pytest.raises(ValueError):
+        triage([], min_score=min_score)
+
+
+def test_triage_of_nothing_is_nothing():
+    assert triage([]) == []
+
+
+def test_the_order_is_stable_across_runs():
+    """Ties on score are broken by confidence and then the deduplication
+    key, so a report does not reshuffle between runs."""
+    found = explore(library(), [ACETIC_ACID, ETHANOL, METHYLAMINE],
+                    max_reactants=2)
+    once = [t.discovery.key for t in triage(found)]
+    twice = [t.discovery.key for t in triage(list(reversed(found)))]
+    assert once == twice
+
+
+# ==========================================================================
+# What triage cannot do
+# ==========================================================================
+
+def test_the_wrong_reaction_scores_as_high_as_the_right_one():
+    """The boundary, and the reason the word "breakthrough" is not used
+    anywhere in this module. The imine template matches any C=O, including
+    a carboxylic acid's, so acetic acid and methylamine give both the imine
+    (wrong) and the amide (right). Both are novel, balanced, fully
+    specified, literature-backed and confident, so both score 1.0. Triage
+    orders reading; it does not know which one is chemistry."""
+    engine = ChemTransEngine([IMINE_FORMATION, ReactionTemplate(
+        name="amide_formation",
+        reaction_smarts="[C:1](=[O:2])[OH:3].[NH2:4][C:5]"
+                        ">>[C:1](=[O:2])[N:4][C:5].[OH2:3]",
+        reaction_class="condensation",
+        evidence="literature", confidence=0.5)])
+    ranked = {t.discovery.template_name: t.score
+              for t in triage(explore(engine, [ACETIC_ACID, METHYLAMINE],
+                                      max_reactants=2))}
+    assert ranked["imine_formation"] == ranked["amide_formation"] == 1.0
+
+
+# ==========================================================================
+# Reporting
+# ==========================================================================
+
+def test_the_report_carries_its_counts_criteria_and_limitations():
+    found = explore(library(), [ACETIC_ACID, ETHANOL], max_reactants=2)
+    report = triage_report(found)
+    assert report["total"] == len(found)
+    assert report["ranked"] == len(triage(found))
+    assert report["criteria"] == dict(TRIAGE_CRITERIA)
+    assert report["met_counts"]["novel_product"] == \
+        sum(1 for t in triage(found) if t.discovery.novel)
+    assert report["limitations"]
+    # The claim the whole module turns on, stated in the artifact itself.
+    assert any("not evidence that the reaction occurs" in text
+               for text in report["limitations"])
+
+
+def test_a_shortened_list_states_the_full_count():
+    """`explore` refuses to truncate because a silent stop misleads. A
+    report may shorten its list, but only while saying so and reporting how
+    many there were."""
+    found = explore(ChemTransEngine([ESTERIFICATION, IMINE_FORMATION,
+                                     DEHYDRATION]),
+                    [ACETIC_ACID, ETHANOL, METHYLAMINE], max_reactants=2)
+    report = triage_report(found, limit=2)
+    assert len(report["findings"]) == 2
+    assert report["truncated"] is True
+    assert report["ranked"] > 2
+    assert triage_report(found, limit=None)["truncated"] is False
+    assert len(triage_report(found, limit=None)["findings"]) == report["ranked"]
+
+
+def test_invalid_findings_are_counted_not_hidden():
+    engine = ChemTransEngine([ESTERIFICATION, BAD_REDUCTION])
+    found = explore(engine, [ACETIC_ACID, ETHANOL, "CC(C)=O"],
+                    max_reactants=2, require_valid=False)
+    report = triage_report(found)
+    assert report["set_aside_invalid"] > 0
+    assert report["ranked"] + report["set_aside_invalid"] == report["total"]
+
+
+def test_the_report_is_json_serializable():
+    """It is the CLI's output and is meant to be passed around."""
+    found = explore(library(), [ACETIC_ACID, ETHANOL], max_reactants=2)
+    assert json.loads(json.dumps(triage_report(found)))["ranked"] >= 1
+
+
+def test_a_nonsensical_limit_is_rejected():
+    with pytest.raises(ValueError):
+        triage_report([], limit=0)
+
+
+def test_the_rendered_report_leads_with_the_limitations():
+    found = explore(library(), [ACETIC_ACID, ETHANOL], max_reactants=2)
+    report = triage_report(found)
+    text = render_report(report)
+    assert text.index("Limitations") < text.index("Findings, in reading order")
+    for limitation in report["limitations"]:
+        assert limitation in text
+    # Each finding readable as a reaction, with what it failed on.
+    assert "CC(=O)O + CCO -> CCOC(C)=O + O" in text
+    assert "unmet:" in text
+    assert text.endswith("\n")
+
+
+def test_the_rendered_report_says_nothing_was_found_without_pretending():
+    text = render_report(triage_report([]))
+    assert "0 findings, 0 ranked" in text
+    assert "Limitations" in text
+
+
+# ==========================================================================
+# The CLI
+# ==========================================================================
+
+def run_cli(*args):
+    return subprocess.run([sys.executable, "-m", "chemtrans.cli", *args],
+                          cwd=pathlib.Path(__file__).resolve().parent.parent,
+                          capture_output=True, text=True, check=False)
+
+
+def test_the_cli_explores_a_shelf_and_reports():
+    result = run_cli("explore", ACETIC_ACID, ETHANOL, "--limit", "3")
+    assert result.returncode == 0, result.stderr
+    assert "chemtrans triage report" in result.stdout
+    assert "Limitations" in result.stdout
+    assert "not evidence that the reaction occurs" in result.stdout
+
+
+def test_the_cli_emits_json_on_request():
+    result = run_cli("explore", ACETIC_ACID, ETHANOL, "--json")
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["ranked"] >= 1
+    assert report["limitations"]
+
+
+def test_the_cli_uses_the_shipped_library():
+    """Not a bare engine: a shelf explored with no templates finds nothing,
+    which reads like a result rather than a misconfiguration."""
+    result = run_cli("explore", ACETIC_ACID, ETHANOL, "--json")
+    assert json.loads(result.stdout)["total"] > 0
+
+
+def test_the_cli_refuses_an_enumeration_it_cannot_finish():
+    """`explore`'s refusal reaches the user rather than being swallowed."""
+    result = run_cli("explore", ACETIC_ACID, ETHANOL, ACETALDEHYDE,
+                     METHYLAMINE, "--max-reactants", "3",
+                     "--max-combinations", "10")
+    assert result.returncode != 0
+    assert "84 combinations" in result.stderr        # 4 + 16 + 64
+    assert "Traceback" not in result.stderr          # a message, not a crash
+    assert result.stdout == ""

@@ -716,6 +716,58 @@ and every check are content. **The filter removes results that break
 conservation laws; it cannot remove results that obey them and are still
 wrong.**
 
+### Triage and reporting
+
+A shelf of ten substrates produces more findings than anyone will read, and
+`explore` orders them only by the template's curated confidence. `triage`
+supplies a reading order from five criteria, each decidable from the finding
+itself:
+
+| Criterion | Met when |
+|-----------|----------|
+| `novel_product` | a product is absent from the declared known set |
+| `atoms_accounted` | every reactant atom appears in the products |
+| `fully_specified` | no wildcard atoms in the reactants or products |
+| `curated_transformation` | the template cites literature, not a hypothesis |
+| `confident_template` | the template's curated confidence is at least 0.5 |
+
+```python
+from chemtrans import explore, render_report, triage, triage_report
+
+found = explore(default_engine(), ["CC(=O)O", "CCO", "CN"], max_reactants=2)
+best = triage(found, min_score=1.0)        # the findings meeting all five
+best[0].score, best[0].met, best[0].unmet  # the arithmetic, not just the rank
+print(render_report(triage_report(found)))
+```
+
+`score` is the fraction of criteria met -- all five count equally, because
+weighting them would invent a precision the inputs do not have -- and `met`
+and `unmet` name every one, so a rank can be audited rather than trusted.
+Findings that fail validation are dropped rather than ranked low: a result
+that breaks conservation of charge or matter is not worth reading whatever
+else is true of it. Ties break on confidence and then the deduplication key,
+so a report does not reshuffle between runs.
+
+`triage_report` attaches the counts, the criteria and the limitations;
+`render_report` prints it with the limitations first. A report may shorten
+its list of findings, but says so and states the full count -- unlike
+`explore`, which refuses to truncate, because there the omission would be
+invisible. From the CLI:
+
+```console
+$ chemtrans explore "CC(=O)O" "CCO" "CN" --limit 5
+$ chemtrans explore "CC(=O)O" "CCO" --min-score 1.0 --json
+```
+
+**A rank is a reading order and nothing else.** No criterion is evidence that
+a reaction occurs, and `curated_transformation` means the template cites
+literature for the transformation *class*, not that a validated procedure
+backs this application of it. The imine above makes the point, and is pinned
+as a triage test too: it and the amide are both novel, balanced, fully
+specified, literature-backed and confident, so **both score 1.0**. Triage
+orders reading; it does not know which one is chemistry. Nothing in this
+package detects a breakthrough.
+
 ## Thermodynamics and kinetics
 
 Everything else in this package reasons from structure. `chemtrans/thermo.py`
