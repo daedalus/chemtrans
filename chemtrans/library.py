@@ -1020,6 +1020,226 @@ AMADORI_REARRANGEMENT = ReactionTemplate(
 )
 
 
+# --- photosynthesis: Water oxidation, photophosphorylation, the Calvin cycle.
+#     Written for tests/test_photosynthesis.py.
+
+# Open-chain sugars, free acids, and H2 for NADPH + H+, as in krebs_cycle.
+# A stereocentre is written into the product where a step creates one, so the
+# RuBP that comes out of the cycle is the RuBP that went in. It is written
+# into a reactant only where telling two epimers apart is the point.
+
+PHOTOSYSTEM_II = ReactionTemplate(
+    name="photosystem_ii_water_oxidation",
+    # Plastoquinone carries the four electrons away as two quinols, so unlike
+    # the half-reactions in DECOYS this one can be written in full.
+    reaction_smarts="[OH2:1].[OH2:2]"
+                    ".[O:3]=[C:4]1[C:5]=[C:6][C:7](=[O:8])[C:9]=[C:10]1"
+                    ".[O:11]=[C:12]1[C:13]=[C:14][C:15](=[O:16])[C:17]=[C:18]1"
+                    ">>[O:1]=[O:2]"
+                    ".[OH:3][c:4]1[c:5][c:6][c:7]([OH:8])[c:9][c:10]1"
+                    ".[OH:11][c:12]1[c:13][c:14][c:15]([OH:16])[c:17][c:18]1",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "1.10.3.9", "wavelength_nm": "680",
+                "photons_per_o2": "4", "cofactor": "Mn4CaO5"},
+    notes="2 H2O + 2 PQ -> O2 + 2 PQH2. Uphill without light, and the photons "
+          "are not reactants, so nothing here says so. Any 1,4-benzoquinone "
+          "matches. Chlorophyll, the Mn4CaO5 cluster and the protons moved "
+          "across the membrane are absent.",
+)
+
+ATP_SYNTHASE = ReactionTemplate(
+    name="atp_synthase",
+    # The [C:1] makes the acceptor a nucleoside diphosphate rather than free
+    # pyrophosphate; the two [OH] on [P:6] exclude ATP itself.
+    reaction_smarts="[C:1][O:2][P:3](=[O:4])[O:5][P:6](=[O:7])([OH:8])[OH:9]"
+                    ".[OH:10][P:11](=[O:12])([OH:13])[OH:14]"
+                    ">>[C:1][O:2][P:3](=[O:4])[O:5][P:6](=[O:7])([OH:8])[O:9]"
+                    "[P:11](=[O:12])([OH:13])[OH:14].[OH2:10]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "7.1.2.2", "driven_by": "proton gradient"},
+    notes="ADP + Pi -> ATP + H2O. Uphill: the proton gradient that drives it "
+          "is not representable. Which oxygen leaves as water is a mapping "
+          "choice.",
+)
+
+RUBISCO_CARBOXYLATION = ReactionTemplate(
+    name="rubisco_carboxylation",
+    # CO2 bonds to C2 and water to C3, and the C2-C3 bond breaks. The phosphate
+    # on C5 is spelled out because fructose bisphosphate matches without it.
+    reaction_smarts="[O:1]=[C:2]([CH2:3][O:4][P:5])[CH1:6]([OH:7])"
+                    "[CH1:8]([OH:9])[CH2:10][O:11][P:12]"
+                    ".[O:13]=[C:14]=[O:15].[OH2:16]"
+                    ">>[OH:13][C:14](=[O:15])[C@H:2]([OH:1])[CH2:3][O:4][P:5]"
+                    ".[OH:16][CH0:6](=[O:7])[CH1:8]([OH:9])[CH2:10][O:11][P:12]",
+    reaction_class="carboxylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.1.1.39", "enzyme": "RuBisCO"},
+    notes="RuBP + CO2 + H2O -> 2 3-phosphoglycerate. The enediolate and the "
+          "six-carbon intermediate are skipped. Competes with "
+          "rubisco_oxygenation; the ratio is not represented.",
+)
+
+RUBISCO_OXYGENATION = ReactionTemplate(
+    name="rubisco_oxygenation",
+    reaction_smarts="[O:1]=[C:2]([CH2:3][O:4][P:5])[CH1:6]([OH:7])"
+                    "[CH1:8]([OH:9])[CH2:10][O:11][P:12].[O:13]=[O:14]"
+                    ">>[OH:13][C:2](=[O:1])[CH2:3][O:4][P:5]"
+                    ".[OH:14][CH0:6](=[O:7])[CH1:8]([OH:9])[CH2:10][O:11][P:12]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "4.1.1.39", "enzyme": "RuBisCO"},
+    notes="RuBP + O2 -> 3-phosphoglycerate + 2-phosphoglycolate, the entry to "
+          "photorespiration. The salvage pathway after it is not here. In the "
+          "enzyme one O2 oxygen leaves as water and a water oxygen replaces "
+          "it; this mapping puts both in the products.",
+)
+
+PHOSPHOGLYCERATE_KINASE = ReactionTemplate(
+    name="phosphoglycerate_kinase",
+    # Three phosphorus atoms in a row, so ADP is not taken for ATP.
+    reaction_smarts="[OH:1][C:2](=[O:3])[CH1:4]([OH:5])[CH2:6][O:7][P:8]"
+                    ".[OH:9][P:10](=[O:11])([OH:12])[O:13][P:14][O:15][P:16]"
+                    ">>[OH:9][P:10](=[O:11])([OH:12])[O:1][C:2](=[O:3])"
+                    "[CH1:4]([OH:5])[CH2:6][O:7][P:8]"
+                    ".[OH:13][P:14][O:15][P:16]",
+    reaction_class="phosphorylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "2.7.2.3"},
+    notes="3-phosphoglycerate + ATP -> 1,3-bisphosphoglycerate + ADP. An "
+          "equilibrium that lies to the left; the next step pulls it over.",
+)
+
+GLYCERALDEHYDE_PHOSPHATE_DH = ReactionTemplate(
+    name="glyceraldehyde_phosphate_dehydrogenase",
+    reaction_smarts="[O:1]=[C:2]([O:3][P:4])[CH1:5]([OH:6])[CH2:7][O:8][P:9]"
+                    ".[H:10][H:11]"
+                    ">>[O:1]=[C:2]([H:10])[CH1:5]([OH:6])[CH2:7][O:8][P:9]"
+                    ".[H:11][O:3][P:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "1.2.1.13", "cofactor": "NADPH"},
+    notes="Surrogate: H2 stands in for NADPH + H+. "
+          "1,3-bisphosphoglycerate -> glyceraldehyde 3-phosphate + Pi.",
+)
+
+TRIOSE_PHOSPHATE_ISOMERASE = ReactionTemplate(
+    name="triose_phosphate_isomerase",
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3]([OH:4])[CH2:5][O:6][P:7]"
+                    ">>[CH2:1]([OH:2])[CH0:3](=[O:4])[CH2:5][O:6][P:7]",
+    reaction_class="isomerization",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "5.3.1.1"},
+    notes="Glyceraldehyde 3-phosphate -> dihydroxyacetone phosphate. An "
+          "equilibrium, written in the direction the cycle runs.",
+)
+
+CALVIN_ALDOLASE = ReactionTemplate(
+    name="calvin_aldolase",
+    reaction_smarts="[OH:1][CH2:2][C:3](=[O:4])[CH2:5][O:6][P:7]"
+                    ".[CH1:8](=[O:9])[CH1:10][OH:11]"
+                    ">>[O:4]=[C:3]([CH2:5][O:6][P:7])[C@@H:2]([OH:1])"
+                    "[C@H:8]([OH:9])[CH1:10][OH:11]",
+    reaction_class="aldol_addition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.1.2.13"},
+    notes="DHAP + an aldose -> a ketose 1-phosphate: fructose bisphosphate "
+          "from glyceraldehyde 3-phosphate, sedoheptulose bisphosphate from "
+          "erythrose 4-phosphate. The 3S,4R outcome is the enzyme's, written "
+          "in by hand; any alpha-hydroxy aldehyde matches.",
+)
+
+CALVIN_BISPHOSPHATASE = ReactionTemplate(
+    name="calvin_bisphosphatase",
+    # Three CHOH after the ketone: fructose and sedoheptulose bisphosphate
+    # match, ribulose bisphosphate has two and does not.
+    reaction_smarts="[P:1][O:2][CH2:3][C:4](=[O:5])[CH1:6]([OH:7])"
+                    "[CH1:8]([OH:9])[CH1:10][OH:11].[OH2:12]"
+                    ">>[OH:2][CH2:3][C:4](=[O:5])[CH1:6]([OH:7])"
+                    "[CH1:8]([OH:9])[CH1:10][OH:11].[OH:12][P:1]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "3.1.3.11 and 3.1.3.37"},
+    notes="Removes the 1-phosphate from fructose or sedoheptulose "
+          "bisphosphate. Two enzymes, one graph edit.",
+)
+
+TRANSKETOLASE = ReactionTemplate(
+    name="transketolase",
+    # The donor's C3 is stereospecific: xylulose, fructose and sedoheptulose
+    # share it, and ribulose 5-phosphate, its epimer there, is refused.
+    reaction_smarts="[OH:1][CH2:2][C:3](=[O:4])[C@@H:5]([OH:6])[CH1:7][OH:8]"
+                    ".[CH1:9](=[O:10])[CH1:11][OH:12]"
+                    ">>[OH:1][CH2:2][C:3](=[O:4])[C@@H:9]([OH:10])[CH1:11][OH:12]"
+                    ".[CH1:5](=[O:6])[CH1:7][OH:8]",
+    reaction_class="group_transfer",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "2.2.1.1", "cofactor": "thiamine pyrophosphate"},
+    notes="Moves C1-C2 of a ketose onto an aldose. The thiamine adduct that "
+          "carries the fragment is skipped. Any alpha-hydroxy aldehyde "
+          "accepts, so unwanted donor/acceptor pairs also fire.",
+)
+
+RIBOSE_PHOSPHATE_ISOMERASE = ReactionTemplate(
+    name="ribose_phosphate_isomerase",
+    # aldose_ketose_isomerization restricted to a pentose 5-phosphate, so
+    # erythrose 4-phosphate and the hexoses do not fire.
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3]([OH:4])[CH1:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ">>[CH2:1]([OH:2])[CH0:3](=[O:4])[CH1:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]",
+    reaction_class="isomerization",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "5.3.1.6"},
+    notes="Ribose 5-phosphate -> ribulose 5-phosphate. An equilibrium, "
+          "written in the direction the cycle runs.",
+)
+
+RIBULOSE_PHOSPHATE_EPIMERASE = ReactionTemplate(
+    name="ribulose_phosphate_epimerase",
+    # Only the parity at C3 changes, so without stereochemistry this template
+    # would be a no-op.
+    reaction_smarts="[OH:1][CH2:2][C:3](=[O:4])[C@@H:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ">>[OH:1][CH2:2][C:3](=[O:4])[C@H:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]",
+    reaction_class="epimerization",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "5.1.3.1"},
+    notes="Xylulose 5-phosphate -> ribulose 5-phosphate. The enediolate is "
+          "skipped, and so is the hydrogen exchange with solvent.",
+)
+
+PHOSPHORIBULOKINASE = ReactionTemplate(
+    name="phosphoribulokinase",
+    # C3 is stereospecific so that xylulose 5-phosphate is refused.
+    reaction_smarts="[OH:1][CH2:2][C:3](=[O:4])[C@H:5]([OH:6])"
+                    "[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ".[OH:12][P:13](=[O:14])([OH:15])[O:16][P:17][O:18][P:19]"
+                    ">>[OH:12][P:13](=[O:14])([OH:15])[O:1][CH2:2][C:3](=[O:4])"
+                    "[C@H:5]([OH:6])[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ".[OH:16][P:17][O:18][P:19]",
+    reaction_class="phosphorylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "2.7.1.19"},
+    notes="Ribulose 5-phosphate + ATP -> RuBP + ADP, which closes the cycle.",
+)
+
+
 # --- discovery: Templates the discovery tests need and the organic set lacks.
 #     Lifted from tests/test_discovery.py.
 
@@ -1294,6 +1514,21 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "maillard": (
         MAILLARD_SCHIFF_BASE,
         AMADORI_REARRANGEMENT,
+    ),
+    "photosynthesis": (
+        PHOTOSYSTEM_II,
+        ATP_SYNTHASE,
+        RUBISCO_CARBOXYLATION,
+        RUBISCO_OXYGENATION,
+        PHOSPHOGLYCERATE_KINASE,
+        GLYCERALDEHYDE_PHOSPHATE_DH,
+        TRIOSE_PHOSPHATE_ISOMERASE,
+        CALVIN_ALDOLASE,
+        CALVIN_BISPHOSPHATASE,
+        TRANSKETOLASE,
+        RIBOSE_PHOSPHATE_ISOMERASE,
+        RIBULOSE_PHOSPHATE_EPIMERASE,
+        PHOSPHORIBULOKINASE,
     ),
     "discovery": (
         DEHYDRATION,

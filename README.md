@@ -665,7 +665,9 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
-The `maillard` family is the one not lifted from a test file. It holds the
+The `photosynthesis` family has [its own section](#photosynthesis).
+
+The `maillard` family was not lifted from a test file either. It holds the
 two steps of non-enzymatic browning that are single graph edits -- the
 aldose/amine Schiff base and the Amadori rearrangement to the
 1-amino-1-deoxy-2-ketose -- and stops there. Everything a cook means by the
@@ -1116,6 +1118,36 @@ Step 7 is fumarase, already covered in the enzyme tests. What the cycle adds:
   the template leaves the new double bond unspecified and so does not produce
   fumarate at all. Matching on stereochemistry is filtered now; writing it
   into a product is still the curator's job.
+
+## Photosynthesis
+
+`tests/test_photosynthesis.py` covers the `photosynthesis` family: water
+oxidation, ATP synthesis, both RuBisCO reactions, and the Calvin cycle through
+its regeneration phase.
+
+    2 H2O + 2 PQ -> O2 + 2 PQH2          ADP + Pi -> ATP + H2O
+    3 CO2 + 9 ATP + 6 [2H] + 5 H2O  ->  G3P + 9 ADP + 8 Pi
+
+The test runs three turns from a pool, each step consuming only what earlier
+steps left, and gets its three RuBP back with the same stereochemistry.
+NADPH + H+ is carried as H2, plastoquinone is truncated to p-benzoquinone, and
+sugars are open-chain.
+
+What stays outside the templates:
+
+- **The photon.** Water oxidation by a quinone is uphill without light. The
+  template reports it as valid and does not mention light.
+- **The link between the halves.** Water oxidation ends at the quinol and the
+  Calvin cycle asks for H2. Cytochrome b6f, photosystem I and the NADP+
+  reductase between them are not written, so 6 CO2 + 6 H2O -> C6H12O6 + 6 O2
+  is not something the family derives.
+- **The proton gradient**, so nothing drives ATP synthase.
+- **The cycle.** The order of steps and how often each runs are the test's.
+- **Carboxylation against oxygenation.** RuBisCO does both; each template
+  fires on its own and no ratio is represented.
+- **Most substrate specificity.** Where two sugar phosphates had to be told
+  apart, the SMARTS says so. Transketolase and aldolase still accept any
+  alpha-hydroxy aldehyde.
 
 ## The Birkeland-Eyde process
 
