@@ -165,15 +165,31 @@ def test_the_two_oxidation_states_of_palladium_are_distinguishable():
     assert OXIDATIVE_ADDITION.conditions["oxidation_state_after"] == "II"
 
 
-def test_turnover_is_not_represented():
-    """One palladium turns over thousands of times. The engine consumes it
-    once, like any other reagent, and has nowhere to put a turnover number."""
+def test_a_single_prediction_still_has_no_notion_of_turnover():
+    """Unchanged, and correctly so: one step is one step, and the metal is
+    genuinely gone from the pool after it. Turnover is a property of a
+    sequence, not of a prediction, which is why it lives in
+    `chemtrans/catalysis.py` rather than on ProductPrediction."""
     out = ChemTransEngine([OXIDATIVE_ADDITION]).predict(
         [PD0, BROMOBENZENE], top_k=1)[0]
     assert not hasattr(out, "turnover_number")
     assert not hasattr(out, "catalytic")
     # Stoichiometrically the metal is simply gone from the pool.
     assert inventory(PD0, BROMOBENZENE) == inventory(ARYL_PD_BROMIDE)
+
+
+def test_the_package_does_turn_the_cycle_over():
+    """What `chemtrans/catalysis.py` adds: one palladium, handed in once
+    and never topped up, carrying three couplings."""
+    from chemtrans.catalysis import analyze_cycle, turn_over
+
+    run = turn_over([OXIDATIVE_ADDITION, TRANSMETALATION,
+                     REDUCTIVE_ELIMINATION],
+                    {PD0: 1, BROMOBENZENE: 3, PHENYLBORONIC_ACID: 3}, turns=3)
+    assert run.turns_completed == 3
+    assert run.final_pool[PD0] == 1            # returned every time
+    assert run.catalyst_intact
+    assert analyze_cycle(list(run.history)).catalysts == (PD0,)
 
 
 def test_the_ligands_that_decide_everything_are_absent():

@@ -191,6 +191,209 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## Catalyst turnover
+
+A catalyst is consumed in one step and regenerated in a later one, so one
+palladium atom carries thousands of couplings. `predict` spends it like any
+reagent, and three templates spelling out a Suzuki cycle looked like three
+unrelated reactions -- nothing recorded that the palladium released by the
+third step is the palladium taken by the first.
+
+```python
+from chemtrans import analyze_cycle, turn_over
+
+run = turn_over([OXIDATIVE_ADDITION, TRANSMETALATION, REDUCTIVE_ELIMINATION],
+                {"[Pd]": 1, "Brc1ccccc1": 3, "OB(O)c1ccccc1": 3}, turns=3)
+
+run.turns_completed        # 3
+run.final_pool             # one Pd, three biphenyls, no bromobenzene left
+run.catalyst_intact        # True
+
+analyze_cycle(list(run.history)).catalysts       # ('[Pd]',)
+analyze_cycle(list(run.history)).intermediates   # the two organopalladiums
+```
+
+The palladium is handed in once and never topped up. Each turn takes
+reactants from the pool and returns products to it, so the claim that one
+catalyst serves many passes is executed rather than asserted.
+
+**Telling a catalyst from an intermediate.** Both net to zero over a pass,
+so counting cannot separate them. The order can: a catalyst is taken from
+the pool before it is returned, an intermediate is made before it is used.
+That puts palladium among the catalysts and both organopalladium species
+among the intermediates, which is the chemistry. It does mean the steps
+have to be in mechanistic order for the labels to mean anything -- rotating
+the cycle makes an intermediate look like the catalyst, and a test pins
+that rather than leaving it implicit.
+
+**Telling a catalyst from a sacrificial reagent.** A species on both sides
+that does *not* return to its starting amount is consumed overall. That is
+a reagent, not a catalyst, and calling it one would be the whole error, so
+it is reported separately as `sacrificial`.
+
+A turn that cannot complete is rolled back rather than left half-finished,
+which would strand an intermediate in the pool and make the catalyst look
+consumed. `stalled_at` names the step and `turns_completed` counts whole
+turns only.
+
+**Four things it does not do.**
+
+- **The turn count is an argument, not a prediction.** Ask for fifty turns
+  with enough substrate and you get fifty.
+- **Catalyst deactivation is not modelled** -- aggregation to palladium
+  black, ligand loss, poisoning. That is what actually ends a real cycle,
+  so a turnover number taken from a run here would be fiction.
+  `turnover_number` exists, takes two measured amounts, and says in its
+  docstring that nothing in this package predicts either.
+- **No rates**, so no turnover frequency and no rate-determining step.
+- **Each step takes the first pool combination it accepts**, in sorted
+  order for reproducibility. A real mixture would partition by
+  concentration between competing options.
+
+## Chelate rings
+
+"Chelate" means precisely the formation of a ring, and RDKit's ring
+perception ignores dative bonds -- so the defining feature of the thing was
+invisible to anything that asked about rings. Ethylenediamine on nickel is
+five atoms joined by five bonds, one cycle by Euler's formula, and
+`NumRings()` returned zero.
+
+```python
+from chemtrans import analyze_chelation
+
+report = analyze_chelation("C1C[NH2]->[Ni+2]<-[NH2]1")
+report.covalent_ring_count          # 0  -- what RDKit sees unaided
+len(report.chelate_rings)           # 1  -- what counting dative bonds buys
+report.chelate_rings[0].size        # 5
+report.chelate_rings[0].donor_symbols   # ('N', 'N')
+```
+
+The fix turned out smaller than expected. RDKit can see the ring: the ring
+finder that runs during sanitization leaves dative bonds out, while
+`FastFindRings` counts them. Calling that explicitly on a copy is the whole
+of it. An earlier version of this module also rewrote coordinate bonds as
+single bonds first, on the assumption they had to be disguised as ordinary
+ones -- they do not, and reverting that step broke no test, which is how
+the dead code was found. The copy is still needed, since `FastFindRings`
+writes its findings into the molecule it is handed.
+
+`covalent_ring_count` is reported alongside, so the difference between it
+and the rings found is exactly what counting dative bonds bought.
+`denticity` counts donors at a centre, and is deliberately a property of the
+centre rather than of one ligand: two monodentate ligands and one bidentate
+ligand both give two, and the ring is what distinguishes them.
+
+**Three things it does not do.**
+
+- **It does not give you the chelate effect.** Why a bidentate ligand binds
+  orders of magnitude more tightly than two monodentate ones is largely
+  entropic -- one ligand displacing two raises the particle count -- and
+  that is thermodynamics, not topology. Nothing in this package computes it,
+  and `thermo.py` has no data for complexes.
+- **Coordination has to be drawn.** A complex written as separate ions has
+  no metal-ligand bonds and therefore no ring, and no amount of perception
+  will supply one.
+- **Rings come from `FastFindRings`**, a quick ring finder rather than a
+  symmetrized smallest-set: the count is reliable, the particular rings
+  chosen for a fused system need not be.
+
+An unusual ring size is remarked on, not rejected. Five- and six-membered
+chelates are what forms in practice, but a seven-membered one is a fact
+about the structure rather than an error.
+
+## Resonance forms
+
+A molecule drawn two ways is one molecule, but two SMILES are two
+dictionary keys. `chemtrans/resonance.py` reconciles them.
+
+The problem is narrower than it looks, and the examples everyone reaches
+for are the wrong ones. Canonical SMILES **already** collapses resonance
+related by symmetry -- carboxylate, nitro, nitrate, allyl cation all give
+one string however they are drawn, because the alternatives are the same
+graph with the atoms relabelled. What survives is *asymmetric* resonance,
+where the forms are genuinely different graphs. In common chemistry that
+is three cases:
+
+```
+enolate       [CH2-]C(C)=O   and   C=C(C)[O-]
+amide         CC(N)=O        and   CC(=[NH2+])[O-]
+thiocyanate   N#C[S-]        and   [N-]=C=S
+```
+
+```python
+from chemtrans import canonical_resonance, same_resonance_system
+
+canonical_resonance("CC(=O)[CH2-]")                    # 'C=C(C)[O-]'
+same_resonance_system("CC(=O)[CH2-]", "CC([O-])=C")    # True
+```
+
+The representative is the lexicographic minimum of the enumerated forms:
+deterministic, which is the only property a canonical form needs, and
+**not** a claim about which structure contributes most. For hydrazoic acid
+it picks a charge-separated form no chemist would draw first. That is
+fine, and it would be wrong to read it as naming the major contributor.
+
+`explore(..., unify_resonance=True)` applies this to deduplication and to
+the novelty check, so a catalogued molecule drawn the other way is
+recognised. It is off by default: enumeration costs time per molecule and
+most libraries never emit the asymmetric cases.
+
+**Resonance is not tautomerism.** Acetone and prop-1-en-2-ol differ by
+where a hydrogen sits, which makes them two compounds that interconvert,
+not two drawings of one. Nothing here merges them, and a test holds that
+line -- merging tautomers would be a worse error than leaving resonance
+forms apart.
+
+**When the enumeration is truncated it says so and gives up the
+unification.** A large conjugated system can have very many forms, and a
+minimum taken over whichever subset was generated first would depend on
+generation order -- the one thing a canonical form may not do. The result
+falls back to plain canonical SMILES and sets `truncated`.
+
+## The template library
+
+The package ships a curated template library. Until recently it shipped none
+at all -- every template lived in a test module, so using the engine meant
+importing from `tests/` or writing your own:
+
+```python
+from chemtrans import default_engine, explore, known_molecules
+
+engine = default_engine()                    # 17 templates, exercised by the suite
+explore(engine, ["CC(=O)O", "CCO", "CN"], max_reactants=2)
+```
+
+`KNOWN_REACTIONS` is the other half. Each entry records a reaction the
+library produces, together with the template that produces it, and the suite
+**replays every one of them**: a template that stops working, or starts
+producing something else, fails the build rather than leaving a stale record
+behind. Several entries were found by running `explore` over a shelf of
+reagents rather than written by hand -- including the two self-reactions,
+acetic anhydride and the butadiene dimerization to 4-vinylcyclohexene, which
+a person enumerating pairs tends to skip because reacting a molecule with
+another copy of itself does not occur to them.
+
+Recording findings also sharpens the novelty flag. Re-running the shelf
+above against the catalogue leaves 2 of 19 results marked novel, and both
+are cases a curator should look at: an imine template firing on a carboxylic
+acid, where the real reaction gives an amide, and a Markovnikov hydration of
+butadiene. That is not cleverness on the library's part -- it is what
+happens when the verified findings are catalogued and the doubtful ones are
+not.
+
+Two deliberate omissions, both pinned as tests. `ketone_reduction_implicit_hydride`
+reduces a ketone with no reductant and invents two hydrogens; it stays in the
+test suite as a worked example of what the mass balance check catches.
+`peptide_bond_formation` was byte-identical to `amide_formation` -- a peptide
+bond *is* an amide bond -- so it reported every finding twice and only the
+general template ships.
+
+**What a known reaction is not.** These are template applications that
+balance and sanitize, curated by hand for chemical sense. They are not
+evidence that a reaction runs under any conditions; the library carries no
+conditions, yields or rates, and `confidence` is a number the template author
+chose. A reaction absent from the catalogue means nobody added it.
+
 ## Reaction discovery
 
 `chemtrans/discovery.py` answers the question the rest of the API does not.
@@ -203,7 +406,7 @@ combinations and applying the library to each. It is forward search where
 ```python
 from chemtrans import ChemTransEngine, explore, summarize
 
-engine = ChemTransEngine([esterification, imine_formation])
+engine = default_engine()        # or ChemTransEngine([...]) with your own
 found = explore(engine, ["CC(=O)O", "CCO"], max_reactants=2)
 summarize(found)["products"]       # ['CC(=O)OC(C)=O', 'CCOC(C)=O', 'O', ...]
 ```

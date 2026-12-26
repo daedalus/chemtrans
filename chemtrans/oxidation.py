@@ -170,6 +170,23 @@ def state_summary(molecules: list[Molecule | str]) -> dict[str, list[int]]:
     return {element: sorted(states) for element, states in grouped.items()}
 
 
+def _states_by_molecule(
+        molecules: list[Molecule | str]) -> dict[str, list[tuple[int, int]]]:
+    """Oxidation states grouped by element, each tagged with which
+    molecule of the set it came from.
+
+    Needed to tell a real disproportionation from an element that merely
+    moved both ways inside one molecule.
+    """
+    grouped: dict[str, list[tuple[int, int]]] = {}
+    for index, item in enumerate(molecules):
+        for atom in oxidation_states(item):
+            grouped.setdefault(atom.symbol, []).append((atom.state, index))
+    for states in grouped.values():
+        states.sort()
+    return grouped
+
+
 def _pair_states(before: list[int], after: list[int]) -> list[tuple[int, int]]:
     """Pair an element's states across a reaction, assuming least movement.
 
@@ -188,6 +205,12 @@ def analyze_redox(reactants: list[Molecule | str],
     What this adds is *identification*: which element was oxidized, which
     reduced, whether an element did both, and how many electrons moved.
 
+    An element whose atoms move in both directions within a single product
+    molecule is reported as internally compensated instead. Adding water
+    across a double bond formally oxidizes one carbon and reduces the
+    other with no oxidant or reductant present, which is an artefact of
+    the bookkeeping rather than a redox reaction.
+
     What it does not add is a conservation check. Oxidation states sum to
     total charge, so if charge and atom counts are conserved the electron
     bookkeeping balances automatically -- it is implied by the checks
@@ -196,10 +219,12 @@ def analyze_redox(reactants: list[Molecule | str],
     """
     before = state_summary(reactants)
     after = state_summary(products)
+    after_by_molecule = _states_by_molecule(products)
 
     oxidized: list[str] = []
     reduced: list[str] = []
     disproportionated: list[str] = []
+    internally_compensated: list[str] = []
     changes: dict[str, dict] = {}
     warnings: list[str] = []
     gained = 0
@@ -221,12 +246,29 @@ def analyze_redox(reactants: list[Molecule | str],
             continue
 
         pairs = _pair_states(start, end)
+        # Pair each product state with the molecule it ended up in, in the
+        # same sorted order the pairing used.
+        hosts = [molecule for _state, molecule in after_by_molecule[element]]
         ups = [(a, b) for a, b in pairs if b > a]
         downs = [(a, b) for a, b in pairs if b < a]
+        up_molecules = {hosts[i] for i, (a, b) in enumerate(pairs) if b > a}
+        down_molecules = {hosts[i] for i, (a, b) in enumerate(pairs) if b < a}
         changes[element] = {
             "reactants": start, "products": end,
             "paired": [list(p) for p in pairs],
         }
+
+        # Both directions inside one molecule is not a redox process. An
+        # alkene taking on water formally oxidizes one carbon and reduces
+        # the other, and no electron leaves the molecule: there is no
+        # oxidant and no reductant. A real disproportionation separates
+        # the two, which is what distinguishes nitrogen dioxide giving
+        # nitrate and nitric oxide from ethene giving ethanol.
+        if ups and downs and not up_molecules.isdisjoint(down_molecules):
+            internally_compensated.append(element)
+            changes[element]["internally_compensated"] = True
+            continue
+
         if ups:
             oxidized.append(element)
             gained += sum(b - a for a, b in ups)
@@ -238,6 +280,9 @@ def analyze_redox(reactants: list[Molecule | str],
     limitations = [
         "Electron balance is implied by charge and atom conservation, so "
         "it is not an independent check on a reaction's validity.",
+        "An element moving both ways inside one product molecule is "
+        "reported as internally compensated rather than as a redox "
+        "change, since no electron leaves the molecule.",
         "States are paired across the reaction by sorted order, not by "
         "atom mapping, which assumes the least electron movement "
         "consistent with the two sets.",
@@ -251,6 +296,7 @@ def analyze_redox(reactants: list[Molecule | str],
         is_redox=bool(oxidized or reduced),
         oxidized=oxidized, reduced=reduced,
         disproportionated=disproportionated,
+        internally_compensated=internally_compensated,
         electrons=gained if (oxidized or reduced) else None,
         changes=changes, warnings=warnings, limitations=limitations,
     )

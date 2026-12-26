@@ -57,10 +57,25 @@ class Discovery:
         """Identity for deduplication: which template, acting on which
         multiset of reactants, giving which multiset of products. Ordering
         is deliberately discarded -- A + B and B + A are one finding."""
+        return self.identity()
+
+    def identity(self, unify_resonance: bool = False) -> tuple:
+        """The deduplication key, optionally collapsing resonance forms.
+
+        With `unify_resonance`, two findings that differ only in which
+        resonance form a template happened to emit become one. Off by
+        default: enumerating forms costs real time per molecule, and most
+        libraries never produce the asymmetric cases where it matters.
+        """
+        if unify_resonance:
+            from .resonance import canonical_resonance as form
+        else:
+            def form(smiles: str) -> str:
+                return smiles
         return (
             self.template_name,
-            tuple(sorted(m.canonical_smiles for m in self.reactants)),
-            tuple(sorted(m.canonical_smiles for m in self.products)),
+            tuple(sorted(form(m.canonical_smiles) for m in self.reactants)),
+            tuple(sorted(form(m.canonical_smiles) for m in self.products)),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -95,6 +110,7 @@ def explore(engine,
             require_valid: bool = True,
             known: Iterable[str] | None = None,
             novel_only: bool = False,
+            unify_resonance: bool = False,
             per_combination: int = 50,
             max_combinations: int = 20000) -> list[Discovery]:
     """Apply every template to every combination of `substrates`.
@@ -110,6 +126,12 @@ def explore(engine,
     validation -- charge conserved and no atoms conjured from nothing. Set
     it false to see what the templates do unfiltered, which is mostly how
     one finds out that a template is wrong.
+
+    `unify_resonance` treats resonance forms of one species as one
+    molecule, for both deduplication and the novelty check, so an enolate
+    reported two ways is one finding. It is off by default because
+    enumerating forms costs time per molecule and most libraries never
+    emit the asymmetric cases where it changes anything.
 
     `known` is the set of molecules already in hand; anything else a
     reaction produces is flagged `novel`. It defaults to the substrates
@@ -147,10 +169,16 @@ def explore(engine,
             f"max_combinations deliberately."
         )
 
+    if unify_resonance:
+        from .resonance import canonical_resonance as _form
+    else:
+        def _form(smiles: str) -> str:
+            return smiles
+
     known_set = (
-        {parse_molecule(s).canonical_smiles for s in known}
+        {_form(parse_molecule(s).canonical_smiles) for s in known}
         if known is not None
-        else set(seen_substrates)
+        else {_form(s) for s in seen_substrates}
     )
 
     discoveries: dict[tuple, Discovery] = {}
@@ -165,7 +193,7 @@ def explore(engine,
                 if sorted(m.canonical_smiles for m in products) == \
                         sorted(reactant_smiles):
                     continue                      # the template did nothing
-                novel = any(m.canonical_smiles not in known_set
+                novel = any(_form(m.canonical_smiles) not in known_set
                             for m in products)
                 if novel_only and not novel:
                     continue
@@ -180,7 +208,8 @@ def explore(engine,
                     novel=novel,
                     warnings=list(prediction.warnings),
                 )
-                discoveries.setdefault(discovery.key, discovery)
+                discoveries.setdefault(
+                    discovery.identity(unify_resonance), discovery)
 
     return sorted(
         discoveries.values(),

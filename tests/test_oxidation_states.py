@@ -240,3 +240,62 @@ def test_electron_balance_is_not_advertised_as_a_safety_check():
 
 def test_state_summary_groups_across_a_set_of_molecules():
     assert state_summary(["O", "O=O"]) == {"H": [1, 1], "O": [-2, 0, 0]}
+
+
+# ==========================================================================
+# Moving both ways inside one molecule is not a redox reaction
+# ==========================================================================
+
+def test_adding_water_across_a_double_bond_is_not_a_redox_reaction():
+    """Found by running the discovery module over a shelf of reagents.
+
+    Hydrating ethene formally oxidizes one carbon and reduces the other:
+    the states really do go [-2, -2] -> [-3, -1]. But no oxidant or
+    reductant is present and no electron leaves the molecule, so calling
+    it redox -- or disproportionation, which is what the totals look like
+    -- was an artefact of comparing multisets. The states are still
+    reported; only the label is withheld.
+    """
+    report = analyze_redox(["C=C", "O"], ["CCO"])
+    assert not report.is_redox
+    assert report.oxidized == [] and report.reduced == []
+    assert report.disproportionated == []
+    assert report.internally_compensated == ["C"]
+    assert report.electrons is None
+    # The movement itself is not hidden.
+    assert report.changes["C"]["reactants"] == [-2, -2]
+    assert report.changes["C"]["products"] == [-3, -1]
+    assert report.changes["C"]["internally_compensated"] is True
+
+
+def test_a_real_disproportionation_separates_the_two_directions():
+    """The distinction that makes the rule work: nitrogen dioxide's
+    nitrogens end up in *different* product molecules, nitrate and nitric
+    oxide. Ethanol's two carbons do not."""
+    report = analyze_redox(
+        ["O=[N+][O-]", "O=[N+][O-]", "O=[N+][O-]", "O"],
+        ["O[N+](=O)[O-]", "O[N+](=O)[O-]", "[N]=O"])
+    assert report.disproportionated == ["N"]
+    assert report.internally_compensated == []
+    assert report.is_redox
+
+
+@pytest.mark.parametrize("label,reactants,products,oxidized,reduced", [
+    ("hydrogenation", ["C=C", "[H][H]"], ["CC"], ["H"], ["C"]),
+    ("bromination", ["C=C", "BrBr"], ["BrCCBr"], ["C"], ["Br"]),
+    ("Haber", ["N#N", "[H][H]", "[H][H]", "[H][H]"], ["N", "N"], ["H"], ["N"]),
+])
+def test_genuine_redox_with_a_real_reagent_is_unaffected(
+        label, reactants, products, oxidized, reduced):
+    """The rule must not swallow real reductions. These change two
+    elements and have an actual oxidant or reductant on the left."""
+    report = analyze_redox(reactants, products)
+    assert report.is_redox, label
+    assert report.oxidized == oxidized
+    assert report.reduced == reduced
+    assert report.internally_compensated == []
+
+
+def test_the_limitation_is_stated_in_the_report():
+    report = analyze_redox(["C=C", "O"], ["CCO"])
+    assert any("internally compensated" in l for l in report.limitations)

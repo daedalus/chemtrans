@@ -23,80 +23,33 @@ from chemtrans import ChemTransEngine, ReactionTemplate
 # Curated templates
 # --------------------------------------------------------------------------
 
-FISCHER_ESTERIFICATION = ReactionTemplate(
-    name="fischer_esterification",
-    reaction_smarts="[C:1](=[O:2])[OH:3].[OH1:4][C:5]>>[C:1](=[O:2])[O:4][C:5].[OH2:3]",
-    reaction_class="condensation",
-    reversible=True,
-    # The acid's hydroxyl oxygen is not carried back: a retrosynthetic
-    # disconnection says which bond breaks, not where every atom came from.
-    reverse_smarts="[C:1](=[O:2])[O:3][C:4]>>[C:1](=[O:2])[OH].[OH:3][C:4]",
-    evidence="literature",
-    confidence=0.6,
-    notes="Acid-catalysed and reversible; driven by removing water.",
+# These ship in the package now; see chemtrans/library.py. They are
+# imported rather than restated so the two cannot drift apart.
+from chemtrans.library import (  # noqa: E402
+    ACETAL_FORMATION,
+    ACID_BASE_NEUTRALIZATION,
+    ALKENE_BROMINATION,
+    ALKENE_HYDROGENATION,
+    AMIDE_FORMATION,
+    DIELS_ALDER,
+    ESTER_HYDROLYSIS,
+    FISCHER_ESTERIFICATION,
+    FRIEDEL_CRAFTS_ACYLATION,
+    IMINE_FORMATION,
+    KETONE_REDUCTION,
+    MARKOVNIKOV_HYDRATION,
+    PRIMARY_ALCOHOL_OXIDATION,
+    SAPONIFICATION,
+    SN2_CYANIDE,
+    SUZUKI_COUPLING,
+    WILLIAMSON_ETHER,
 )
 
-AMIDE_FORMATION = ReactionTemplate(
-    name="amide_formation",
-    reaction_smarts="[C:1](=[O:2])[OH:3].[NH2:4][C:5]>>[C:1](=[O:2])[NH:4][C:5].[OH2:3]",
-    reaction_class="condensation",
-    evidence="literature",
-    confidence=0.5,
-    notes="Direct thermal condensation is poor; real routes activate the acid.",
-)
-
-DIELS_ALDER = ReactionTemplate(
-    name="diels_alder",
-    reaction_smarts="[C:1]=[C:2][C:3]=[C:4].[C:5]=[C:6]>>[C:1]1[C:2]=[C:3][C:4][C:6][C:5]1",
-    reaction_class="cycloaddition",
-    evidence="literature",
-    confidence=0.6,
-    notes="[4+2]. The s-cis requirement and electronic activation are not modelled.",
-)
-
-WILLIAMSON_ETHER = ReactionTemplate(
-    name="williamson_ether",
-    # The halide leaving group is intentionally unmapped: it does not appear
-    # in the products, and mapping it would make RDKit warn on every call.
-    reaction_smarts="[C:1][OH1:2].[C:3][Br,I,Cl]>>[C:1][O:2][C:3]",
-    reaction_class="substitution",
-    evidence="literature",
-    confidence=0.5,
-    notes="SN2: needs the alkoxide, and fails on hindered/tertiary halides.",
-)
-
-SUZUKI_COUPLING = ReactionTemplate(
-    name="suzuki_coupling",
-    reaction_smarts="[c:1][B]([OH])[OH].[c:2][Br,I]>>[c:1][c:2]",
-    reaction_class="cross_coupling",
-    evidence="literature",
-    confidence=0.6,
-    notes="Pd-catalysed; catalyst, ligand and base are not represented.",
-)
-
-ESTER_HYDROLYSIS = ReactionTemplate(
-    name="ester_hydrolysis",
-    reaction_smarts="[C:1](=[O:2])[O:3][C:4].[OH2:5]>>[C:1](=[O:2])[OH:5].[OH1:3][C:4]",
-    reaction_class="hydrolysis",
-    evidence="literature",
-    confidence=0.6,
-)
 
 # The reductant is written out. An earlier version left the hydride source
 # implicit, so the two hydrogens of the product came from nowhere; the mass
 # balance check now rejects that, and KETONE_REDUCTION_IMPLICIT_HYDRIDE below
 # keeps it as a worked example.
-KETONE_REDUCTION = ReactionTemplate(
-    name="ketone_reduction",
-    reaction_smarts="[C:1][C:2](=[O:3])[C:4].[H:5][H:6]"
-                    ">>[C:1][C:2]([H:5])([O:3][H:6])[C:4]",
-    reaction_class="reduction",
-    reversible=True,
-    reverse_smarts="[C:1][CH1:2]([OH:3])[C:4]>>[C:1][C:2](=[O:3])[C:4]",
-    evidence="literature",
-    confidence=0.5,
-    notes="Stereochemistry is not modelled.",
-)
 
 KETONE_REDUCTION_IMPLICIT_HYDRIDE = ReactionTemplate(
     name="ketone_reduction_implicit_hydride",
@@ -108,72 +61,6 @@ KETONE_REDUCTION_IMPLICIT_HYDRIDE = ReactionTemplate(
           "hydrogens have no origin.",
 )
 
-IMINE_FORMATION = ReactionTemplate(
-    name="imine_formation",
-    reaction_smarts="[C:1]=[O:2].[NH2:3][C:4]>>[C:1]=[N:3][C:4].[OH2:2]",
-    reaction_class="condensation",
-    evidence="literature",
-    confidence=0.5,
-    notes="Schiff base. Acid catalysis and the carbinolamine step are absent.",
-)
-
-ACETAL_FORMATION = ReactionTemplate(
-    name="acetal_formation",
-    reaction_smarts="[C:1]=[O:2].[OH1:3][C:4].[OH1:5][C:6]"
-                    ">>[C:1]([O:3][C:4])[O:5][C:6].[OH2:2]",
-    reaction_class="protection",
-    evidence="literature",
-    confidence=0.5,
-    notes="Both alcohol equivalents must be supplied; the hemiacetal is skipped.",
-)
-
-ALKENE_HYDROGENATION = ReactionTemplate(
-    name="alkene_hydrogenation",
-    # H2 must be given as [H][H]: the hydrogens have to be graph nodes for
-    # the mapped hydrogens in this template to match anything.
-    reaction_smarts="[C:1]=[C:2].[H:3][H:4]>>[H:3][C:1][C:2][H:4]",
-    reaction_class="reduction",
-    evidence="literature",
-    confidence=0.6,
-    notes="Catalyst and syn addition are not represented.",
-)
-
-ALKENE_BROMINATION = ReactionTemplate(
-    name="alkene_bromination",
-    reaction_smarts="[C:1]=[C:2].[Br:3][Br:4]>>[Br:3][C:1][C:2][Br:4]",
-    reaction_class="addition",
-    evidence="literature",
-    confidence=0.6,
-    notes="Anti addition via the bromonium ion is not modelled.",
-)
-
-MARKOVNIKOV_HYDRATION = ReactionTemplate(
-    name="markovnikov_hydration",
-    reaction_smarts="[CH2:1]=[C:2].[OH2:3]>>[CH3:1][C:2][OH:3]",
-    reaction_class="addition",
-    evidence="literature",
-    confidence=0.5,
-    notes="Regiochemistry is baked into the SMARTS, not derived.",
-)
-
-PRIMARY_ALCOHOL_OXIDATION = ReactionTemplate(
-    name="primary_alcohol_oxidation",
-    reaction_smarts="[CH2:1][OH:2]>>[CH1:1]=[O:2]",
-    reaction_class="oxidation",
-    evidence="literature",
-    confidence=0.5,
-    notes="Stops at the aldehyde by construction; over-oxidation to the acid "
-          "is a separate template, and the oxidant is not represented.",
-)
-
-FRIEDEL_CRAFTS_ACYLATION = ReactionTemplate(
-    name="friedel_crafts_acylation",
-    reaction_smarts="[cH:1].[C:2](=[O:3])[Cl]>>[c:1][C:2]=[O:3]",
-    reaction_class="electrophilic_aromatic_substitution",
-    evidence="literature",
-    confidence=0.5,
-    notes="Lewis acid is absent, and directing effects are not modelled.",
-)
 
 PEPTIDE_BOND_FORMATION = ReactionTemplate(
     name="peptide_bond_formation",
@@ -187,35 +74,6 @@ PEPTIDE_BOND_FORMATION = ReactionTemplate(
 
 # --- Reactions of charged species -----------------------------------------
 # These matter because they exercise charge conservation at a non-zero total.
-
-SN2_CYANIDE = ReactionTemplate(
-    name="sn2_cyanide_displacement",
-    # The bromide leaves as an ion and is written out, so charge balances.
-    reaction_smarts="[C:1][Br:2].[C-:3]#[N:4]>>[C:1][C+0:3]#[N:4].[Br-:2]",
-    reaction_class="substitution",
-    evidence="literature",
-    confidence=0.6,
-    notes="The product carbon must be given +0 explicitly, or RDKit carries "
-          "the cyanide's negative charge into the nitrile.",
-)
-
-SAPONIFICATION = ReactionTemplate(
-    name="saponification",
-    reaction_smarts="[C:1](=[O:2])[O:3][C:4].[OH-:5]>>[C:1](=[O:2])[O-:5].[OH1:3][C:4]",
-    reaction_class="hydrolysis",
-    evidence="literature",
-    confidence=0.6,
-    notes="Irreversible in practice because the carboxylate is deprotonated.",
-)
-
-ACID_BASE_NEUTRALIZATION = ReactionTemplate(
-    name="acid_base_neutralization",
-    reaction_smarts="[C:1](=[O:2])[OH:3].[OH-:4]>>[C:1](=[O:2])[O-:3].[OH2+0:4]",
-    reaction_class="acid_base",
-    evidence="literature",
-    confidence=0.8,
-    notes="The water oxygen needs +0 explicitly, or it stays hydroxide.",
-)
 
 
 # --------------------------------------------------------------------------

@@ -1,5 +1,18 @@
 from .discovery import Discovery, explore, find_gaps, summarize
 from .engine import ChemTransEngine
+from .catalysis import (
+    CycleStep, analyze_cycle, turn_over, turnover_number,
+)
+from .chelation import (
+    analyze_chelation, chelate_rings, denticity, is_chelated,
+)
+from .resonance import (
+    canonical_resonance, resonance_forms, same_resonance_system, unify,
+)
+from .library import (
+    KNOWN_REACTIONS, KnownReaction, default_engine, known_molecules,
+    reactions_for, standard_templates,
+)
 from .thermo import (
     arrhenius_rate, cell_potential, half_life_first_order, le_chatelier,
     reaction_thermodynamics, thermo_data, thermochemistry,
@@ -24,5 +37,11 @@ __all__ = [
     "Kinetics", "ThermodynamicsReport", "reaction_thermodynamics",
     "arrhenius_rate", "cell_potential", "half_life_first_order",
     "le_chatelier", "thermo_data", "thermochemistry",
+    "KNOWN_REACTIONS", "KnownReaction", "default_engine", "known_molecules",
+    "reactions_for", "standard_templates",
+    "canonical_resonance", "resonance_forms", "same_resonance_system",
+    "unify", "analyze_chelation", "chelate_rings", "denticity",
+    "is_chelated", "CycleStep", "analyze_cycle", "turn_over",
+    "turnover_number",
 ]
 __version__ = "0.1.0"

@@ -119,11 +119,20 @@ class RedoxReport:
     Without atom mapping that pairing is a heuristic -- the one that
     assumes the least movement -- and it is the only way to see a
     disproportionation, where an element's totals cancel out.
+
+    An element can also move in both directions *within one molecule*,
+    which looks identical to disproportionation in the totals but is not
+    a redox process at all: see `internally_compensated`.
     """
     is_redox: bool
     oxidized: list[str] = field(default_factory=list)
     reduced: list[str] = field(default_factory=list)
     disproportionated: list[str] = field(default_factory=list)
+    #: Elements whose atoms changed state in compensating directions
+    #: within a single product molecule. The states did move and are
+    #: reported in `changes`, but no electrons left the molecule, so this
+    #: is not oxidation, reduction or disproportionation.
+    internally_compensated: list[str] = field(default_factory=list)
     electrons: int | None = None
     changes: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
