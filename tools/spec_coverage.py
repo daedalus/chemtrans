@@ -30,7 +30,10 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
         "of the four checks after a pop, the multiset visited key, the no-op "
         "guard, and a frontier that may repeat a molecule. Chemistry is "
         "abstracted away entirely; predict, diagnose and analyze are not "
-        "modelled.",
+        "modelled. The rule set is abstract too, so whether a rule came "
+        "from a reverse_smarts or a disconnection_smarts is invisible "
+        "here: that distinction is chemical, and the round trip in "
+        "tests/test_disconnections.py is what checks it.",
     ),
     "chemistry.py": (
         None,

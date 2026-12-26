@@ -24,6 +24,15 @@ class ReactionTemplate:
     reaction_class: str = "unspecified"
     reversible: bool = False
     reverse_smarts: str | None = None
+    #: A retrosynthetic rule: applied to this template's product, it gives
+    #: back the reactants that would have made it. It is **not** a claim
+    #: that the reaction runs backwards -- that is `reversible` with
+    #: `reverse_smarts`, and aspirin does not revert to salicylic acid
+    #: because a chemist can disconnect it. Only single-product templates
+    #: carry one, so the rule consumes the target alone and the forward
+    #: step it records is balanced; a template that also writes water needs
+    #: that water in the frontier, which is what `reverse_smarts` does.
+    disconnection_smarts: str | None = None
     evidence: str = "hypothesis"
     confidence: float = 0.1
     conditions: dict[str, Any] = field(default_factory=dict)
@@ -36,6 +45,11 @@ class ReactionTemplate:
             raise ValueError("confidence must be between 0 and 1")
         if self.reversible and not self.reverse_smarts:
             raise ValueError("reversible templates require explicit reverse_smarts")
+        if self.disconnection_smarts and self.reverse_smarts:
+            raise ValueError(
+                f"{self.name}: a template carries a reverse or a "
+                "disconnection, not both -- the search would try the same "
+                "expansion twice under two meanings")
 
 
 @dataclass
@@ -235,6 +249,10 @@ class ReactionStep:
     confidence: float
     evidence: str
     conditions: dict[str, Any] = field(default_factory=dict)
+    #: Which curated rule the backward search used to reach this step:
+    #: "reverse" for a reaction that runs backwards, "disconnection" for a
+    #: planning rule that says nothing about the reverse direction.
+    rule: str = "reverse"
 
 
 @dataclass

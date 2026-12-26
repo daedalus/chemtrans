@@ -4,6 +4,27 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Disconnections
+
+- **`ReactionTemplate.disconnection_smarts`**: a retrosynthetic rule, kept
+  separate from `reversible` + `reverse_smarts` because disconnecting
+  aspirin is not a claim that aspirin reverts. A template carries one or the
+  other, never both, and the model refuses both.
+- **`synthesize` expands either**, lifting retrosynthesis off the
+  `reversible` flag it was gated on: 15 of 252 templates before, 28 now.
+  Acetophenone, biphenyl, cyclohexene, 1,2-dibromoethane, isopropylbenzene,
+  N-methylmethanamine and sorbitol each returned no route before and return
+  one now.
+- **`ReactionStep.rule`** records which kind of rule reached a step, and a
+  route that used a disconnection says so in its warnings.
+- **The round trip** in `tests/test_disconnections.py` is the oracle: run
+  the forward reaction, apply the disconnection, require the forward
+  reactants back. A decoy that balances, sanitizes and plans a route that
+  does not run is in the same file, and the suite asserts the oracle
+  rejects it.
+- `templates` gains a `disconnection_smarts` column and a note saying what
+  it does and does not claim.
+
 ### Sugars
 
 - **A `sugars` family**, four templates: `fischer_glycosidation`,

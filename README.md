@@ -85,13 +85,52 @@ JSON / Python API / CLI
 A template contains:
 - `reaction_smarts`: RDKit reaction SMARTS;
 - `reaction_class`: human-readable transformation family;
-- `reversible`: whether a reverse search rule is explicitly available;
-- `reverse_smarts`: optional curated reverse SMARTS;
+- `reversible`: whether the reaction runs backwards;
+- `reverse_smarts`: optional curated reverse SMARTS, for a reaction that
+  does;
+- `disconnection_smarts`: optional retrosynthetic rule, for one that does
+  not -- see "Disconnections" below. A template carries one or the other,
+  never both;
 - `evidence`: `user_supplied`, `literature`, `dataset`, or `hypothesis`;
 - `confidence`: a bookkeeping score in `[0, 1]`, **not a calibrated probability**;
 - `conditions`: optional structured metadata, never inferred.
 
 A reverse reaction should be curated explicitly. Automatically reversing arbitrary SMARTS is unsafe and often chemically invalid.
+
+### Disconnections
+
+`synthesize` searches backwards, and for a long time it could only expand a
+template marked `reversible` -- 15 of 252. That tied retrosynthesis to a
+chemical claim it does not need. Disconnecting aspirin to salicylic acid is
+not a claim that aspirin reverts; it is a claim that a forward reaction
+would give it. The two are now separate fields:
+
+| | means | used by `synthesize` |
+|---|---|---|
+| `reversible` + `reverse_smarts` | the reaction runs backwards: an equilibrium, a hydrogen store that recharges | yes |
+| `disconnection_smarts` | a planning rule: a forward route to this product | yes |
+| neither | the search does not expand it | no |
+
+Thirteen templates carry a disconnection, which is what makes acetophenone,
+biphenyl, cyclohexene, sorbitol and the rest reachable backwards at all --
+every one of them returned no route before, while the forward template made
+the target happily. A `ReactionStep` records which rule reached it in
+`step.rule`, and a route that used a disconnection says so in its warnings:
+the plan claims a forward route and not that the reaction reverses.
+
+Only single-product templates carry one. The rule then consumes the target
+alone and the forward step it records is balanced; a template that also
+writes water needs that water in the frontier, which is what a reverse of
+arity 2 does and why `fischer_esterification` has one rather than a
+disconnection.
+
+Each disconnection is checked by a round trip in
+`tests/test_disconnections.py`: run the forward reaction, apply the
+disconnection to the product, require the forward reactants back. A
+disconnection that returns something else plans a route that does not run,
+and both sides balance and sanitize, so nothing else would catch it. A
+decoy that fails exactly that way is in the same file, and the suite
+asserts the round trip rejects it.
 
 ## Tests
 

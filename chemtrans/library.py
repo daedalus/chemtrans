@@ -100,6 +100,11 @@ DIELS_ALDER = ReactionTemplate(
     reaction_class="cycloaddition",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: The retro-Diels-Alder disconnection. Unlike the rest
+    # here the reaction does run backwards on heating, but the template says
+    # nothing about the temperature that takes, so it is written as a
+    # disconnection and not as a reverse.
+    disconnection_smarts="[C:1]1[C:2]=[C:3][C:4][C:6][C:5]1>>[C:1]=[C:2][C:3]=[C:4].[C:5]=[C:6]",
     notes="[4+2]. The s-cis requirement and electronic activation are not modelled.",
 )
 
@@ -111,6 +116,10 @@ WILLIAMSON_ETHER = ReactionTemplate(
     reaction_class="substitution",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: Either side of the ether can be the halide, and both
+    # sets are returned; which one is the sensible SN2 partner is not
+    # represented. The halide comes back as the bromide whatever was used.
+    disconnection_smarts="[C:1][O:2][C:3]>>[C:1][OH1:2].[C:3][Br]",
     notes="SN2: needs the alkoxide, and fails on hindered/tertiary halides.",
 )
 
@@ -120,6 +129,10 @@ SUZUKI_COUPLING = ReactionTemplate(
     reaction_class="cross_coupling",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: A biaryl bond disconnects to the boronic acid and the
+    # aryl bromide, and in both directions, so two sets come back. Which
+    # partner carries the boron is a decision this does not make.
+    disconnection_smarts="[c:1][c:2]>>[c:1][B]([OH])[OH].[c:2][Br]",
     notes="Pd-catalysed; catalyst, ligand and base are not represented.",
 )
 
@@ -186,6 +199,10 @@ ALKENE_BROMINATION = ReactionTemplate(
     reaction_class="addition",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: A vicinal dibromide disconnects to the alkene. The anti
+    # addition is not carried back: the alkene has no stereochemistry to
+    # lose.
+    disconnection_smarts="[Br:3][C:1][C:2][Br:4]>>[C:1]=[C:2].[Br:3][Br:4]",
     notes="Anti addition via the bromonium ion is not modelled.",
 )
 
@@ -195,6 +212,10 @@ MARKOVNIKOV_HYDRATION = ReactionTemplate(
     reaction_class="addition",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: The alcohol disconnects to the alkene that would give
+    # it under Markovnikov addition. The anti-Markovnikov alcohol is a
+    # different reaction and is not reachable through this.
+    disconnection_smarts="[CH3:1][C:2][OH:3]>>[CH2:1]=[C:2].[OH2:3]",
     notes="Regiochemistry is baked into the SMARTS, not derived.",
 )
 
@@ -204,6 +225,10 @@ PRIMARY_ALCOHOL_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: Any aldehyde disconnects to its primary alcohol. Which
+    # oxidant stops there rather than going on to the acid is not
+    # represented.
+    disconnection_smarts="[CH1:1]=[O:2]>>[CH2:1][OH:2]",
     notes="Stops at the aldehyde by construction; over-oxidation to the acid "
           "is a separate template, and the oxidant is not represented.",
 )
@@ -214,6 +239,10 @@ FRIEDEL_CRAFTS_ACYLATION = ReactionTemplate(
     reaction_class="electrophilic_aromatic_substitution",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: An aryl ketone disconnects to the arene and the acyl
+    # chloride. The disconnection puts the acyl group back on the carbon it
+    # found it on, so it carries no regiochemistry and none of the catalyst.
+    disconnection_smarts="[c:1][C:2]=[O:3]>>[cH:1].[C:2](=[O:3])[Cl]",
     notes="Lewis acid is absent, and directing effects are not modelled.",
 )
 
@@ -256,6 +285,10 @@ N_METHYLATION = ReactionTemplate(
     reaction_class="substitution",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: An N-methyl group disconnects to the amine and methyl
+    # iodide. Over-methylation, which is what makes the forward reaction
+    # hard to stop, is invisible from this direction.
+    disconnection_smarts="[N:1][CH3:2]>>[N:1][H].[CH3:2][I]",
     notes="SN2 on the methyl halide. Stops at one methyl by construction; the "
           "real reaction over-alkylates to the quaternary ammonium salt. "
           "The base, the ammonium salt and the biological methyl donor "
@@ -335,6 +368,10 @@ MICHAEL_ADDITION = ReactionTemplate(
     reaction_class="conjugate_addition",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: The enolate disconnects to the enone and cyanide. It is
+    # the enolate that disconnects, not the ketone it becomes on
+    # protonation.
+    disconnection_smarts="[N:6]#[C:5][CH2:1][CH:2]=[CH:3][O-:4]>>[CH2:1]=[CH:2][CH:3]=[O+0:4].[C-:5]#[N:6]",
     notes="1,4-addition. The protonation that gives the ketone is a separate "
           "step, and nothing here says why this nucleophile adds 1,4 rather "
           "than 1,2.",
@@ -2293,6 +2330,10 @@ CUMENE_ALKYLATION = ReactionTemplate(
     confidence=0.7,
     conditions={"catalyst": "zeolite (formerly solid phosphoric acid)",
                 "temperature_C": "200-250", "pressure_atm": "20-30"},
+    # Disconnection: An isopropylarene disconnects to the arene and propene.
+    # The acid catalyst and the polyalkylation that competes with it are
+    # absent.
+    disconnection_smarts="[c:1][CH1:3]([CH3:2])[CH3:4]>>[cH:1].[CH2:2]=[CH:3][CH3:4]",
     notes="Friedel-Crafts alkylation with propene. Polyalkylation to "
           "di-isopropylbenzene is the real selectivity problem and is not "
           "represented.",
@@ -2628,6 +2669,10 @@ GRIGNARD_ADDITION = ReactionTemplate(
     reaction_class="addition",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: The magnesium alkoxide, not the alcohol, is what
+    # disconnects: the workup that frees the alcohol is a separate step and
+    # is not here.
+    disconnection_smarts="[C:1][C:4][O:5][Mg:2][Br:3]>>[C:1][Mg:2][Br:3].[C:4]=[O:5]",
     notes="Stops at the magnesium alkoxide, which is what the reaction "
           "produces; the aqueous workup that gives the alcohol is a separate "
           "step and is not here. The Schlenk equilibrium, the ether solvent "
@@ -4011,6 +4056,10 @@ ALDOSE_REDUCTION_TO_ALDITOL = ReactionTemplate(
     reaction_class="reduction",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: An alditol has two CH2OH ends and both disconnect, so
+    # two aldoses come back -- for glucitol, glucose and gulose. Both are
+    # correct and the template does not choose.
+    disconnection_smarts="[CH2:1]([OH1:2])[CH1:3][OH1:4]>>[CH1:1](=[O:2])[CH1:3][OH1:4].[H][H]",
     notes="Open-chain aldose + H2 -> alditol, over nickel. Runs on the open "
           "form, which `pyranose_ring_opening` supplies and which is a few "
           "tenths of a percent of the sugar in water -- that equilibrium is "
@@ -4028,6 +4077,10 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
     reaction_class="addition",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: The cyanohydrin disconnects to the shorter aldose: a
+    # chain-shortening disconnection, which is the only way the search can
+    # lose a carbon.
+    disconnection_smarts="[CH1:1]([OH1:2])([C:5]#[N:6])[CH1:3][OH1:4]>>[CH1:1](=[O:2])[CH1:3][OH1:4].[CH1:5]#[N:6]",
     notes="Kiliani-Fischer, first step only: the aldose gains one carbon as "
           "a cyanohydrin. The new centre is written unspecified because the "
           "reaction gives both epimers, and the hydrolysis and reduction "

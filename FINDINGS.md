@@ -31,6 +31,7 @@ Compare a run against these, and update them when they move.
 | `default_engine()` (organic set) | 33 | 2026-12-26, `f80365f` |
 | `KNOWN_REACTIONS` | 42 | 2026-12-26, `f80365f` |
 | `DECOYS` | 26 — 19 validation, 3 sanitization, 3 scope, 1 connectivity | 2026-12-26, `sugars` |
+| Templates `synthesize` can expand | 28 — 15 reverse, 13 disconnection | 2026-12-26, `disconnections` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 14 findings, 6 templates | 2026-12-26, `f80365f` |
 | All templates, same shelf | 19 findings, 11 templates | 2026-12-26, `f80365f` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
@@ -41,6 +42,39 @@ Compare a run against these, and update them when they move.
 | All templates over the sugar shelf | 89 findings, 13 templates, 1 collision | 2026-12-26, `sugars` |
 
 ## Runs
+
+### 2026-12-26 — `synthesize` over the whole library, before and after disconnections
+
+Not an `explore` sweep: the backward search, run on targets whose forward
+reaction the library already performs.
+
+- **Retrosynthesis could reach 15 of 252 templates.** `synthesize` expanded
+  only templates marked `reversible`, so acetophenone, biphenyl, cyclohexene,
+  1,2-dibromoethane, isopropylbenzene, N-methylmethanamine and sorbitol all
+  returned **0 routes** while the forward template made each of them
+  happily. **Fixed**: a disconnection is a planning rule, not a claim that
+  the reaction runs backwards, so it is a separate field and the search uses
+  both. Thirteen single-product templates now carry one and all seven
+  targets above return a route.
+- **`amadori_rearrangement` produces nothing on a sugar with stereochemistry.**
+  Found while writing a disconnection for it. The product side writes
+  `[C:4]=[O:5]` without resetting C2's hydrogen count, so where that carbon
+  is a defined stereocentre -- `[C@H]`, which is how anyone writes D-glucose
+  -- the product has a five-valent carbon and RDKit refuses it:
+
+      CN=CC(O)C(O)C(O)C(O)CO           -> CNCC(=O)C(O)C(O)C(O)CO
+      CN=C[C@H](O)[C@@H](O)...CO       -> nothing (AtomValenceException)
+
+  So the Maillard pair does not chain on real glucose: `maillard_schiff_base`
+  gives the Schiff base and the Amadori step silently drops it. Every test
+  in `tests/test_maillard.py` uses flat SMILES, which is why three years of
+  green suite never showed it. The fix looks like one token (`[CH0:4]`).
+  **Open** -- recorded rather than fixed, to keep the disconnection change
+  surgical.
+- A disconnection can be wrong in a way nothing catches: it balances, it
+  sanitizes, and it plans a route that does not run. The round trip --
+  forward, then disconnect, then require the forward reactants back -- is
+  the oracle, and a decoy that fails it ships beside the tests.
 
 ### 2026-12-26 — the sugars family, and all 252 templates over a sugar shelf
 
@@ -162,5 +196,16 @@ there to show.
   shelves tried have a collision on them, and one of those two was not a
   defect, so such a sweep reports candidates for a curator rather than
   failures.
+- **224 templates are still unreachable backwards.** 198 of them write
+  three products or fewer, so a reverse is possible within
+  `MAX_REVERSE_ARITY`; only the 13 single-product ones have been done. A
+  reverse of arity 2 or more needs the forward reaction's other products in
+  the frontier, which is a different and more demanding rule to write than
+  a disconnection that consumes the target alone.
+- **The two hydrogenations have no disconnection on purpose.**
+  `alkene_hydrogenation` and `alkyne_semihydrogenation` would disconnect
+  every C-C single bond to an alkene, because nothing in the product says
+  which bond was once a double one. Breadth that large is the shape of the
+  over-match bugs above, so they were left out.
 - **`confidence` is not calibrated.** The CO2 collision above is ranked by it:
   0.5 for the wrong name, 0.4 for the right one. It is a curator's number.
