@@ -39,6 +39,9 @@ ACROLEIN = "C=CC=O"
 CYANIDE = "[C-]#N"
 LEAD_OXIDE = "O=[Pb]"
 CARBON_MONOXIDE = "[C-]#[O+]"
+GLUCOPYRANOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
+XYLOSE = "OC[C@@H](O)[C@H](O)[C@@H](O)C=O"
+LIGNIN_DIMER = "COc1cc([C@H](O)[C@@H](CO)Oc2ccccc2OC)ccc1O"
 SILVER_AND_NITRIC_ACID = ["[Ag]", "O=[N+]([O-])[O-]", PROTON, PROTON]
 
 #: The input each decoy is caught on, as its `counterexample` describes.
@@ -59,6 +62,9 @@ TRIGGERS = {
     "grignard_addition_without_workup": [ACETALDEHYDE, GRIGNARD],
     "michael_addition_losing_the_charge": [ACROLEIN, CYANIDE],
     "displacement_without_electron_balance": ["[Al]", "[Fe+3]"],
+    "pyranose_opening_in_two_fragments": [GLUCOPYRANOSE],
+    "furan_closure_aromatic_carbons": [XYLOSE],
+    "lignin_ketone_implicit_hydrogen": [LIGNIN_DIMER],
 }
 
 VALIDATION_DECOYS = [d for d in DECOYS if d.stage == "validation"]
@@ -134,7 +140,8 @@ def test_the_readme_counts_the_decoys_it_claims():
 
     words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
              12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
-             16: "sixteen", 17: "seventeen", 18: "eighteen"}
+             16: "sixteen", 17: "seventeen", 18: "eighteen",
+             19: "nineteen"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)
@@ -317,6 +324,25 @@ def test_the_charge_check_accepts_the_balanced_displacement():
 
     assert report.checks["charge_conserved"] is True
     assert report.net_charge == 2
+    assert report.valid
+
+
+@pytest.mark.parametrize(
+    "sound,reactant",
+    [
+        ("pyranose_ring_opening", GLUCOPYRANOSE),
+        ("pentose_to_furfural", XYLOSE),
+        ("lignin_beta_ether_cleavage", LIGNIN_DIMER),
+    ],
+)
+def test_the_wood_pyrolysis_controls_pass(sound, reactant):
+    """The sound version of each of the last three decoys, on the input that
+    breaks the decoy."""
+    report = validation_of(library.template(sound), [reactant])
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.checks["rdkit_parse_and_sanitize"] is True
+    assert report.atom_delta == {}
     assert report.valid
 
 

@@ -69,6 +69,23 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`wood_pyrolysis` and `syngas` families.** Twelve templates for cellulose,
+  xylan and lignin fragments (levoglucosan, char, furfural, HMF,
+  glycolaldehyde, phenols, methanol, acetone) and eight for syngas (char
+  gasification and oxidation, methane reforming, reverse shift, methanol).
+  Reached by `library.group(...)`, not in `standard_templates()`. Yields, ash,
+  radicals and equilibrium are not represented. Three drafts that failed ship
+  as decoys: a ring opened as two fragments, a furan closed on aromatic
+  carbons, and a lignin ketone that kept its hydrogen.
+- **`rare_earths` family.** Sixteen templates: bastnasite roasting, hydroxide
+  precipitation, cerium and europium separation by oxidation state, solvent
+  extraction, oxalate calcination, fluorination, reduction to metal, EDTA
+  complexation, and the Sm(II) and Ce(IV) reagents. Reached by
+  `library.group("rare_earths")`, not in `standard_templates()`. Selectivity
+  between neighbouring elements, magnetism and thorium are not represented;
+  `tests/test_rare_earths.py` covers the family.
+- **Lanthanide electronegativities.** `oxidation.py` covers Pr to Lu, except
+  promethium. They raised `ElectronegativityUnknown` before.
 - **`precious_metals` family.** Eighteen net ionic templates for gold, silver,
   platinum and palladium: the two-stage cyanide leach, argentite and
   thiosulfate leaching, Merrill-Crowe for silver, cyanide destruction, aqua

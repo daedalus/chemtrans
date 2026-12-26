@@ -144,7 +144,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: sixteen templates curated to be **wrong**, each recorded with the check
+half: nineteen templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
@@ -153,18 +153,20 @@ of ozone's charges and carries the other into a carbonyl, a photolysis that
 lets RDKit hydrogenate the oxygen atom it releases, a lead smelting that does
 the same to the metal, a silver parting that does it to NO2, a Grignard that
 invents the proton of its own workup, a conjugate addition that drops the
-nucleophile's charge, a displacement that balances neither side, and an
-aldose-to-ketose isomerization that builds a five-valent carbon.
-`tests/test_decoys.py` asserts
+nucleophile's charge, a displacement that balances neither side, a sugar ring
+opened as if it were two molecules, a furan closed on carbons that keep a
+hydrogen too many, and two edits, an aldose-to-ketose isomerization and a
+lignin cleavage, that build a five-valent carbon. `tests/test_decoys.py`
+asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
-The last one fails differently from the rest, which is why it is there. The
-other fifteen produce a well-formed product set and are rejected by a validator;
-that one is refused by RDKit before validation runs, so `predict` returns
-nothing at all and only `diagnose` separates it from a template that matched
-nothing. Its `stage` says so, and the test asks about it through `diagnose`.
+The furan and the two five-valent carbons fail differently from the rest. The
+other sixteen produce a well-formed product set and are rejected by a validator;
+those three are refused by RDKit before validation runs, so `predict` returns
+nothing at all and only `diagnose` separates them from a template that matched
+nothing. Their `stage` says so, and the test asks about them through `diagnose`.
 
 A validator never seen failing is not known to work.
 
@@ -677,9 +679,10 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
-The `photosynthesis` and `fertilizer` families have their own sections,
-[Photosynthesis](#photosynthesis) and
-[Fertilizer production](#fertilizer-production).
+The `photosynthesis`, `fertilizer`, `wood_pyrolysis` and `syngas` families
+have their own sections: [Photosynthesis](#photosynthesis),
+[Fertilizer production](#fertilizer-production) and
+[Wood pyrolysis and syngas](#wood-pyrolysis-and-syngas).
 
 The `maillard` family was not lifted from a test file either. It holds the
 two steps of non-enzymatic browning that are single graph edits -- the
@@ -693,7 +696,8 @@ reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
 is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 The `metallurgy` family was also written for the library rather than lifted;
-see "Metallurgy" below. So was `precious_metals`; see "Precious metals".
+see "Metallurgy" below. So were `precious_metals` and `rare_earths`; see
+"Precious metals" and "Rare earths".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1280,6 +1284,60 @@ What stays outside the templates:
   synthesis is incomplete and forms biuret; neither by-product is written.
 - **Potash**, which is mined rather than made, and nutrient grades.
 
+## Wood pyrolysis and syngas
+
+`tests/test_wood_pyrolysis.py` covers the `wood_pyrolysis` family, twelve
+templates:
+
+    cellulose -> levoglucosan -> 6 C + 5 H2O    tar, then char
+    glycoside + H2O -> sugars -> open chain     what the next two act on
+    xylose -> furfural, glucose -> HMF          + 3 H2O
+    aldose -> glycolaldehyde + shorter aldose   retro-aldol
+    beta-O-4 lignin -> phenol + aryl ketone     lignin
+    ArOCH3 + H2 -> ArOH + CH4, or ArH + CH3OH   methane, methanol
+    2 CH3COOH -> acetone + CO2 + H2O            ketonization
+    RCHO -> RH + CO                             decarbonylation
+
+`tests/test_syngas.py` covers the `syngas` family, eight templates:
+
+    C + H2O -> CO + H2,  C + 2 H2 -> CH4        gasification
+    2 C + O2 -> 2 CO,  C + O2 -> CO2            partial and full oxidation
+    CH4 + CO2 -> 2 CO + 2 H2                    dry reforming
+    2 CH4 + O2 -> 2 CO + 4 H2                   partial oxidation
+    CO2 + H2 -> CO + H2O                        reverse shift
+    CO + 2 H2 -> CH3OH                          methanol
+
+The rest of syngas chemistry is in other families, so a whole route needs
+several. Acetic acid comes from acetylated xylan by `ester_hydrolysis`, in
+`standard_templates()`:
+
+```python
+engine = ChemTransEngine([t for name in ("wood_pyrolysis", "syngas",
+                                         "fischer_tropsch",  # shift, FT
+                                         "metallurgy",       # Boudouard
+                                         "fertilizer")       # steam reforming
+                          for t in library.group(name)])
+```
+
+The tests run routes from a pool, cellobiose by way of char to methanol among
+them. The order of steps and how often each runs are the test's.
+
+What stays outside the templates:
+
+- **Wood.** Cellobiose, xylobiose and one lignin dimer stand in for the
+  polymers. There is no composition, moisture or ash.
+- **Yields.** The split between char, tar and gas depends on temperature,
+  heating rate and residence time. None is represented; charring is written at
+  its stoichiometric limit.
+- **Char as a material.** It is separate bare carbon atoms. Real char is
+  aromatic and keeps some hydrogen and oxygen.
+- **Radicals.** Most of lignin's pyrolysis is radical chemistry. H2 stands in
+  for the hydrogen those radicals take from the tar.
+- **Equilibrium and the H2:CO ratio.** The shift ships in both directions and
+  nothing chooses between them.
+- **Hazard.** CO is toxic, H2 and CO are flammable, and wood tar contains
+  carcinogens. No check reports it.
+
 ## The Birkeland-Eyde process
 
 `tests/test_birkeland_eyde.py` covers arc nitrogen fixation -- the first
@@ -1389,6 +1447,42 @@ What stays outside the templates:
 RDKit gives released lead and aluminium implicit hydrogens and leaves iron,
 zinc and copper alone, so a template tested on zinc can still turn lead into
 PbH2. That is the `lead_smelting_implicit_hydrogen` decoy.
+
+## Rare earths
+
+`tests/test_rare_earths.py` covers the `rare_earths` family, sixteen templates
+over scandium, yttrium and the lanthanides except promethium:
+
+    LnFCO3 -> LnOF + CO2                       bastnasite roasting
+    Ln3+ + 3 OH- -> Ln(OH)3                    precipitation, monazite cracking
+    4 Ce(OH)3 + O2 -> 4 CeO2 + 6 H2O           cerium taken out as +4
+    2 Eu3+ + Zn -> 2 Eu2+ + Zn2+               europium taken out as +2
+    Ln3+ + 3 HA -> LnA3 + 3 H+                 solvent extraction
+    Ln2(C2O4)3 -> Ln2O3 + 3 CO + 3 CO2         oxalate calcination
+    Ln2O3 + 6 HF -> 2 LnF3 + 3 H2O             fluorination
+    2 LnF3 + 3 Ca -> 2 Ln + 3 CaF2             calciothermic
+    Ln2O3 + 2 La -> 2 Ln + La2O3               lanthanothermic (Sm, Eu, Tm, Yb)
+    2 Ln + 6 H2O -> 2 Ln(OH)3 + 3 H2           metal and water
+    Ln3+ + EDTA(4-) -> [Ln(EDTA)]-             chelation
+    Sm + ICH2CH2I -> SmI2 + C2H4               Kagan's reagent
+    2 R2C=O + 2 SmI2 + 2 H2O -> diol + 2 SmI2(OH)    pinacol coupling
+    Ce4+ + Fe2+ -> Ce3+ + Fe3+                 cerimetry
+    hydroquinone + 2 Ce4+ -> quinone + 2 Ce3+ + 2 H+
+    enone + BH4- + H2O -> allylic alcohol      Luche
+
+What stays outside the templates:
+
+- **Telling neighbours apart.** Separating adjacent lanthanides is the hard
+  part of the industry. Extraction and EDTA fire on all sixteen elements alike:
+  no distribution coefficient, stability constant or ionic radius is here.
+- **Why an element is an exception.** Each template lists its elements.
+  Calcium does not reduce SmF3 to the metal because samarium is not on the
+  list, not because anything weighed Sm(II).
+- **Cerium's part in the Luche reduction**, which is to steer the hydride to
+  the carbonyl. It appears under `conditions` only.
+- **f electrons.** Magnetism, colour and luminescence, which most rare earths
+  are bought for, have no representation; nor do alloys such as Nd2Fe14B.
+- **Hazards.** HF, and the thorium in monazite, are in `notes` at most.
 
 ## Precious metals
 

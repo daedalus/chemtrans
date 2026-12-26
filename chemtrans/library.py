@@ -2506,6 +2506,523 @@ DIAMMONIUM_PHOSPHATE_FORMATION = ReactionTemplate(
 )
 
 
+# --- wood_pyrolysis: what heat does to cellulose, xylan and lignin.
+#     Written for tests/test_wood_pyrolysis.py.
+#
+# Wood has no single graph, so each polymer is stood in for by a fragment:
+# cellobiose for cellulose, xylobiose for xylan, one beta-O-4 dimer for
+# lignin. The patterns match a linkage, so a longer chain matches too.
+#
+# Char is bare carbon, [C;X0;H0:] as in `metallurgy`. Real char keeps some
+# hydrogen and oxygen. Losing acetyl groups to acetic acid is
+# `ester_hydrolysis` in `_STANDARD`: one name, one template.
+#
+# Where a carbon gains or loses a hydrogen the product states its count. A
+# stereocentre keeps the hydrogen it was written with otherwise, which is what
+# the furan_closure_aromatic_carbons and lignin_ketone_implicit_hydrogen
+# decoys show.
+
+CELLULOSE_TRANSGLYCOSYLATION = ReactionTemplate(
+    name="cellulose_transglycosylation",
+    # O6 takes the anomeric carbon from the next sugar's oxygen. The CH2OH is
+    # required, so xylan, which has none, does not match.
+    reaction_smarts="[OH1:1][CH2:2][CH1:3]1[O:4][CH1:5]([O;H0;!R:6][C;R:7])"
+    "[CH1:8]([OH1:9])[CH1:10]([OH1:11])[CH1:12]1[O:13]"
+    ">>[OH0:1]1[CH2:2][CH1:3]2[O:4][CH1:5]1"
+    "[CH1:8]([OH1:9])[CH1:10]([OH1:11])[CH1:12]2[O:13].[OH1:6][C:7]",
+    reaction_class="elimination",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~300-500", "atmosphere": "no oxygen"},
+    notes="Cellulose to levoglucosan, the main tar of clean cellulose. The "
+    "mechanism is disputed and none is implied. Alkali metals in real wood "
+    "ash divert it to char and small molecules; that is not represented.",
+)
+
+GLYCOSIDE_HYDROLYSIS = ReactionTemplate(
+    name="glycoside_hydrolysis",
+    reaction_smarts="[O;R:1][CH1;R:2][O;H0;X2;!R:3][C;R:4].[OH2:5]"
+    ">>[O:1][CH1:2][OH1:5].[OH1:3][C:4]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.6,
+    notes="Between two rings only. The anomeric configuration is copied from "
+    "the glycoside; the free sugar equilibrates, which is not represented.",
+)
+
+PYRANOSE_RING_OPENING = ReactionTemplate(
+    name="pyranose_ring_opening",
+    # The whole ring is mapped. Written as two fragments it duplicates the
+    # rest of the ring: see the pyranose_opening_in_two_fragments decoy.
+    reaction_smarts="[OH1:1][CH1:2]1[O:3][C:4][C:5][C:6][C:7]1"
+    ">>[O:1]=[CH1:2][C:7][C:6][C:5][C:4][OH1:3]",
+    reaction_class="isomerization",
+    evidence="literature",
+    confidence=0.6,
+    notes="Hemiacetal to open-chain aldehyde, the form the fragmentations "
+    "below act on. An equilibrium that lies towards the ring; only the "
+    "opening is written. Any six-membered lactol matches, not only a sugar.",
+)
+
+SUGAR_RETRO_ALDOL = ReactionTemplate(
+    name="sugar_retro_aldol",
+    reaction_smarts="[O:1]=[CH1:2][CH1:3]([OH1:4])[CH1:5]([OH1:6])[#6:7]"
+    ">>[O:1]=[CH1:2][CH2:3][OH1:4].[O:6]=[CH1:5][#6:7]",
+    reaction_class="fragmentation",
+    evidence="literature",
+    confidence=0.5,
+    notes="An aldose loses its first two carbons as glycolaldehyde. Applied "
+    "twice, glucose gives three.",
+)
+
+PENTOSE_TO_FURFURAL = ReactionTemplate(
+    name="pentose_to_furfural",
+    # Kekule form, or the ring carbons cannot state their hydrogen count.
+    reaction_smarts="[O:1]=[CH1:2][CH1:3]([OH1:4])[CH1:5]([OH1:6])"
+    "[CH1:7]([OH1:8])[CH2:9][OH1:10]"
+    ">>[O:1]=[CH1:2][CH0:3]1=[CH1:5][CH1:7]=[CH1:9][O:10]1"
+    ".[OH2:4].[OH2:6].[OH2:8]",
+    reaction_class="dehydration",
+    evidence="literature",
+    confidence=0.6,
+    notes="Xylose to furfural and 3 H2O, overall. The intermediates are "
+    "collapsed, and which oxygen ends up in the ring is a choice.",
+)
+
+HEXOSE_TO_HMF = ReactionTemplate(
+    name="hexose_to_hmf",
+    reaction_smarts="[O:1]=[CH1:2][CH1:3]([OH1:4])[CH1:5]([OH1:6])"
+    "[CH1:7]([OH1:8])[CH1:9]([OH1:10])[CH2:11][OH1:12]"
+    ">>[O:1]=[CH1:2][CH0:3]1=[CH1:5][CH1:7]=[CH0:9]([CH2:11][OH1:12])[O:10]1"
+    ".[OH2:4].[OH2:6].[OH2:8]",
+    reaction_class="dehydration",
+    evidence="literature",
+    confidence=0.5,
+    notes="Glucose to 5-hydroxymethylfurfural and 3 H2O, overall. The usual "
+    "route is by way of fructose, which is not written.",
+)
+
+LEVOGLUCOSAN_CHARRING = ReactionTemplate(
+    name="levoglucosan_charring",
+    reaction_smarts="[CH2:1]1[O:2][CH1:3]2[O:4][CH1:5]1"
+    "[CH1:6]([OH1:7])[CH1:8]([OH1:9])[CH1:10]2[OH1:11]"
+    ">>[CH0:1].[CH0:3].[CH0:5].[CH0:6].[CH0:8].[CH0:10]"
+    ".[OH2:2].[OH2:4].[OH2:7].[OH2:9].[OH2:11]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.4,
+    notes="C6H10O5 -> 6 C + 5 H2O: the stoichiometric limit, not a yield. "
+    "Real pyrolysis leaves a fraction of this carbon, as aromatic sheets "
+    "rather than separate atoms.",
+)
+
+LIGNIN_BETA_ETHER_CLEAVAGE = ReactionTemplate(
+    name="lignin_beta_ether_cleavage",
+    # H0 on the new carbonyl carbon and H2 on its neighbour: the hydrogen
+    # moves from one to the other, so no hydrogen donor is needed.
+    reaction_smarts="[c:1][CH1:2]([OH1:3])[CH1:4]([CH2:5][OH1:6])[O;H0:7][c:8]"
+    ">>[c:1][CH0:2](=[O:3])[CH2:4][CH2:5][OH1:6].[OH1:7][c:8]",
+    reaction_class="fragmentation",
+    evidence="literature",
+    confidence=0.5,
+    notes="Beta-O-4, the commonest linkage in lignin, to a phenol and an aryl "
+    "ketone. Radical products, recombination to char, and the other "
+    "linkages are not represented.",
+)
+
+METHOXYARENE_DEMETHYLATION = ReactionTemplate(
+    name="methoxyarene_demethylation",
+    reaction_smarts="[c:1][O:2][CH3:3].[H][H]>>[c:1][OH1:2].[CH4:3]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    notes="Guaiacol to catechol and methane. H2 stands in for the hydrogen "
+    "that radicals take from the surrounding tar.",
+)
+
+METHOXYARENE_DEMETHOXYLATION = ReactionTemplate(
+    name="methoxyarene_demethoxylation",
+    reaction_smarts="[c:1][O:2][CH3:3].[H][H]>>[cH1:1].[OH1:2][CH3:3]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.4,
+    notes="Guaiacol to phenol and methanol. Competes with demethylation, and "
+    "H2 is the same stand-in. Much of the methanol in wood distillate comes "
+    "from hemicellulose and pectin instead, which is not represented.",
+)
+
+ACETIC_ACID_KETONIZATION = ReactionTemplate(
+    name="acetic_acid_ketonization",
+    reaction_smarts="[CH3:1][C:2](=[O:3])[OH1:4].[CH3:5][C:6](=[O:7])[OH1:8]"
+    ">>[CH3:1][C:2](=[O:3])[CH3:5].[O:7]=[C:6]=[O:8].[OH2:4]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.5,
+    notes="2 CH3COOH -> acetone + CO2 + H2O, over an oxide or by heating the "
+    "calcium salt, as wood distillers did. Neither is represented.",
+)
+
+ALDEHYDE_DECARBONYLATION = ReactionTemplate(
+    name="aldehyde_decarbonylation",
+    reaction_smarts="[#6:1][CH1:2]=[O:3]>>[#6:1].[C-H0:2]#[O+H0:3]",
+    reaction_class="fragmentation",
+    evidence="literature",
+    confidence=0.4,
+    notes="RCHO -> RH + CO, one source of CO in pyrolysis gas: furfural gives "
+    "furan. Hot vapour-phase cracking; any aldehyde matches.",
+)
+
+
+# --- syngas: making CO and H2 from char and methane, and methanol from them.
+#     Written for tests/test_syngas.py.
+#
+# Only the steps no other family has. The shift, methanation and chain growth
+# are `fischer_tropsch`, Boudouard is `metallurgy`, and steam reforming is
+# `fertilizer`.
+#
+# Carbon is [C;X0;H0:]: a bare C in SMARTS also matches methane.
+
+CARBON_STEAM_GASIFICATION = ReactionTemplate(
+    name="carbon_steam_gasification",
+    # The H2 is created unmapped, as in water_gas_shift.
+    reaction_smarts="[C;X0;H0:1].[OH2:2]>>[C-H0:1]#[O+H0:2].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": ">700"},
+    notes="C + H2O -> CO + H2, water gas. Endothermic; the char burned to "
+    "heat it is not represented.",
+)
+
+CARBON_HYDROGASIFICATION = ReactionTemplate(
+    name="carbon_hydrogasification",
+    reaction_smarts="[C;X0;H0:1].[H:2][H:3].[H:4][H:5]>>[C:1]([H:2])([H:3])([H:4])[H:5]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    notes="C + 2 H2 -> CH4. Slow, and favoured by pressure.",
+)
+
+CARBON_PARTIAL_OXIDATION = ReactionTemplate(
+    name="carbon_partial_oxidation",
+    reaction_smarts="[C;X0;H0:1].[C;X0;H0:2].[O:3]=[O:4]>>[C-:1]#[O+:3].[C-:2]#[O+:4]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 C + O2 -> 2 CO. Exothermic. Fed with air, the nitrogen dilutes "
+    "the gas; that is not represented.",
+)
+
+CARBON_COMBUSTION = ReactionTemplate(
+    name="carbon_combustion",
+    reaction_smarts="[C;X0;H0:1].[O:2]=[O:3]>>[O:2]=[C:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="C + O2 -> CO2. Supplies a gasifier's heat and competes with "
+    "partial oxidation; the oxygen supply that decides is not weighed.",
+)
+
+METHANE_DRY_REFORMING = ReactionTemplate(
+    name="methane_dry_reforming",
+    # H0 on methane's carbon, or its hydrogens stay on CO.
+    reaction_smarts="[CH4:1].[O:2]=[C:3]=[O:4]"
+    ">>[C-H0:1]#[O+:2].[C-:3]#[O+:4].[H][H].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    notes="CH4 + CO2 -> 2 CO + 2 H2. Endothermic, over nickel, which cokes; "
+    "the coking is not represented.",
+)
+
+METHANE_PARTIAL_OXIDATION = ReactionTemplate(
+    name="methane_partial_oxidation",
+    reaction_smarts="[CH4:1].[CH4:2].[O:3]=[O:4]"
+    ">>[C-H0:1]#[O+:3].[C-H0:2]#[O+:4].[H][H].[H][H].[H][H].[H][H]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.5,
+    notes="2 CH4 + O2 -> 2 CO + 4 H2, overall. Full combustion competes and is "
+    "`methane_combustion`.",
+)
+
+REVERSE_WATER_GAS_SHIFT = ReactionTemplate(
+    name="reverse_water_gas_shift",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[H][H]>>[C-:2]#[O+:1].[OH2:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    notes="CO2 + H2 -> CO + H2O, `water_gas_shift` backwards. Favoured hot; "
+    "where the equilibrium lies is not represented.",
+)
+
+METHANOL_SYNTHESIS = ReactionTemplate(
+    name="methanol_synthesis",
+    # +0 on both atoms, as in fischer_tropsch_n1.
+    reaction_smarts="[C-:1]#[O+:2].[H:3][H:4].[H:5][H:6]"
+    ">>[C+0:1]([H:3])([H:4])([H:5])[O+0:2][H:6]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~200-300", "pressure_bar": "~50-100"},
+    notes="CO + 2 H2 -> CH3OH, overall. Over Cu/ZnO the carbon comes mostly "
+    "from CO2, by a route this does not show. Conversion per pass is low.",
+)
+
+
+# --- rare_earths: Ore to separated metal, and the +2 and +4 reagents.
+#     Written for tests/test_rare_earths.py.
+#
+# Oxides, hydroxides and halides are one covalent formula unit, as in
+# metallurgy; salts that go in as ions stay ions. Each template lists the
+# elements it is written for, so cerium's +4 and the +2 of samarium, europium,
+# thulium and ytterbium are exceptions a curator wrote, not ones the engine
+# derives. Promethium is left out: it is radioactive and not mined.
+
+#: Sc, Y and the lanthanides but Pm, as SMARTS atomic numbers.
+_RARE_EARTH = "#21,#39,#57,#58,#59,#60,#62,#63,#64,#65,#66,#67,#68,#69,#70,#71"
+#: Those whose oxalate burns to M2O3 in air. Ce, Pr and Tb give CeO2, Pr6O11
+#: and Tb4O7 instead.
+_SESQUIOXIDE_FORMER = "#21,#39,#57,#60,#62,#63,#64,#66,#67,#68,#69,#70,#71"
+#: Those calcium takes from the fluoride to the metal. Sm, Eu and Yb stop at
+#: the difluoride; Tm is volatile and made with lanthanum, as they are.
+_CALCIUM_REDUCIBLE = "#21,#39,#57,#58,#59,#60,#64,#65,#66,#67,#68,#71"
+#: All but Eu, which can stop at Eu(OH)2, and Sc, which passivates.
+_WATER_REACTIVE = "#39,#57,#58,#59,#60,#62,#64,#65,#66,#67,#68,#69,#70,#71"
+
+BASTNASITE_ROASTING = ReactionTemplate(
+    name="bastnasite_roasting",
+    reaction_smarts=f"[{_RARE_EARTH};+3:1].[F-:2].[O-:3][C:4](=[O:5])[O-:6]"
+    ">>[O+0:3]=[*+0:1][F+0:2].[O:5]=[C:4]=[O+0:6]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~400-600"},
+    notes="LnFCO3 -> LnOF + CO2. The mineral is given as three ions. Roasted "
+    "in air its cerium also goes to +4, which is not represented.",
+)
+
+RARE_EARTH_HYDROXIDE_PRECIPITATION = ReactionTemplate(
+    name="rare_earth_hydroxide_precipitation",
+    reaction_smarts=f"[{_RARE_EARTH};+3:1].[OH1-:2].[OH1-:3].[OH1-:4]"
+    ">>[OH1+0:2][*+0:1]([OH1+0:3])[OH1+0:4]",
+    reaction_class="precipitation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Ln3+ + 3 OH- -> Ln(OH)3. Also the net change when monazite is "
+    "cracked with hot NaOH, its phosphate a spectator. The thorium that "
+    "monazite carries, and its radioactivity, are not represented.",
+)
+
+CERIUM_AIR_OXIDATION = ReactionTemplate(
+    name="cerium_air_oxidation",
+    reaction_smarts="[OH1:1][Ce+0:2]([OH1:3])[OH1:4].[OH1:5][Ce+0:6]([OH1:7])[OH1:8]"
+    ".[OH1:9][Ce+0:10]([OH1:11])[OH1:12].[OH1:13][Ce+0:14]([OH1:15])[OH1:16]"
+    ".[O:17]=[O:18]"
+    ">>[OH0:1]=[Ce:2]=[OH0:3].[OH0:5]=[Ce:6]=[OH0:7]"
+    ".[OH0:9]=[Ce:10]=[OH0:11].[OH0:13]=[Ce:14]=[OH0:15]"
+    ".[OH2:4].[OH2:8].[OH2:12].[OH2:16].[OH2:17].[OH2:18]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 Ce(OH)3 + O2 -> 4 CeO2 + 6 H2O. Takes cerium out of the mixture, "
+    "since dilute acid redissolves the +3 hydroxides and not CeO2. That "
+    "solubility difference is not represented, nor is hydrated CeO2. Which "
+    "oxygens end up in the water is a mapping choice.",
+)
+
+EUROPIUM_ZINC_REDUCTION = ReactionTemplate(
+    name="europium_zinc_reduction",
+    reaction_smarts="[Eu+3:1].[Eu+3:2].[Zn+0;X0:3]>>[Eu+2:1].[Eu+2:2].[Zn+2:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"medium": "aqueous, acidic, deaerated"},
+    notes="2 Eu3+ + Zn -> 2 Eu2+ + Zn2+. Eu2+ then precipitates as EuSO4, "
+    "which is what separates it; that step is only ions here.",
+)
+
+RARE_EARTH_SOLVENT_EXTRACTION = ReactionTemplate(
+    name="rare_earth_solvent_extraction",
+    # Two ester oxygens on each phosphorus: a dialkyl phosphoric acid, D2EHPA
+    # in practice, and not phosphoric acid itself.
+    reaction_smarts=f"[{_RARE_EARTH};+3:1]"
+    ".[OH1:2][P:3](=[O:4])([O:5][C:6])[O:7][C:8]"
+    ".[OH1:9][P:10](=[O:11])([O:12][C:13])[O:14][C:15]"
+    ".[OH1:16][P:17](=[O:18])([O:19][C:20])[O:21][C:22]"
+    ">>[*+0:1]([OH0:2][P:3](=[O:4])([O:5][C:6])[O:7][C:8])"
+    "([OH0:9][P:10](=[O:11])([O:12][C:13])[O:14][C:15])"
+    "[OH0:16][P:17](=[O:18])([O:19][C:20])[O:21][C:22].[H+].[H+].[H+]",
+    reaction_class="complexation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous acid against kerosene"},
+    notes="Ln3+ + 3 HA -> LnA3 + 3 H+. The extractant is written as a monomer; "
+    "in kerosene it is a dimer. Neighbouring elements separate by a small "
+    "factor per stage, so a plant runs many stages; the template treats every "
+    "element alike.",
+)
+
+RARE_EARTH_OXALATE_CALCINATION = ReactionTemplate(
+    name="rare_earth_oxalate_calcination",
+    reaction_smarts=f"[{_SESQUIOXIDE_FORMER};+3:1].[{_SESQUIOXIDE_FORMER};+3:2]"
+    ".[O-:3][C:4](=[O:5])[C:6](=[O:7])[O-:8]"
+    ".[O-:9][C:10](=[O:11])[C:12](=[O:13])[O-:14]"
+    ".[O-:15][C:16](=[O:17])[C:18](=[O:19])[O-:20]"
+    ">>[O+0:3]=[*+0:1][O+0:9][*+0:2]=[O+0:15]"
+    ".[C-:4]#[O+:5].[C-:10]#[O+:11].[C-:16]#[O+:17]"
+    ".[O:7]=[C:6]=[O+0:8].[O:13]=[C:12]=[O+0:14].[O:19]=[C:18]=[O+0:20]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~800-1000"},
+    notes="Ln2(C2O4)3 -> Ln2O3 + 3 CO + 3 CO2, overall. The oxalate is given "
+    "as ions, without its water; the carbonate stages are collapsed, and in "
+    "air the CO burns.",
+)
+
+RARE_EARTH_OXIDE_FLUORINATION = ReactionTemplate(
+    name="rare_earth_oxide_fluorination",
+    reaction_smarts=f"[O:1]=[{_RARE_EARTH};+0:2][O:3][{_RARE_EARTH};+0:4]=[O:5]"
+    ".[FH1:6].[FH1:7].[FH1:8].[FH1:9].[FH1:10].[FH1:11]"
+    ">>[FH0:6][*:2]([FH0:7])[FH0:8].[FH0:9][*:4]([FH0:10])[FH0:11]"
+    ".[OH2:1].[OH2:3].[OH2:5]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~700"},
+    notes="Ln2O3 + 6 HF -> 2 LnF3 + 3 H2O. HF is acutely toxic and corrosive, "
+    "which the template does not express.",
+)
+
+CALCIOTHERMIC_REDUCTION = ReactionTemplate(
+    name="calciothermic_reduction",
+    reaction_smarts=f"[F:1][{_CALCIUM_REDUCIBLE};+0:2]([F:3])[F:4]"
+    f".[F:5][{_CALCIUM_REDUCIBLE};+0:6]([F:7])[F:8]"
+    ".[Ca+0;X0:9].[Ca+0;X0:10].[Ca+0;X0:11]"
+    ">>[*H0:2].[*H0:6].[F:1][Ca:9][F:3].[F:4][Ca:10][F:5].[F:7][Ca:11][F:8]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"atmosphere": "argon", "temperature_C": "~1000-1500"},
+    notes="2 LnF3 + 3 Ca -> 2 Ln + 3 CaF2. Not written for Sm, Eu or Yb, which "
+    "stop at LnF2. Most neodymium is made by fluoride-melt electrolysis "
+    "instead. Which fluorides pair up is a mapping choice.",
+)
+
+LANTHANOTHERMIC_REDUCTION = ReactionTemplate(
+    name="lanthanothermic_reduction",
+    reaction_smarts="[O:1]=[Sm,Eu,Tm,Yb;+0:2][O:3][Sm,Eu,Tm,Yb;+0:4]=[O:5]"
+    ".[La+0;X0:6].[La+0;X0:7]"
+    ">>[*H0:2].[*H0:4].[O:1]=[La:6][O:3][La:7]=[O:5]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"atmosphere": "vacuum", "temperature_C": "~1200-1600"},
+    notes="Ln2O3 + 2 La -> 2 Ln + La2O3. Runs because the product metal "
+    "distils away from lanthanum; volatility is not represented.",
+)
+
+RARE_EARTH_METAL_HYDROLYSIS = ReactionTemplate(
+    name="rare_earth_metal_hydrolysis",
+    # Each water keeps one H; the other six are the unmapped H2, as in
+    # water_gas_shift.
+    reaction_smarts=f"[{_WATER_REACTIVE};+0;X0:1].[{_WATER_REACTIVE};+0;X0:2]"
+    ".[OH2:3].[OH2:4].[OH2:5].[OH2:6].[OH2:7].[OH2:8]"
+    ">>[OH1:3][*:1]([OH1:4])[OH1:5].[OH1:6][*:2]([OH1:7])[OH1:8]"
+    ".[H][H].[H][H].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 Ln + 6 H2O -> 2 Ln(OH)3 + 3 H2. Fast for lanthanum, slow for the "
+    "heavy ones, which the template does not tell apart. Europium, which can "
+    "give Eu(OH)2, and scandium, which passivates, are left out.",
+)
+
+RARE_EARTH_EDTA_COMPLEXATION = ReactionTemplate(
+    name="rare_earth_edta_complexation",
+    reaction_smarts=f"[{_RARE_EARTH};+3:1]"
+    ".[O-:2][C:3](=[O:4])[CH2:5][N:6]([CH2:7][C:8](=[O:9])[O-:10])"
+    "[CH2:11][CH2:12][N:13]([CH2:14][C:15](=[O:16])[O-:17])"
+    "[CH2:18][C:19](=[O:20])[O-:21]"
+    ">>[*-1:1]12345[O+0:2][C:3](=[O:4])[CH2:5][N:6]->1"
+    "([CH2:7][C:8](=[O:9])[O+0:10]2)"
+    "[CH2:11][CH2:12][N:13]->3([CH2:14][C:15](=[O:16])[O+0:17]4)"
+    "[CH2:18][C:19](=[O:20])[O+0:21]5",
+    reaction_class="complexation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Ln3+ + EDTA(4-) -> [Ln(EDTA)]-. The two or three waters that fill "
+    "the metal's remaining sites are absent. Stability rises from La to Lu, "
+    "which ion-exchange separation used; the template does not rank them.",
+)
+
+SAMARIUM_DIIODIDE_FORMATION = ReactionTemplate(
+    name="samarium_diiodide_formation",
+    reaction_smarts="[Sm+0;X0:1].[I:2][CH2:3][CH2:4][I:5]"
+    ">>[I:2][Sm:1][I:5].[CH2:3]=[CH2:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"solvent": "THF", "atmosphere": "inert"},
+    notes="Kagan's reagent: Sm + ICH2CH2I -> SmI2 + C2H4. The THF bound to "
+    "samarium is absent.",
+)
+
+SAMARIUM_PINACOL_COUPLING = ReactionTemplate(
+    name="samarium_pinacol_coupling",
+    # Carbon or hydrogen only on the carbonyl: no esters, acids or amides.
+    reaction_smarts="[CX3;$([CH1][#6]),$([CH0]([#6])[#6]):1]=[O:2]"
+    ".[CX3;$([CH1][#6]),$([CH0]([#6])[#6]):3]=[O:4]"
+    ".[I:5][Sm+0;X2:6][I:7].[I:8][Sm+0;X2:9][I:10].[OH2:11].[OH2:12]"
+    ">>[C:1]([OH1:2])[C:3][OH1:4]"
+    ".[I:5][Sm:6]([I:7])[OH1:11].[I:8][Sm:9]([I:10])[OH1:12]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"solvent": "THF"},
+    notes="2 R2C=O + 2 SmI2 + 2 H2O -> vicinal diol + 2 SmI2(OH), work-up "
+    "included. The ketyl radical is collapsed, simple reduction to the "
+    "alcohol competes, and the diol's stereochemistry is unspecified.",
+)
+
+CERIMETRIC_IRON_OXIDATION = ReactionTemplate(
+    name="cerimetric_iron_oxidation",
+    reaction_smarts="[Ce+4:1].[Fe+2:2]>>[Ce+3:1].[Fe+3:2]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"medium": "aqueous, acidic"},
+    notes="Ce4+ + Fe2+ -> Ce3+ + Fe3+, the cerimetric titration. The anions "
+    "that set cerium's potential are left out.",
+)
+
+CERIC_HYDROQUINONE_OXIDATION = ReactionTemplate(
+    name="ceric_hydroquinone_oxidation",
+    reaction_smarts="[OH1:1][c:2]1[c:3][c:4][c:5]([OH1:6])[c:7][c:8]1.[Ce+4:9].[Ce+4:10]"
+    ">>[OH0:1]=[C:2]1[C:3]=[C:4][C:5](=[OH0:6])[C:7]=[C:8]1"
+    ".[Ce+3:9].[Ce+3:10].[H+].[H+]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Hydroquinone + 2 Ce4+ -> quinone + 2 Ce3+ + 2 H+. In practice ceric "
+    "ammonium nitrate; its nitrates and ammonium are spectators.",
+)
+
+LUCHE_REDUCTION = ReactionTemplate(
+    name="luche_reduction",
+    reaction_smarts="[C:1]=[C:2][CH0:3](=[O:4])[#6:5].[BH4-:6].[OH2:7]"
+    ">>[C:1]=[C:2][CH1:3]([OH1:4])[#6:5].[BH3-:6][OH1:7]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"additive": "CeCl3", "solvent": "methanol"},
+    notes="1,2-reduction of an enone. Cerium(III) is what turns borohydride "
+    "from 1,4 to 1,2, and it is in the conditions only. One hydride of four "
+    "is used, water stands in for methanol, and no stereochemistry is set.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -2677,6 +3194,48 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         TRIPLE_SUPERPHOSPHATE_FORMATION,
         MONOAMMONIUM_PHOSPHATE_FORMATION,
         DIAMMONIUM_PHOSPHATE_FORMATION,
+    ),
+    "wood_pyrolysis": (
+        CELLULOSE_TRANSGLYCOSYLATION,
+        GLYCOSIDE_HYDROLYSIS,
+        PYRANOSE_RING_OPENING,
+        SUGAR_RETRO_ALDOL,
+        PENTOSE_TO_FURFURAL,
+        HEXOSE_TO_HMF,
+        LEVOGLUCOSAN_CHARRING,
+        LIGNIN_BETA_ETHER_CLEAVAGE,
+        METHOXYARENE_DEMETHYLATION,
+        METHOXYARENE_DEMETHOXYLATION,
+        ACETIC_ACID_KETONIZATION,
+        ALDEHYDE_DECARBONYLATION,
+    ),
+    "syngas": (
+        CARBON_STEAM_GASIFICATION,
+        CARBON_HYDROGASIFICATION,
+        CARBON_PARTIAL_OXIDATION,
+        CARBON_COMBUSTION,
+        METHANE_DRY_REFORMING,
+        METHANE_PARTIAL_OXIDATION,
+        REVERSE_WATER_GAS_SHIFT,
+        METHANOL_SYNTHESIS,
+    ),
+    "rare_earths": (
+        BASTNASITE_ROASTING,
+        RARE_EARTH_HYDROXIDE_PRECIPITATION,
+        CERIUM_AIR_OXIDATION,
+        EUROPIUM_ZINC_REDUCTION,
+        RARE_EARTH_SOLVENT_EXTRACTION,
+        RARE_EARTH_OXALATE_CALCINATION,
+        RARE_EARTH_OXIDE_FLUORINATION,
+        CALCIOTHERMIC_REDUCTION,
+        LANTHANOTHERMIC_REDUCTION,
+        RARE_EARTH_METAL_HYDROLYSIS,
+        RARE_EARTH_EDTA_COMPLEXATION,
+        SAMARIUM_DIIODIDE_FORMATION,
+        SAMARIUM_PINACOL_COUPLING,
+        CERIMETRIC_IRON_OXIDATION,
+        CERIC_HYDROQUINONE_OXIDATION,
+        LUCHE_REDUCTION,
     ),
 }
 
@@ -3045,9 +3604,65 @@ DECOYS: tuple[Decoy, ...] = (
         counterexample="Glucose OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O "
                        "matches and the product cannot be sanitized: "
                        "AtomValenceException on the carbonyl carbon that "
-                       "kept its hydrogen. The only decoy here that fails "
-                       "before validation runs, so `predict` returns "
+                       "kept its hydrogen. It fails before "
+                       "validation runs, so `predict` returns "
                        "nothing and `diagnose` is what shows it.",
+        stage="product_sanitization",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="pyranose_opening_in_two_fragments",
+            # The ring bond is cut as if it joined two molecules, but C2 and
+            # C5 are still connected through the rest of the ring.
+            reaction_smarts="[OH1:1][CH1;R:2][O;R:3][C;R:4]>>[O:1]=[CH1:2].[OH1:3][C:4]",
+            reaction_class="isomerization",
+            evidence="hypothesis",
+            confidence=0.3,
+            notes="Not usable: each fragment carries its own copy of the "
+            "ring. PYRANOSE_RING_OPENING ships instead, with the ring mapped.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="Glucopyranose OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)"
+        "[C@@H]1O gives two sugars from one: atom_delta "
+        "{'C': 3, 'H': 6, 'O': 3}.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="furan_closure_aromatic_carbons",
+            # A bare aromatic c does not drop the hydrogen that a
+            # stereocentre was written with.
+            reaction_smarts="[O:1]=[CH1:2][CH1:3]([OH1:4])[CH1:5]([OH1:6])"
+            "[CH1:7]([OH1:8])[CH2:9][OH1:10]"
+            ">>[O:1]=[CH1:2][c:3]1[cH1:5][cH1:7][c:9][o:10]1"
+            ".[OH2:4].[OH2:6].[OH2:8]",
+            reaction_class="dehydration",
+            evidence="hypothesis",
+            confidence=0.3,
+            notes="Not usable on a sugar with stereocentres. "
+            "PENTOSE_TO_FURFURAL ships instead, in Kekule form with [CH0:3].",
+        ),
+        caught_by="rdkit_parse_and_sanitize",
+        counterexample="Xylose OC[C@@H](O)[C@H](O)[C@@H](O)C=O matches and "
+        "the ring cannot be kekulized: KekulizeException, C2 having kept its "
+        "hydrogen. The same sugar without stereo marks is accepted.",
+        stage="product_sanitization",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="lignin_ketone_implicit_hydrogen",
+            # The same five-valent carbonyl as glucose_isomerase_attempt.
+            reaction_smarts="[c:1][CH1:2]([OH1:3])[C;H1,H2:4][O;H0:5][c:6]"
+            ">>[c:1][C:2](=[O:3])[C:4].[OH1:5][c:6]",
+            reaction_class="fragmentation",
+            evidence="hypothesis",
+            confidence=0.3,
+            notes="Not usable on a dimer with stereocentres. "
+            "LIGNIN_BETA_ETHER_CLEAVAGE ships instead, with [CH0:2].",
+        ),
+        caught_by="rdkit_parse_and_sanitize",
+        counterexample="A beta-O-4 dimer with its stereocentres marked "
+        "matches and gives a five-valent carbon: AtomValenceException. "
+        "Without the marks it is accepted.",
         stage="product_sanitization",
     ),
 )
