@@ -981,6 +981,43 @@ OZONIDE_REDUCTIVE_CLEAVAGE = ReactionTemplate(
 )
 
 
+# --- maillard: The first two steps of non-enzymatic browning.
+#     Written for tests/test_maillard.py.
+
+MAILLARD_SCHIFF_BASE = ReactionTemplate(
+    name="maillard_schiff_base",
+    # An aldose, not any aldehyde: the [CH1:3][OH:4] neighbour is what makes
+    # the sugar reducing, so acetaldehyde does not fire. It is mapped into
+    # the product unchanged -- mapping it in the reactants and leaving it out
+    # of the products truncates the sugar to [CH]=NC instead, which no
+    # validator rejects (tests/test_maillard.py pins that).
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH:4].[NH2:5][C:6]"
+                    ">>[CH1:1](=[N:5][C:6])[CH1:3][OH:4].[OH2:2]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"temperature_C": "140-165"},
+    notes="Condensation and dehydration in one edit; the glycosylamine "
+          "between them is skipped. The amine is any primary amine, which is "
+          "what a lysine side chain looks like to this template.",
+)
+
+AMADORI_REARRANGEMENT = ReactionTemplate(
+    name="amadori_rearrangement",
+    # C1 takes a hydrogen and the nitrogen keeps one, C2 loses its hydrogen
+    # to the new carbonyl: aldosylamine -> 1-amino-1-deoxy-2-ketose.
+    reaction_smarts="[CH1:1](=[N:2][C:3])[CH1:4][OH:5]"
+                    ">>[CH2:1]([NH1:2][C:3])[C:4]=[O:5]",
+    reaction_class="rearrangement",
+    evidence="literature",
+    confidence=0.5,
+    notes="The enol between the two tautomers is skipped, as is the acid "
+          "catalysis. The Amadori product is where this family stops: the "
+          "dicarbonyls, melanoidins, colour and aroma that follow are not "
+          "single graph edits and nothing here represents them.",
+)
+
+
 # --- discovery: Templates the discovery tests need and the organic set lacks.
 #     Lifted from tests/test_discovery.py.
 
@@ -1056,6 +1093,10 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         NO2_PHOTOLYSIS_BY_OXYGEN,
         OZONIDE_FORMATION,
         OZONIDE_REDUCTIVE_CLEAVAGE,
+    ),
+    "maillard": (
+        MAILLARD_SCHIFF_BASE,
+        AMADORI_REARRANGEMENT,
     ),
     "discovery": (
         DEHYDRATION,

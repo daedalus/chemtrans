@@ -649,9 +649,9 @@ The organic set is what `default_engine()` loads and what `explore` sweeps
 with. The process and biochemistry templates -- Haber-Bosch, the contact
 process, Fischer-Tropsch, Birkeland-Eyde, ozone, the Krebs cycle,
 nitrogenase, water electrolysis, metal catalysis and chelation, the enzyme
-steps -- used
-to live inside the test file that exercised each, so a caller could not
-reach them without importing from `tests/`. They now ship as named families:
+steps -- used to live inside the test file that exercised each, so a caller
+could not reach them without importing from `tests/`. They now ship as named
+families:
 
 ```python
 from chemtrans import ChemTransEngine, library
@@ -662,6 +662,17 @@ both = ChemTransEngine(library.standard_templates()
                        + library.group("enzyme_reactions"))
 library.all_templates()               # the organic set plus every family
 ```
+
+The `maillard` family is the one not lifted from a test file. It holds the
+two steps of non-enzymatic browning that are single graph edits -- the
+aldose/amine Schiff base and the Amadori rearrangement to the
+1-amino-1-deoxy-2-ketose -- and stops there. Everything a cook means by the
+Maillard reaction happens after the Amadori product: fragmentation,
+dehydration to dicarbonyls, Strecker degradation, and polymerization to
+melanoidins, which are not one compound and have no structure to write.
+Neither template is `imine_formation` with a longer pattern: both require a
+reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
+is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
