@@ -144,21 +144,21 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twelve templates curated to be **wrong**, each recorded with the check
+half: thirteen templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
 water is conjured, a deprotonation with no base, an ozonolysis that drops one
 of ozone's charges and carries the other into a carbonyl, a photolysis that
 lets RDKit hydrogenate the oxygen atom it releases, a lead smelting that does
-the same to the metal, and an aldose-to-ketose
-isomerization that builds a five-valent carbon. `tests/test_decoys.py` asserts
+the same to the metal, a silver parting that does it to NO2, and an
+aldose-to-ketose isomerization that builds a five-valent carbon. `tests/test_decoys.py` asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
 The last one fails differently from the rest, which is why it is there. The
-other eleven produce a well-formed product set and are rejected by a validator;
+other twelve produce a well-formed product set and are rejected by a validator;
 that one is refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates it from a template that matched
 nothing. Its `stage` says so, and the test asks about it through `diagnose`.
@@ -238,15 +238,17 @@ in a reaction SMARTS can carry it.
 stress test of chemistry this engine is *not* built for. Dissolving gold in
 aqua regia is a four-electron redox process, and a reaction SMARTS is a graph
 edit with no notion of oxidation state, so the engine can at best reproduce the
-product's connectivity.
+product's connectivity. The `precious_metals` family has a version that also
+balances, by supplying nitrate, H+ and chloride as separate ions; it still says
+nothing about oxidation state.
 
 Both files end with tests that pin down limitations rather than hide them:
 regioselectivity is not modelled, a graph match does not imply feasibility, and
 two further limitations are recorded as executable tests:
 
 - Templates that map hydrogen atoms never match, because the parser keeps
-  hydrogens implicit and the engine does not add them. Proton transfers are out
-  of reach for the current template format.
+  hydrogens implicit and the engine does not add them. The exception is a bare
+  `[H+]` given as its own reactant, which can be mapped.
 - Charge conservation is necessary but not sufficient. A template can balance
   charge across the arrow and still produce nonsense; the worked example in
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
@@ -682,7 +684,8 @@ reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
 is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 The `metallurgy` family was also written for the library rather than lifted;
-see "Metallurgy" below. So was `rare_earths`; see "Rare earths".
+see "Metallurgy" below. So were `precious_metals` and `rare_earths`; see
+"Precious metals" and "Rare earths".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1337,6 +1340,45 @@ What stays outside the templates:
 - **f electrons.** Magnetism, colour and luminescence, which most rare earths
   are bought for, have no representation; nor do alloys such as Nd2Fe14B.
 - **Hazards.** HF, and the thorium in monazite, are in `notes` at most.
+
+## Precious metals
+
+`tests/test_precious_metals.py` covers the `precious_metals` family, eighteen
+net ionic templates for gold, silver, platinum and palladium:
+
+    2 M + 4 CN- + O2 + 2 H2O -> 2 [M(CN)2]- + H2O2 + 2 OH-   cyanide leach (M = Au, Ag)
+    2 M + 4 CN- + H2O2 -> 2 [M(CN)2]- + 2 OH-                its second stage
+    Ag2S + 4 CN- -> 2 [Ag(CN)2]- + S2-                       argentite
+    2 [Ag(CN)2]- + Zn -> 2 Ag + [Zn(CN)4]2-                  Merrill-Crowe
+    CN- + H2O2 -> OCN- + H2O                                 tailings treatment
+    AgCl + 2 S2O3(2-) -> [Ag(S2O3)2]3- + Cl-                 thiosulfate leach
+    Au + NO3- + 4 H+ + 4 Cl- -> [AuCl4]- + NO + 2 H2O        aqua regia
+    2 Au + 3 Cl2 + 2 Cl- -> 2 [AuCl4]-                       chlorination
+    Pt + 2 Cl2 + 2 Cl- -> [PtCl6]2-
+    Pd + Cl2 + 2 Cl- -> [PdCl4]2-
+    [AuCl4]- + 3 Fe2+ -> Au + 4 Cl- + 3 Fe3+                 gold drop
+    [PtCl6]2- + 2 Zn -> Pt + 6 Cl- + 2 Zn2+                  cementation
+    [PdCl4]2- + Zn -> Pd + 4 Cl- + Zn2+
+    2 Ag+ + Cu -> 2 Ag + Cu2+
+    [PdCl4]2- + 2 NH3 -> [PdCl2(NH3)2] + 2 Cl-               Pd/Pt separation
+    Ag + NO3- + 2 H+ -> Ag+ + NO2 + H2O                      parting
+    2 AgCl + Zn -> 2 Ag + 2 Cl- + Zn2+
+    2 Ag + Cl2 -> 2 AgCl                                     Miller process
+
+The two leach stages sum to the Elsner equation, 4 Au + 8 CN- + O2 + 2 H2O ->
+4 [Au(CN)2]- + 4 OH-. Gold's own Merrill-Crowe step is in `metallurgy`.
+
+What stays outside the templates:
+
+- **Selectivity.** Refining is mostly the art of dissolving one metal and not
+  its neighbour. Here that is which element symbol the SMARTS names; no
+  potential is computed, and nothing warns that zinc drops every noble metal.
+- **The ore.** Grade, gangue, refractory sulfides, preg-robbing carbon and
+  cyanide lost to copper are absent, as are alloys: electrum is two atoms.
+- **Separations that are not reactions.** Carbon adsorption, amalgamation,
+  solvent extraction and electrorefining are not written.
+- **Hazards.** Cyanide, HCN, chlorine, nitrosyl chloride and NOx are named in
+  the notes and nowhere computed. No template is a procedure.
 
 ## Biological nitrogen fixation
 
