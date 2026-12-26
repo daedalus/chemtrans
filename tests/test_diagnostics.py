@@ -153,3 +153,34 @@ def test_a_failure_serializes():
         "detail": "AtomValenceException: ...",
         "raw_smiles": ["C[C@H](=O)C"],
     }
+
+
+def test_each_reaction_is_compiled_once(monkeypatch):
+    from chemtrans import chemistry
+
+    parsed = []
+
+    def counting_to_rdkit(molecule):
+        parsed.append(molecule)
+        return to_rdkit(molecule)
+
+    to_rdkit = chemistry.to_rdkit
+    monkeypatch.setattr(chemistry, "to_rdkit", counting_to_rdkit)
+    chemistry._compiled_reaction.cache_clear()
+    smarts = "[C:1][OH:2]>>[C:1]=[O:2]"
+    ethanol = parse_molecule("CCO")
+
+    first = execute_reaction(smarts, [ethanol])
+    assert first and execute_reaction(smarts, [ethanol]) == first
+    assert chemistry._compiled_reaction.cache_info().misses == 1
+
+    # The wrong number of reactants is refused before any is parsed.
+    parsed.clear()
+    assert execute_reaction(smarts, [ethanol, ethanol]) == []
+    assert parsed == []
+
+
+def test_invalid_smarts_raises_every_time():
+    for _ in range(2):
+        with pytest.raises(ValueError):
+            execute_reaction("not a reaction", [parse_molecule("CCO")])

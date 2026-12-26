@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from functools import lru_cache
 from .models import Molecule, TemplateFailure, ValidationReport
 
 try:
@@ -185,6 +186,27 @@ def atom_inventory(molecules: list[Molecule]) -> Counter:
     return total
 
 
+@lru_cache(maxsize=1024)
+def _compiled_reaction(reaction_smarts: str):
+    """The initialized reaction, and which reactant templates need a
+    stereochemistry check.
+
+    A search applies the same few templates to many reactant sets, so each
+    SMARTS is compiled once. The reaction is shared between callers, who must
+    not modify it. Invalid SMARTS raises, and is not cached.
+    """
+    require_rdkit()
+    rxn = rdChemReactions.ReactionFromSmarts(reaction_smarts)
+    if rxn is None:
+        raise ValueError(f"Invalid reaction SMARTS: {reaction_smarts}")
+    rxn.Initialize()
+    stereo_indices = tuple(
+        index for index in range(rxn.GetNumReactantTemplates())
+        if _specifies_stereochemistry(rxn.GetReactantTemplate(index))
+    )
+    return rxn, stereo_indices
+
+
 def reaction_arity(reaction_smarts: str) -> int:
     """How many reactant molecules a reaction SMARTS consumes.
 
@@ -253,19 +275,14 @@ def execute_reaction(reaction_smarts: str, reactants: list[Molecule],
     chirality written loosely is not. Templates that say nothing about
     stereochemistry are untouched and still match every stereoisomer.
     """
-    require_rdkit()
-    rxn = rdChemReactions.ReactionFromSmarts(reaction_smarts)
-    if rxn is None:
-        raise ValueError(f"Invalid reaction SMARTS: {reaction_smarts}")
-    rxn.Initialize()
-    reactant_mols = tuple(to_rdkit(m) for m in reactants)
-    expected = rxn.GetNumReactantTemplates()
-    if len(reactant_mols) != expected:
+    rxn, stereo_indices = _compiled_reaction(reaction_smarts)
+    # Checked before the reactants are parsed: a search hands every template
+    # every combination, and most are the wrong size.
+    if len(reactants) != rxn.GetNumReactantTemplates():
         return []
-    for index in range(expected):
+    reactant_mols = tuple(to_rdkit(m) for m in reactants)
+    for index in stereo_indices:
         pattern = rxn.GetReactantTemplate(index)
-        if not _specifies_stereochemistry(pattern):
-            continue
         if not reactant_mols[index].HasSubstructMatch(pattern,
                                                       useChirality=True):
             return []
