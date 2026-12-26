@@ -26,11 +26,13 @@ N2 = "N#N"
 PROTON = "[H+]"
 WATER = "O"
 ACETONE = "CC(C)=O"
+N_METHYLACETAMIDE = "CNC(C)=O"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
     "ketone_reduction_implicit_hydride": [ACETONE],
     "reduction_without_a_reductant": [ACETONE],
+    "amide_activation_run_forwards": [N_METHYLACETAMIDE],
     "anode_half_reaction_missing_electrons": [WATER, WATER],
     "cathode_half_reaction_missing_electrons": [WATER, WATER],
     "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,

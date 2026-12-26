@@ -18,17 +18,37 @@ from rdkit import Chem
 
 from chemtrans.chelation import (
     FAVOURED_RING_SIZES,
+    MAX_CHELATE_RING_SIZE,
     NON_METALS,
     analyze_chelation,
     chelate_rings,
     denticity,
     is_chelated,
+    ligand_denticity,
 )
 
 NI_ETHYLENEDIAMINE = "C1C[NH2]->[Ni+2]<-[NH2]1"
 CU_GLYCINATE = "[Cu+2]1<-NCC(=O)O1"
 MONODENTATE = "N->[Cu+2]"
 FREE_LIGAND = "NCCN"
+
+#: 3,4,3-LI(1,2-HOPO) on Zr(IV), the octadentate actinide chelator trialled
+#: as HOPO 14-1. Four 1-hydroxypyridin-2-one arms on a spermine backbone,
+#: each gripping through its N-hydroxyl oxygen and the adjacent ring oxo:
+#: eight coordinate bonds closing four five-membered rings. Zr(IV) is the
+#: usual non-radioactive stand-in for Pu(IV).
+HOPO_ZR = (
+    "O=C1NCCCN2CCCCN3CCCNC(=O)c4cccc5=[O]->[Zr]678(<-[O]=c9cccc1n9[OH]->6)"
+    "(<-[O]=c1cccc(C2=O)n1[OH]->7)(<-[O]=c1cccc(C3=O)n1[OH]->8)<-[OH]n45"
+)
+
+#: Two monodentate ammines, against one bidentate ligand with the same
+#: count of donors at the centre.
+TWO_MONODENTATE = "N->[Cu+2]<-N"
+
+#: Triethylenetetramine on nickel: four nitrogens in a row, all four bound.
+#: Three neighbouring pairs, so three five-membered rings.
+NI_TRIEN = "C1C[NH]2CC[NH]3CC[NH2]->[Ni]<-2<-3<-[NH2]1"
 
 
 # ==========================================================================
@@ -62,8 +82,9 @@ def test_a_ring_closed_by_one_coordinate_bond_counts():
 
 
 def test_the_callers_molecule_is_not_modified():
-    """Perception runs on a copy, because `FastFindRings` writes its
-    findings into whatever molecule it is given."""
+    """The rings are built from the coordinate bonds by searching the
+    molecule, and nothing is written back to it: the caller's ring
+    information still says what RDKit's own perception said."""
     mol = Chem.MolFromSmiles(NI_ETHYLENEDIAMINE)
     before = Chem.MolToSmiles(mol)
     analyze_chelation(mol and NI_ETHYLENEDIAMINE)
@@ -188,18 +209,172 @@ def test_the_ring_set_is_not_claimed_to_be_unique():
                for l in analyze_chelation(NI_ETHYLENEDIAMINE).limitations)
 
 
-def test_fast_find_rings_is_what_does_the_work():
-    """Pins the actual cause, which is not the one first assumed.
+def test_affinity_is_not_claimed_either():
+    assert any("It is not affinity" in l
+               for l in analyze_chelation(NI_ETHYLENEDIAMINE).limitations)
 
-    Coordinate bonds do not need disguising as ordinary bonds: the ring
-    finder that runs during sanitization simply leaves them out, and
-    `FastFindRings` does not. Calling it on the molecule as parsed, with
-    its dative bonds untouched, already finds the ring.
+
+def test_fast_find_rings_finds_a_ring_but_not_the_small_one():
+    """Why the rings are constructed rather than perceived.
+
+    `FastFindRings` does count dative bonds, where the ring finder run
+    during sanitization does not, and on one bidentate ligand that is
+    enough: it finds the five-membered ring. It returns a cycle basis
+    though, not a smallest set, so on a complex with eight coordinate bonds
+    onto one centre it returns eleven rings of sizes up to 29 -- the count
+    is right and the rings are not the ones the ligand forms.
     """
     mol = Chem.MolFromSmiles(NI_ETHYLENEDIAMINE)
     assert mol.GetRingInfo().NumRings() == 0
     probe = Chem.Mol(mol)
     Chem.FastFindRings(probe)
-    assert probe.GetRingInfo().NumRings() == 1
+    assert probe.GetRingInfo().NumRings() == 1          # the easy case
     assert sum(1 for b in probe.GetBonds()
                if b.GetBondType() == Chem.BondType.DATIVE) == 2
+
+    polydentate = Chem.Mol(Chem.MolFromSmiles(HOPO_ZR))
+    Chem.FastFindRings(polydentate)
+    sizes = sorted(len(r) for r in polydentate.GetRingInfo().AtomRings())
+    assert len(sizes) == 11                             # 4 covalent + 7 more
+    assert max(sizes) > max(FAVOURED_RING_SIZES)        # the macrocycles
+    # What this module reports for the same complex instead.
+    assert sorted(r.size for r in chelate_rings(HOPO_ZR)) == [5, 5, 5, 5]
+
+
+# ==========================================================================
+# Polydentate ligands: the ring set has to be the small one
+# ==========================================================================
+
+def test_regression_a_polydentate_ligand_reports_its_smallest_chelate_rings():
+    """`FastFindRings` is a quick ring finder, not a smallest-set one, and on
+    a complex with many coordinate bonds onto one centre it returned
+    macrocycles: HOPO 14-1 on Zr came back as rings of 9, 20, 21 and 29
+    atoms alongside a single correct 5, which is not what the ligand forms.
+
+    Four arms gripping through two donors each form four five-membered
+    rings. Nothing larger is a chelate ring here.
+    """
+    report = analyze_chelation(HOPO_ZR)
+    assert report.covalent_ring_count == 4        # the four pyridinone rings
+    sizes = sorted(r.size for r in report.chelate_rings)
+    assert sizes == [5, 5, 5, 5]
+    assert all(r.acceptor_symbol == "Zr" for r in report.chelate_rings)
+    assert all(r.dative_bonds == 2 for r in report.chelate_rings)
+    # Every coordinate bond is accounted for by one of them: 4 rings x 2.
+    assert sum(r.dative_bonds for r in report.chelate_rings) == 8
+    assert sum(report.denticity.values()) == 8
+
+
+def test_the_control_a_simple_chelate_is_still_found():
+    """The oracle has to be able to pass. The same perception that now
+    refuses macrocycles still finds the one ring ethylenediamine makes."""
+    report = analyze_chelation(NI_ETHYLENEDIAMINE)
+    assert [r.size for r in report.chelate_rings] == [5]
+    assert report.is_chelated
+
+
+def test_the_ring_set_does_not_depend_on_atom_order():
+    """`FastFindRings` returned different rings for the same complex written
+    two ways, so the report was an artefact of the input string. The rings
+    a ligand forms are not."""
+    first = analyze_chelation(HOPO_ZR)
+    rewritten = Chem.MolToSmiles(Chem.MolFromSmiles(HOPO_ZR), canonical=False,
+                                doRandom=True)
+    second = analyze_chelation(rewritten)
+    assert (sorted(r.size for r in first.chelate_rings)
+            == sorted(r.size for r in second.chelate_rings))
+
+
+def test_a_macrocycle_through_two_arms_is_not_reported():
+    """Two donors on different arms of the same ligand are joined by a path
+    through the backbone, and that path plus the metal is a cycle. It is
+    not a chelate ring: the arms each already grip, and reporting the loop
+    they jointly enclose would double-count the same coordinate bonds."""
+    assert all(r.size <= max(FAVOURED_RING_SIZES)
+               for r in chelate_rings(HOPO_ZR))
+
+
+# ==========================================================================
+# Denticity of a ligand, not of the centre
+# ==========================================================================
+
+def test_regression_denticity_is_reported_per_ligand():
+    """`denticity` counts coordinate bonds arriving at an atom, so one
+    octadentate ligand and eight monodentate ones both read as eight. The
+    distinction is the whole subject of a chelator, and the centre count
+    cannot express it."""
+    hopo = ligand_denticity(HOPO_ZR)
+    assert len(hopo) == 1                         # one ligand, not eight
+    assert hopo[0].denticity == 8
+    assert hopo[0].acceptor_symbol == "Zr"
+    assert set(hopo[0].donor_symbols) == {"O"}
+
+    separate = ligand_denticity(TWO_MONODENTATE)
+    assert len(separate) == 2                     # same eight-vs-one problem
+    assert [l.denticity for l in separate] == [1, 1]
+    # The centre count cannot tell these apart; the per-ligand one does.
+    assert (sum(denticity(TWO_MONODENTATE).values())
+            == sum(l.denticity for l in separate))
+
+
+def test_a_bidentate_ligand_reports_two():
+    binding = ligand_denticity(NI_ETHYLENEDIAMINE)
+    assert len(binding) == 1
+    assert binding[0].denticity == 2
+    assert binding[0].donor_symbols == ("N", "N")
+
+
+def test_a_free_ligand_binds_nothing():
+    assert ligand_denticity(FREE_LIGAND) == ()
+
+
+def test_a_ligand_binding_serializes():
+    data = ligand_denticity(NI_ETHYLENEDIAMINE)[0].to_dict()
+    assert data["denticity"] == 2
+    assert data["acceptor_symbol"] == "Ni"
+    assert data["donor_symbols"] == ["N", "N"]
+
+
+def test_affinity_is_still_not_claimed():
+    """Per-ligand denticity is a count of donors. It is not a stability
+    constant, and the thing a decorporation agent is chosen on -- whether it
+    holds Pu(IV) more tightly than the Fe(III) and Zn(II) it must leave
+    alone -- is not in this package at all."""
+    binding = ligand_denticity(HOPO_ZR)[0]
+    assert not hasattr(binding, "stability_constant")
+    assert not hasattr(binding, "selectivity")
+    assert any("largely entropic and is not computed" in l
+               for l in analyze_chelation(HOPO_ZR).limitations)
+
+
+def test_regression_every_neighbouring_pair_of_donors_makes_its_own_ring():
+    """Found by the shape the fuzzer runs, not by the reported case.
+
+    An earlier version of the fix kept a candidate ring only while it
+    closed through a coordinate bond no kept ring closed through. On a
+    linear tetraamine that drops the middle ring: its two bonds are each
+    already used, by the ring before it and the ring after it. Three
+    neighbouring pairs make three rings.
+    """
+    report = analyze_chelation(NI_TRIEN)
+    assert sorted(r.size for r in report.chelate_rings) == [5, 5, 5]
+    assert sum(l.denticity for l in report.ligands) == 4
+
+
+def test_the_ends_of_a_chain_do_not_make_a_ring_of_their_own():
+    """The first and last nitrogen of the tetraamine are joined through the
+    ligand, and the loop they close runs through the two nitrogens between
+    them. That loop is not a ring either of them makes."""
+    rings = chelate_rings(NI_TRIEN)
+    assert len(rings) == 3                        # not the six pairs of four
+    for ring in rings:
+        assert len(set(ring.donor_indices)) == 2
+
+
+def test_ring_size_decides_in_exactly_one_place():
+    """`FAVOURED_RING_SIZES` is context and `MAX_CHELATE_RING_SIZE` is a
+    cut, and the limitation says what the cut costs: a ligand that genuinely
+    grips through a macrocycle would not be reported as chelated."""
+    assert max(FAVOURED_RING_SIZES) < MAX_CHELATE_RING_SIZE
+    assert any("would be missed" in l
+               for l in analyze_chelation(HOPO_ZR).limitations)

@@ -6,10 +6,12 @@ from .catalysis import (
     turnover_number,
 )
 from .chelation import (
+    LigandBinding,
     analyze_chelation,
     chelate_rings,
     denticity,
     is_chelated,
+    ligand_denticity,
 )
 from .conditions import (
     Conditions,
@@ -97,6 +99,7 @@ __all__ = [
     "EquilibriumComposition",
     "Kinetics",
     "KnownReaction",
+    "LigandBinding",
     "LimitingReagent",
     "Molecule",
     "NoPressureDependence",
@@ -131,6 +134,7 @@ __all__ = [
     "known_molecules",
     "le_chatelier",
     "library",
+    "ligand_denticity",
     "limiting_reagent",
     "one_pot",
     "outlook",

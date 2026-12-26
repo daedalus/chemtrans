@@ -466,38 +466,64 @@ report.chelate_rings[0].size        # 5
 report.chelate_rings[0].donor_symbols   # ('N', 'N')
 ```
 
-The fix turned out smaller than expected. RDKit can see the ring: the ring
-finder that runs during sanitization leaves dative bonds out, while
-`FastFindRings` counts them. Calling that explicitly on a copy is the whole
-of it. An earlier version of this module also rewrote coordinate bonds as
-single bonds first, on the assumption they had to be disguised as ordinary
-ones -- they do not, and reverting that step broke no test, which is how
-the dead code was found. The copy is still needed, since `FastFindRings`
-writes its findings into the molecule it is handed.
+`FastFindRings` does count dative bonds, where the ring finder run during
+sanitization does not, and an earlier version of this module used it. It
+returns a cycle basis rather than a smallest set, and which cycles it picks
+depends on atom order: on an octadentate ligand -- the four-armed actinide
+chelator 3,4,3-LI(1,2-HOPO), trialled as HOPO 14-1 -- it reported rings of
+9, 20, 21 and 29 atoms beside a single correct 5, and a different set again
+for the same complex written another way.
+
+So the rings are constructed from the coordinate bonds instead of being
+perceived. For two donors on one centre the chelate ring is the shortest
+path between them through the ligand, plus the centre, and it is reported
+when no third donor lies on that path and the ring is no larger than
+`MAX_CHELATE_RING_SIZE` (8). Both tests are needed: the first keeps the
+outer nitrogens of a linear tetraamine from claiming a ring that runs
+through the two between them, and the second separates a chelate ring from
+the ligand's own backbone.
 
 `covalent_ring_count` is reported alongside, so the difference between it
 and the rings found is exactly what counting dative bonds bought.
-`denticity` counts donors at a centre, and is deliberately a property of the
-centre rather than of one ligand: two monodentate ligands and one bidentate
-ligand both give two, and the ring is what distinguishes them.
 
-**Three things it does not do.**
+```python
+from chemtrans import ligand_denticity
+
+binding = ligand_denticity(hopo_on_zirconium)
+len(binding)                        # 1  -- one ligand, not eight
+binding[0].denticity                # 8
+binding[0].acceptor_symbol          # 'Zr'
+```
+
+`denticity` counts donors at a centre and is deliberately a property of the
+centre: two monodentate ligands and one bidentate ligand both give two.
+`ligand_denticity` is the other question, and the one a chelator is
+described by -- how many donors *one ligand* binds through -- which the
+centre count cannot express.
+
+**Four things it does not do.**
 
 - **It does not give you the chelate effect.** Why a bidentate ligand binds
   orders of magnitude more tightly than two monodentate ones is largely
   entropic -- one ligand displacing two raises the particle count -- and
   that is thermodynamics, not topology. Nothing in this package computes it,
   and `thermo.py` has no data for complexes.
+- **It does not give you affinity.** Denticity is a count of donor atoms. A
+  decorporation agent is chosen on holding Pu(IV) more tightly than the
+  Fe(III) and Zn(II) it must leave alone, and no stability constant,
+  selectivity or pH dependence is represented anywhere here.
 - **Coordination has to be drawn.** A complex written as separate ions has
   no metal-ligand bonds and therefore no ring, and no amount of perception
   will supply one.
-- **Rings come from `FastFindRings`**, a quick ring finder rather than a
-  symmetrized smallest-set: the count is reliable, the particular rings
-  chosen for a fused system need not be.
+- **A macrocyclic grip would be missed.** Loops larger than
+  `MAX_CHELATE_RING_SIZE` through the metal are treated as the ligand's
+  framework, which is what a twenty-atom loop across two arms of a
+  polydentate ligand is. A ligand that genuinely binds through a macrocycle
+  is the case that cut gets wrong.
 
-An unusual ring size is remarked on, not rejected. Five- and six-membered
-chelates are what forms in practice, but a seven-membered one is a fact
-about the structure rather than an error.
+Within that cap an unusual ring size is remarked on, not rejected. Five- and
+six-membered chelates are what forms in practice, but a seven-membered one
+is a fact about the structure rather than an error.
 
 ## Resonance forms
 
@@ -557,7 +583,7 @@ importing from `tests/` or writing your own:
 ```python
 from chemtrans import default_engine, explore, known_molecules
 
-engine = default_engine()                    # 17 templates, exercised by the suite
+engine = default_engine()                    # 18 templates, exercised by the suite
 explore(engine, ["CC(=O)O", "CCO", "CN"], max_reactants=2)
 ```
 
@@ -578,6 +604,16 @@ acid, where the real reaction gives an amide, and a Markovnikov hydration of
 butadiene. That is not cleverness on the library's part -- it is what
 happens when the verified findings are catalogued and the doubtful ones are
 not.
+
+`active_ester_aminolysis` is the newest entry and the one with a target
+behind it: an N-hydroxy ester plus an amine, which is how a polyamine is
+acylated arm by arm where direct condensation with the acid would not go.
+Run four times over spermine it assembles 3,4,3-LI(1,2-HOPO) -- the oral
+actinide chelator trialled as HOPO 14-1 -- atom for atom, and its reverse
+SMARTS disconnects the same bond. `tests/test_hopo_chelator.py` carries that
+route end to end, along with what it leaves out: the real synthesis protects
+the hydroxypyridinone oxygens as benzyl ethers, and no protecting group has
+any representation here.
 
 Two deliberate omissions, both pinned as tests. `ketone_reduction_implicit_hydride`
 reduces a ketone with no reductant and invents two hydrogens; it stays in the
