@@ -221,6 +221,33 @@ def reaction_arity(reaction_smarts: str) -> int:
     return rxn.GetNumReactantTemplates()
 
 
+def matching_reactant_positions(reaction_smarts: str,
+                                molecules: list[Molecule]
+                                ) -> tuple[tuple[int, ...], ...]:
+    """For each reactant position of the SMARTS, which molecules can fill it.
+
+    Indices into `molecules`, one tuple per reactant template, in the order
+    the SMARTS declares them. A caller assembling reactant sets for a
+    template of arity n needs this to avoid enumerating every n-tuple of a
+    pool: `discovery.explore` would otherwise never reach a template that
+    consumes ten molecules.
+
+    An empty tuple anywhere means the template cannot fire on this pool at
+    all, whatever the rest matches. Matching a position is necessary for the
+    reaction to fire there and not sufficient: these are the sets worth
+    trying, not the sets that will produce anything. Stereochemistry is
+    deliberately ignored here, so the answer stays a superset of what
+    `execute_reaction` will accept.
+    """
+    rxn, _ = _compiled_reaction(reaction_smarts)
+    mols = [to_rdkit(m) for m in molecules]
+    return tuple(
+        tuple(index for index, mol in enumerate(mols)
+              if mol.HasSubstructMatch(rxn.GetReactantTemplate(position)))
+        for position in range(rxn.GetNumReactantTemplates())
+    )
+
+
 def _raw_smiles(mol) -> str:
     """The product as RDKit built it, before sanitization, so that a broken
     template can be read off the diagnosis directly."""

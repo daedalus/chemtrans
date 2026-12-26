@@ -477,6 +477,10 @@ def test_a_query_that_never_names_discoveries_never_runs_the_engine():
     explored = []
 
     class Counting:
+        # `explore` reads this to enumerate templates it cannot reach by
+        # combining the shelf; empty means it has none to reach.
+        templates = ()
+
         def predict(self, reactants, top_k=20):
             explored.append(reactants)
             return []

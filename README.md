@@ -680,7 +680,22 @@ engine = ChemTransEngine(library.group("krebs_cycle"))
 both = ChemTransEngine(library.standard_templates()
                        + library.group("enzyme_reactions"))
 library.all_templates()               # the organic set plus every family
+library.templates_for(["organic", "metallurgy"])   # by name, deduplicated
 ```
+
+`templates_for` is what the CLI and the query shell take `--family` for, so
+a sweep is not restricted to the organic set:
+
+```console
+$ chemtrans explore "[Au]" "[N+](=O)([O-])[O-]" "[H+]" "[Cl-]" \
+      --family precious_metals
+$ chemtrans query "SELECT ... FROM discoveries" --shelf CCO --family all
+```
+
+`organic` is the standard set and `all` is everything shipped. The default
+is still the organic set: `all_templates()` is 239 templates, and sweeping a
+shelf with every one of them answers a different question from "what can the
+general-purpose set do with this?".
 
 The `photosynthesis`, `human_hormones`, `fertilizer`, `wood_pyrolysis` and
 `syngas` families have their own sections:
@@ -770,9 +785,26 @@ unfiltered view is for debugging one. `find_gaps` is the complement, reporting
 which transformations the library *cannot* reach -- the question that tells a
 curator what to write next.
 
-The enumeration is bounded up front and **refuses rather than truncating**: an
-answer to "is there anything here?" that stopped early without saying so would
-be worse than no answer.
+Combining the shelf only reaches templates that consume at most
+`max_reactants` molecules, and 83 of the 239 shipped templates consume more
+-- up to ten. Raising `max_reactants` to reach them costs
+`len(substrates) ** arity`, which for the ten-reactant templates is over a
+million combinations for a shelf of four and is refused. So `explore` runs a
+second pass for exactly those templates, enumerating each from its own
+reactant patterns: every position is matched against the shelf, and the
+candidates are the product of the matches. Aqua regia -- gold, nitrate, four
+protons and four chlorides -- is one candidate rather than 1,398,100
+combinations, and the 79 high-arity templates a given shelf cannot feed are
+ruled out by a position nothing matches, before any reaction runs.
+
+```python
+explore(engine, shelf, guided=False)     # the flat sweep alone
+```
+
+Both enumerations are bounded up front and **refuse rather than truncating**:
+an answer to "is there anything here?" that stopped early without saying so
+would be worse than no answer. They are counted separately, because they are
+different enumerations, and the message says which one is over its budget.
 
 **What discovery means here.** Every result is a template application, which is
 a graph-level hypothesis and nothing more. Enumerating hypotheses

@@ -4,6 +4,42 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Discovery reaches the whole library
+
+- **A second enumeration, per template.** Combining a shelf only ever reached
+  templates of arity at most `max_reactants`, so 83 of the 239 shipped
+  templates -- everything consuming three molecules or more, up to ten --
+  were unreachable by `explore` at any setting worth using: the exhaustive
+  route costs `len(shelf) ** arity` and is refused. `explore` now runs a
+  second pass over exactly those templates, enumerating each from its own
+  reactant patterns via `chemistry.matching_reactant_positions`. Aqua regia
+  is one candidate from a four-substrate shelf where the flat sweep to depth
+  ten is 1,398,100 combinations; a template with a position the shelf cannot
+  fill is dropped before any reaction runs. `guided=False` restores the flat
+  sweep alone. Both enumerations refuse rather than truncate, counted and
+  reported separately.
+- **`--family` on `explore`, `query` and `repl`.** The sweep was always
+  `default_engine()`, the 33-template organic set, while the `templates`
+  table listed all 239: a query could name a template the `discoveries`
+  table was never given. `library.templates_for` takes family names --
+  `organic`, any of `groups()`, or `all` -- and the three commands pass
+  theirs through. The default is unchanged.
+- **`acetal_formation` fired on carboxylic acids**, the aldol's defect in the
+  one template nothing could reach: acetic acid with two ethanols gave
+  `CCOC(C)(O)OCC`, and with itself a diacylated orthoester. Its carbonyl now
+  uses `_KETONE_OR_ALDEHYDE_C` like the other three, and the template joins
+  `carbonyl_templates_skip_acid_derivatives`. An acid in an *alcohol*
+  position is still allowed: that product is an acylal, and the
+  esterification is open the same way.
+- **A `KnownReaction` for `acetal_formation`**, which was the last shipped
+  template without one -- for the same reason: at arity three, no replay
+  reached it.
+- `imine_formation` was left alone deliberately. It fires on a carboxylic
+  acid where the real reaction gives an amide, and that is the package's own
+  worked example of a finding that passes every conservation check and is
+  still wrong -- pinned by two tests in `tests/test_discovery.py` and by
+  README §"Reaction discovery". Fixing it would delete the demonstration.
+
 ### Querying
 
 - **A SQL-like query interface, and a shell.** `chemtrans/query.py` answers

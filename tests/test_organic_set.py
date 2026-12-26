@@ -119,6 +119,27 @@ def test_regression_the_alkylation_does_not_fire_on_acyl_chlorides():
                        ["c1ccccc1", "CC(=O)Cl"]) == [["CC(=O)c1ccccc1"]]
 
 
+def test_regression_the_acetal_does_not_fire_on_carboxylic_acids():
+    """The aldol's defect, in the one template `explore` could not reach:
+    `[C:1]=[O:2]` matched acetic acid's carboxyl, so acetic acid with two
+    ethanols gave `CCOC(C)(O)OCC` and acetic acid with itself gave a
+    diacylated orthoester. Nothing reported it because a three-reactant
+    template was unreachable until the per-template enumeration landed.
+
+    The control is in the same test: aldehydes and ketones still acetalize.
+    An acid in the *alcohol* position is still allowed -- an acylal is a
+    real species, and the same breadth lets the esterification write an
+    anhydride from two acids.
+    """
+    assert products_of("acetal_formation", ["CC(=O)O", "CCO", "CCO"]) == []
+    assert products_of("acetal_formation", ["CC(=O)OC", "CO", "CO"]) == []
+    assert products_of("acetal_formation", ["CC(=O)N", "CO", "CO"]) == []
+
+    assert products_of("acetal_formation", ["CC=O", "CO", "CO"]) == \
+        [["COC(C)OC", "O"]]
+    assert products_of("acetal_formation", ["CC(C)=O", "CO", "CO"])
+
+
 def test_aromatic_substitution_offers_every_free_position():
     """No directing effects anywhere in the library: on toluene, bromination
     returns several distinct product sets and the engine has no basis for
