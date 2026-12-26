@@ -35,6 +35,23 @@ Notable changes, newest first. Dates are UTC.
   radicals and equilibrium are not represented. Three drafts that failed ship
   as decoys: a ring opened as two fragments, a furan closed on aromatic
   carbons, and a lignin ketone that kept its hydrogen.
+- **`rare_earths` family.** Sixteen templates: bastnasite roasting, hydroxide
+  precipitation, cerium and europium separation by oxidation state, solvent
+  extraction, oxalate calcination, fluorination, reduction to metal, EDTA
+  complexation, and the Sm(II) and Ce(IV) reagents. Reached by
+  `library.group("rare_earths")`, not in `standard_templates()`. Selectivity
+  between neighbouring elements, magnetism and thorium are not represented;
+  `tests/test_rare_earths.py` covers the family.
+- **Lanthanide electronegativities.** `oxidation.py` covers Pr to Lu, except
+  promethium. They raised `ElectronegativityUnknown` before.
+- **`precious_metals` family.** Eighteen net ionic templates for gold, silver,
+  platinum and palladium: the two-stage cyanide leach, argentite and
+  thiosulfate leaching, Merrill-Crowe for silver, cyanide destruction, aqua
+  regia, chlorination, reduction and cementation back to metal, the palladium
+  ammine, nitric acid parting and the Miller process. Reached by
+  `library.group("precious_metals")`, not in `standard_templates()`. One new
+  decoy, a mistake made on the way: without `[NH0]` RDKit hydrogenates the NO2
+  that parting gives off.
 - **`fertilizer` family.** Eleven templates: steam methane reforming, Ostwald
   ammonia oxidation, ammonium nitrate and sulfate, urea by way of carbamate,
   wet-process phosphoric acid, single and triple superphosphate, MAP and DAP.

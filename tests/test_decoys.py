@@ -38,6 +38,7 @@ CARBON_MONOXIDE = "[C-]#[O+]"
 GLUCOPYRANOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
 XYLOSE = "OC[C@@H](O)[C@H](O)[C@@H](O)C=O"
 LIGNIN_DIMER = "COc1cc([C@H](O)[C@@H](CO)Oc2ccccc2OC)ccc1O"
+SILVER_AND_NITRIC_ACID = ["[Ag]", "O=[N+]([O-])[O-]", PROTON, PROTON]
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -52,6 +53,7 @@ TRIGGERS = {
     "ozone_photolysis_implicit_hydrogen": [OZONE],
     "ozonolysis_charges_dropped": [BUT_2_ENE, OZONE],
     "lead_smelting_implicit_hydrogen": [LEAD_OXIDE, CARBON_MONOXIDE],
+    "silver_parting_implicit_hydrogen": SILVER_AND_NITRIC_ACID,
     "glucose_isomerase_attempt": [GLUCOSE],
     "pyranose_opening_in_two_fragments": [GLUCOPYRANOSE],
     "furan_closure_aromatic_carbons": [XYLOSE],
@@ -130,7 +132,8 @@ def test_the_readme_counts_the_decoys_it_claims():
     from pathlib import Path
 
     words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
-             12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen"}
+             12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
+             16: "sixteen"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)
@@ -252,6 +255,16 @@ def test_the_lead_smelting_control_passes_its_check():
     on_zinc = validation_of(library.template("lead_smelting_implicit_hydrogen"),
                             ["O=[Zn]", CARBON_MONOXIDE])
     assert on_zinc.valid
+
+
+def test_the_silver_parting_control_passes_its_check():
+    """`nitric_acid_parting` is the same reaction with [NH0] on the nitrogen
+    of NO2, so the radical stays a radical."""
+    report = validation_of(library.template("nitric_acid_parting"), SILVER_AND_NITRIC_ACID)
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {}
+    assert report.valid
 
 
 def test_sanitization_passes_its_control():
