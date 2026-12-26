@@ -6,6 +6,17 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`ozone` family.** Seven templates: the Chapman cycle (O + O2 -> O3, its
+  photolysis, and the recombination that closes it), the NOx pair that
+  destroys ozone catalytically, and ozonolysis in two steps -- the
+  1,2,4-trioxolane, then reductive cleavage with Me2S to the two carbonyls.
+  Reached by `library.group("ozone")`, not in `standard_templates()`. The
+  photon, the third body M, the Criegee intermediates and the catalytic
+  turnover are all outside a graph edit; `tests/test_ozone.py` pins each gap.
+  Two new decoys come with it, both mistakes made on the way: an ozonolysis
+  that drops one of ozone's charges and carries the other into a carbonyl
+  (caught on charge), and a photolysis whose oxygen atom RDKit hydrogenates
+  into water (caught on mass balance).
 - **`maillard` family.** The two Maillard steps that are single graph edits:
   the aldose/amine Schiff base and the Amadori rearrangement. Both require a
   reducing sugar's alpha-hydroxy carbon, so they are narrower than

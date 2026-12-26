@@ -776,6 +776,116 @@ GOLD_CHLORIDE_COMPLEXATION = ReactionTemplate(
 )
 
 
+# --- ozone: Ozone, in the air and across a double bond.
+#     Lifted from tests/test_ozone.py.
+
+# Ozone is charge-separated in SMILES: O=[O+][O-]. Every template below
+# either writes that form or neutralizes it explicitly with [O+0:], because
+# carrying the + into a product that no longer deserves it is a valence
+# error or a charge-check failure -- see the decoy at the end of this file.
+#
+# Atomic oxygen is [O] and needs [OH0+0:] on the product side for the same
+# reason [NH0:] is load-bearing in birkeland_eyde: RDKit fills an open
+# valence with implicit hydrogen, and O becomes water without a word.
+
+OZONE_FORMATION = ReactionTemplate(
+    name="ozone_formation",
+    reaction_smarts="[O:1]=[O:2].[O:3]>>[O:1]=[O+:2][O-:3]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"third_body": "required", "source": "UV photolysis of O2, "
+                                                    "or an electric discharge"},
+    notes="O + O2 -> O3. The third body M that carries off the excess energy "
+          "is not represented, and without it the adduct redissociates; nor "
+          "is the O2 photolysis that supplies the oxygen atom.",
+)
+
+OZONE_PHOTOLYSIS = ReactionTemplate(
+    name="ozone_photolysis",
+    reaction_smarts="[O:1]=[O+:2][O-:3]>>[O+0:1]=[O+0:2].[OH0+0:3]",
+    reaction_class="dissociation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"wavelength_nm": "<320", "phase": "gas"},
+    notes="O3 -> O2 + O. The photon is not a reactant here, so nothing "
+          "distinguishes this from a thermal step; the O(1D) excited state "
+          "the short wavelengths actually give is not expressible either.",
+)
+
+OZONE_RECOMBINATION = ReactionTemplate(
+    name="ozone_recombination",
+    reaction_smarts="[O:1]=[O+:2][O-:3].[O:4]>>[O+0:1]=[O+0:2].[O+0:3]=[O+0:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="O3 + O -> 2 O2, the step that closes the Chapman cycle. Which of "
+          "the four oxygens ends up in which product molecule is a mapping "
+          "choice, not a fact about the reaction.",
+)
+
+# The catalytic depletion pair. NO is written as in birkeland_eyde, and the
+# two steps together consume O3 and O and return the NO unchanged, which is
+# what makes it catalytic -- the engine has no concept of a cycle and cannot
+# see that; chemtrans.catalysis is where turnover is counted.
+NO_OZONE_DEPLETION = ReactionTemplate(
+    name="no_ozone_depletion",
+    reaction_smarts="[NH0:1]=[O:2].[O:3]=[O+:4][O-:5]"
+                    ">>[O:2]=[N+H0:1][O-:5].[O+0:3]=[O+0:4]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="NO + O3 -> NO2 + O2. Also the chemiluminescent step NOx analysers "
+          "measure; the emission is outside what a graph edit says.",
+)
+
+NO2_PHOTOLYSIS_BY_OXYGEN = ReactionTemplate(
+    name="no2_reduction_by_oxygen_atom",
+    reaction_smarts="[O:1]=[N+:2][O-:3].[O:4]>>[NH0+0:2]=[O+0:1].[O+0:3]=[O+0:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.7,
+    notes="NO2 + O -> NO + O2, which returns the catalyst. Nothing here "
+          "represents that this step competes with NO2 photolysis.",
+)
+
+# Ozonolysis, in two steps. The 1,2,3-trioxolane (molozonide) that forms
+# first, its retro-[3+2] to a carbonyl oxide, and the recombination to the
+# 1,2,4-trioxolane are collapsed into one template: the intermediates are
+# real, and the shortcut is why this says nothing about the Criegee
+# mechanism.
+OZONIDE_FORMATION = ReactionTemplate(
+    name="ozonide_formation",
+    reaction_smarts="[C:1]=[C:2].[O:3]=[O+:4][O-:5]"
+                    ">>[C:1]1[O:3][O+0:4][C:2][O+0:5]1",
+    reaction_class="cycloaddition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "-78", "solvent": "CH2Cl2 or MeOH"},
+    notes="Gives the 1,2,4-trioxolane. Ozonides are explosive and are never "
+          "isolated; aromatic rings are untouched because the SMARTS is "
+          "aliphatic, which is right for benzene and wrong for the reason "
+          "that it is right -- ring strain and aromaticity are not modelled.",
+)
+
+OZONIDE_REDUCTIVE_CLEAVAGE = ReactionTemplate(
+    name="ozonide_reductive_cleavage",
+    # Dimethyl sulfide is written out because the third oxygen has to go
+    # somewhere: without a reductant it would simply vanish, which the atom
+    # check reports as a warning rather than an error.
+    reaction_smarts="[C:1]1[O:2][O:3][C:4][O:5]1.[CH3:6][S:7][CH3:8]"
+                    ">>[C:1]=[O:2].[C:4]=[O:5].[CH3:6][S:7](=[O:3])[CH3:8]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"reductant": "Me2S or Zn/AcOH", "workup": "reductive"},
+    notes="Reductive workup, so the products are the two carbonyls. An "
+          "oxidative workup (H2O2) would give carboxylic acids instead and "
+          "needs its own template; which oxygen of the ring reaches the "
+          "sulfoxide is a mapping choice.",
+)
+
+
 # --- maillard: The first two steps of non-enzymatic browning.
 #     Written for tests/test_maillard.py.
 
@@ -879,6 +989,15 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     ),
     "gold_chloride": (
         GOLD_CHLORIDE_COMPLEXATION,
+    ),
+    "ozone": (
+        OZONE_FORMATION,
+        OZONE_PHOTOLYSIS,
+        OZONE_RECOMBINATION,
+        NO_OZONE_DEPLETION,
+        NO2_PHOTOLYSIS_BY_OXYGEN,
+        OZONIDE_FORMATION,
+        OZONIDE_REDUCTIVE_CLEAVAGE,
     ),
     "maillard": (
         MAILLARD_SCHIFF_BASE,
@@ -1037,6 +1156,46 @@ DECOYS: tuple[Decoy, ...] = (
         counterexample="N#N with eight protons gives 2 NH3 and H2 at net "
                        "charge 0 where +8 was supplied: the right atoms, and "
                        "an imbalance of exactly the eight electrons.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="ozone_photolysis_implicit_hydrogen",
+            # Should be [O+0:1]=[O+0:2].[OH0+0:3]
+            reaction_smarts="[O:1]=[O+:2][O-:3]>>[O+0:1]=[O+0:2].[O+0:3]",
+            reaction_class="dissociation",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: the oxygen atom is written without [OH0:], "
+                  "so RDKit fills its valence and the product is water.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="O=[O+][O-] alone gives O2 and water: atom_delta "
+                       "{'H': 2}, two hydrogens out of a molecule that had "
+                       "none. Charge is conserved and both products "
+                       "sanitize, so the mass balance is the only check "
+                       "that sees it. OZONE_PHOTOLYSIS ships instead.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="ozonolysis_charges_dropped",
+            # Should be the two-step route via the ozonide: OZONIDE_FORMATION
+            # then OZONIDE_REDUCTIVE_CLEAVAGE.
+            reaction_smarts="[C:1]=[C:2].[O:3]=[O+:4][O-:5]"
+                            ">>[C:1]=[O:3].[C:2]=[O:4]",
+            reaction_class="oxidation",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: ozone is charge-separated, and the [O-] is "
+                  "dropped while the [O+] is carried into a carbonyl that "
+                  "does not deserve it.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="CC=CC with O=[O+][O-] gives acetaldehyde and a "
+                       "protonated one, net charge +1 from neutral "
+                       "reactants: the cation keeps ozone's [O+] because "
+                       "nothing wrote [O+0:], and RDKit satisfies its "
+                       "valence with a hydrogen. The missing oxygen is only "
+                       "a warning, so the charge check is what rejects it.",
     ),
 )
 
