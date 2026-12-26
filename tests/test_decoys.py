@@ -33,6 +33,8 @@ N_METHYLACETAMIDE = "CNC(C)=O"
 GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
 OZONE = "O=[O+][O-]"
 BUT_2_ENE = "CC=CC"
+LEAD_OXIDE = "O=[Pb]"
+CARBON_MONOXIDE = "[C-]#[O+]"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -46,6 +48,7 @@ TRIGGERS = {
     "enolate_formation_without_a_base": [ACETONE],
     "ozone_photolysis_implicit_hydrogen": [OZONE],
     "ozonolysis_charges_dropped": [BUT_2_ENE, OZONE],
+    "lead_smelting_implicit_hydrogen": [LEAD_OXIDE, CARBON_MONOXIDE],
     "glucose_isomerase_attempt": [GLUCOSE],
 }
 
@@ -227,6 +230,22 @@ def test_the_ozone_controls_pass_their_checks():
     assert ozonide.checks["charge_conserved"] is True
     assert ozonide.net_charge == 0
     assert ozonide.valid
+
+
+def test_the_lead_smelting_control_passes_its_check():
+    """`oxide_reduction_by_co` is the same reduction with [H0:] on the
+    released metal. The decoy is also run on zinc oxide, where it is sound:
+    the defect depends on the metal, so a test on zinc would have missed it.
+    """
+    smelting = validation_of(library.template("oxide_reduction_by_co"),
+                             [LEAD_OXIDE, CARBON_MONOXIDE])
+    assert smelting.checks["no_atoms_created"] is True
+    assert smelting.atom_delta == {}
+    assert smelting.valid
+
+    on_zinc = validation_of(library.template("lead_smelting_implicit_hydrogen"),
+                            ["O=[Zn]", CARBON_MONOXIDE])
+    assert on_zinc.valid
 
 
 def test_sanitization_passes_its_control():

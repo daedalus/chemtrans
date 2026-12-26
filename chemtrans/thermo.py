@@ -79,6 +79,13 @@ _RAW_THERMOCHEMISTRY: list[tuple[str, str, str, float, float]] = [
     ("S",               "g", "hydrogen sulfide", -20.6, 205.8),
     ("CO",              "l", "methanol",      -239.2,   126.8),
     ("CCO",             "l", "ethanol",       -277.6,   160.7),
+    # Solids carry the formula units the metallurgy templates use. "[C]" as
+    # a solid is graphite, not a gaseous carbon atom.
+    ("[C]",             "s", "graphite",         0.0,     5.7),
+    ("[Fe]",            "s", "iron",             0.0,    27.3),
+    ("[Al]",            "s", "aluminium",        0.0,    28.3),
+    ("O=[Fe]O[Fe]=O",   "s", "hematite",      -824.2,    87.4),
+    ("O=[Al]O[Al]=O",   "s", "corundum",     -1675.7,    50.9),
 ]
 
 
