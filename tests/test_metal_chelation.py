@@ -8,12 +8,12 @@ not built for. The news is mixed, and better than expected in places:
   a graph edit rather than being wholly out of reach.
 - **Chelate rings can be written**, with ring-closure notation, and the
   result conserves mass and charge.
-- **But the ring is not perceived as a ring.** A bidentate chelate has as
-  many bonds as atoms -- one cycle by any count -- and RDKit reports no
-  rings and no ring bonds. "Chelate" means precisely the formation of that
-  ring, and the chelate effect is its thermodynamic consequence, so the
-  defining feature of the thing is invisible to anything that asks about
-  rings.
+- **But RDKit does not perceive the ring.** A bidentate chelate has as many
+  bonds as atoms -- one cycle by any count -- and RDKit reports no rings and
+  no ring bonds, because dative bonds are left out of ring perception.
+  `chemtrans/chelation.py` was added to find them; what it does not supply
+  is the chelate effect, which is the ring's thermodynamic consequence and
+  not a topological fact.
 - **An ionic complex is indistinguishable from a mixture.** Writing
   `[Ca+2].[EDTA4-]` gives the same atoms and the same charge as the free ion
   and the free ligand sitting in the same beaker, and nothing in the record
@@ -119,14 +119,14 @@ def test_bidentate_chelation_runs_and_balances():
 # The chelate ring is not a ring
 # ==========================================================================
 
-def test_the_chelate_ring_is_not_perceived_as_a_ring():
-    """The defining feature of a chelate, invisible.
+def test_rdkit_alone_does_not_perceive_the_chelate_ring():
+    """Kept as the statement of what had to be worked around, since this is
+    RDKit's behaviour rather than something the package fixed in place.
 
     The product has five atoms and five bonds, which is one cycle by Euler's
     count, and the ring-closure notation says so explicitly. RDKit reports no
     rings and marks no bond as ring-bonded, because dative bonds are left out
-    of ring perception. Anything that reasons about rings -- ring-formation
-    templates, ring counts, scaffold comparisons -- cannot see a chelate.
+    of ring perception.
     """
     chelate = Chem.MolFromSmiles("C1C[NH2]->[Ni+2]<-[NH2]1")
     assert chelate.GetNumAtoms() == 5
@@ -137,6 +137,19 @@ def test_the_chelate_ring_is_not_perceived_as_a_ring():
               if b.GetBondType() == Chem.BondType.DATIVE]
     assert len(dative) == 2
     assert not any(b.IsInRing() for b in dative)
+
+
+def test_the_package_does_perceive_it():
+    """What `chemtrans/chelation.py` adds: the same molecule, with
+    coordinate bonds counted."""
+    from chemtrans.chelation import analyze_chelation
+
+    report = analyze_chelation("C1C[NH2]->[Ni+2]<-[NH2]1")
+    assert report.covalent_ring_count == 0     # what RDKit saw
+    assert len(report.chelate_rings) == 1      # what counting dative buys
+    assert report.chelate_rings[0].size == 5
+    assert report.chelate_rings[0].acceptor_symbol == "Ni"
+    assert report.is_chelated
 
 
 @pytest.mark.parametrize("smiles", ["C1CCCCC1", "C1CNCCN1"])

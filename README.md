@@ -191,6 +191,57 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## Chelate rings
+
+"Chelate" means precisely the formation of a ring, and RDKit's ring
+perception ignores dative bonds -- so the defining feature of the thing was
+invisible to anything that asked about rings. Ethylenediamine on nickel is
+five atoms joined by five bonds, one cycle by Euler's formula, and
+`NumRings()` returned zero.
+
+```python
+from chemtrans import analyze_chelation
+
+report = analyze_chelation("C1C[NH2]->[Ni+2]<-[NH2]1")
+report.covalent_ring_count          # 0  -- what RDKit sees unaided
+len(report.chelate_rings)           # 1  -- what counting dative bonds buys
+report.chelate_rings[0].size        # 5
+report.chelate_rings[0].donor_symbols   # ('N', 'N')
+```
+
+The fix turned out smaller than expected. RDKit can see the ring: the ring
+finder that runs during sanitization leaves dative bonds out, while
+`FastFindRings` counts them. Calling that explicitly on a copy is the whole
+of it. An earlier version of this module also rewrote coordinate bonds as
+single bonds first, on the assumption they had to be disguised as ordinary
+ones -- they do not, and reverting that step broke no test, which is how
+the dead code was found. The copy is still needed, since `FastFindRings`
+writes its findings into the molecule it is handed.
+
+`covalent_ring_count` is reported alongside, so the difference between it
+and the rings found is exactly what counting dative bonds bought.
+`denticity` counts donors at a centre, and is deliberately a property of the
+centre rather than of one ligand: two monodentate ligands and one bidentate
+ligand both give two, and the ring is what distinguishes them.
+
+**Three things it does not do.**
+
+- **It does not give you the chelate effect.** Why a bidentate ligand binds
+  orders of magnitude more tightly than two monodentate ones is largely
+  entropic -- one ligand displacing two raises the particle count -- and
+  that is thermodynamics, not topology. Nothing in this package computes it,
+  and `thermo.py` has no data for complexes.
+- **Coordination has to be drawn.** A complex written as separate ions has
+  no metal-ligand bonds and therefore no ring, and no amount of perception
+  will supply one.
+- **Rings come from `FastFindRings`**, a quick ring finder rather than a
+  symmetrized smallest-set: the count is reliable, the particular rings
+  chosen for a fused system need not be.
+
+An unusual ring size is remarked on, not rejected. Five- and six-membered
+chelates are what forms in practice, but a seven-membered one is a fact
+about the structure rather than an error.
+
 ## Resonance forms
 
 A molecule drawn two ways is one molecule, but two SMILES are two

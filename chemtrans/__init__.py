@@ -1,5 +1,8 @@
 from .discovery import Discovery, explore, find_gaps, summarize
 from .engine import ChemTransEngine
+from .chelation import (
+    analyze_chelation, chelate_rings, denticity, is_chelated,
+)
 from .resonance import (
     canonical_resonance, resonance_forms, same_resonance_system, unify,
 )
@@ -34,6 +37,7 @@ __all__ = [
     "KNOWN_REACTIONS", "KnownReaction", "default_engine", "known_molecules",
     "reactions_for", "standard_templates",
     "canonical_resonance", "resonance_forms", "same_resonance_system",
-    "unify",
+    "unify", "analyze_chelation", "chelate_rings", "denticity",
+    "is_chelated",
 ]
 __version__ = "0.1.0"
