@@ -181,6 +181,39 @@ def carbonyl_templates_skip_acid_derivatives(rng: random.Random) -> Check:
     return check
 
 
+def halide_templates_skip_acyl_halides(rng: random.Random) -> Check:
+    """`friedel_crafts_alkylation`'s first version matched any `[C][Cl]`, so
+    it fired on an acyl chloride and returned the acylation's product under
+    the alkylation's name.
+
+    The shape: a template written for an alkyl halide electrophile must not
+    fire on an acyl halide, a chloroformate or a carbamoyl chloride,
+    whatever the arene and whatever hangs off the carbonyl. The control runs
+    in the same check -- the matching alkyl halide must still react -- so a
+    pattern that matches nothing fails here too.
+    """
+    name = "friedel_crafts_alkylation"
+    eng = ChemTransEngine([library.template(name)])
+    alkyl = rng.choice(["C", "CC", "CCC", "CC(C)"])
+    arene = rng.choice(["c1ccccc1", "Cc1ccccc1", "COc1ccccc1"])
+    acyl = rng.choice([f"{alkyl}C(=O)Cl", f"ClC(=O)O{alkyl}",
+                       f"ClC(=O)N{alkyl}"])
+    # Both sets are two molecules, the arity the SMARTS declares: a
+    # mismatched count is rejected before any matching, which would pass the
+    # first half for the wrong reason.
+    broken = [arene, acyl]
+    sound = [arene, f"{alkyl}Cl"]
+
+    def check() -> str | None:
+        if eng.predict(broken, top_k=5):
+            return f"{name} fired on the acyl halide {broken}"
+        if not eng.predict(sound, top_k=5):
+            return f"{name} stopped firing on {sound}"
+        return None
+
+    return check
+
+
 def polydentate_chelate_rings_are_the_small_ones(rng: random.Random) -> Check:
     """`FastFindRings` returned a cycle basis, not a smallest set, so a
     ligand binding one metal through many donors came back as macrocycles:
@@ -240,4 +273,5 @@ REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "reactant_count_is_checked_before_matching": reactant_count_is_checked_before_matching,
     "polydentate_chelate_rings_are_the_small_ones": polydentate_chelate_rings_are_the_small_ones,
     "carbonyl_templates_skip_acid_derivatives": carbonyl_templates_skip_acid_derivatives,
+    "halide_templates_skip_acyl_halides": halide_templates_skip_acyl_halides,
 }
