@@ -144,22 +144,22 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: thirteen templates curated to be **wrong**, each recorded with the check
+half: fourteen templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
 water is conjured, a deprotonation with no base, an ozonolysis that drops one
 of ozone's charges and carries the other into a carbonyl, a photolysis that
 lets RDKit hydrogenate the oxygen atom it releases, a lead smelting that does
-the same to the metal, a catalytic cracking that opens a ring and writes the
-one molecule left as two, and an aldose-to-ketose
-isomerization that builds a five-valent carbon. `tests/test_decoys.py` asserts
+the same to the metal, a silver parting that does it to NO2, a catalytic
+cracking that opens a ring and writes the one molecule left as two, and an
+aldose-to-ketose isomerization that builds a five-valent carbon. `tests/test_decoys.py` asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
 The last one fails differently from the rest, which is why it is there. The
-other twelve produce a well-formed product set and are rejected by a validator;
+other thirteen produce a well-formed product set and are rejected by a validator;
 that one is refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates it from a template that matched
 nothing. Its `stage` says so, and the test asks about it through `diagnose`.
@@ -239,15 +239,17 @@ in a reaction SMARTS can carry it.
 stress test of chemistry this engine is *not* built for. Dissolving gold in
 aqua regia is a four-electron redox process, and a reaction SMARTS is a graph
 edit with no notion of oxidation state, so the engine can at best reproduce the
-product's connectivity.
+product's connectivity. The `precious_metals` family has a version that also
+balances, by supplying nitrate, H+ and chloride as separate ions; it still says
+nothing about oxidation state.
 
 Both files end with tests that pin down limitations rather than hide them:
 regioselectivity is not modelled, a graph match does not imply feasibility, and
 two further limitations are recorded as executable tests:
 
 - Templates that map hydrogen atoms never match, because the parser keeps
-  hydrogens implicit and the engine does not add them. Proton transfers are out
-  of reach for the current template format.
+  hydrogens implicit and the engine does not add them. The exception is a bare
+  `[H+]` given as its own reactant, which can be mapped.
 - Charge conservation is necessary but not sufficient. A template can balance
   charge across the arrow and still produce nonsense; the worked example in
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
@@ -667,7 +669,9 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
-The `photosynthesis` family has [its own section](#photosynthesis).
+The `photosynthesis` and `fertilizer` families have their own sections,
+[Photosynthesis](#photosynthesis) and
+[Fertilizer production](#fertilizer-production).
 
 The `maillard` family was not lifted from a test file either. It holds the
 two steps of non-enzymatic browning that are single graph edits -- the
@@ -680,8 +684,9 @@ Neither template is `imine_formation` with a longer pattern: both require a
 reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
 is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
-The `metallurgy` and `petrochemistry` families were also written for the
-library rather than lifted; see "Metallurgy" and "Petrochemistry" below.
+The `metallurgy` family was also written for the library rather than lifted;
+see "Metallurgy" below. So were `petrochemistry`, `precious_metals` and
+`rare_earths`; see "Petrochemistry", "Precious metals" and "Rare earths".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1154,6 +1159,43 @@ What stays outside the templates:
   apart, the SMARTS says so. Transketolase and aldolase still accept any
   alpha-hydroxy aldehyde.
 
+## Fertilizer production
+
+`tests/test_fertilizer.py` covers the `fertilizer` family, eleven templates:
+
+    CH4 + H2O -> CO + 3 H2                      steam reforming
+    2 NH3 + CO2 -> carbamate -> urea + H2O      urea
+    4 NH3 + 5 O2 -> 4 NO + 6 H2O                Ostwald oxidation
+    NH3 + HNO3, 2 NH3 + H2SO4                   ammonium nitrate, sulfate
+    rock + H2SO4 or H3PO4                       phosphoric acid, superphosphates
+    H3PO4 + NH3 -> MAP, + NH3 -> DAP            ammonium phosphates
+
+The steps in between are in other families, so a whole route needs several:
+
+```python
+engine = ChemTransEngine([t for name in ("fertilizer", "haber_process",
+                                         "fischer_tropsch", "contact_process",
+                                         "birkeland_eyde")
+                          for t in library.group(name)])
+```
+
+The tests run three routes from a pool: methane and nitrogen to urea, ammonia
+to ammonium nitrate, and sulfur and rock to diammonium phosphate. The order of
+steps and how often each runs are the test's.
+
+What stays outside the templates:
+
+- **The counter-ions.** Salts come out as separate ions and phosphate rock is
+  bare PO4(3-). Calcium and gypsum are absent. Rock written with its calcium
+  is rejected by the charge check.
+- **Fluoride.** Real rock is mostly fluorapatite and releases HF when
+  acidulated. No template shows it.
+- **Hazard.** Ammonium nitrate is an oxidizer that can detonate. The template's
+  `notes` say so; the validation report does not.
+- **Selectivity and conversion.** Ammonia oxidation competes with N2, urea
+  synthesis is incomplete and forms biuret; neither by-product is written.
+- **Potash**, which is mined rather than made, and nutrient grades.
+
 ## The Birkeland-Eyde process
 
 `tests/test_birkeland_eyde.py` covers arc nitrogen fixation -- the first
@@ -1305,6 +1347,81 @@ breaking one ring bond leaves a single molecule, so the two products written
 duplicate its atoms -- cyclohexane comes back as 1-pentene plus butane. The
 shipped templates carry `;!R`; the version without it is the
 `catalytic_cracking_ring_blind` decoy.
+
+## Rare earths
+
+`tests/test_rare_earths.py` covers the `rare_earths` family, sixteen templates
+over scandium, yttrium and the lanthanides except promethium:
+
+    LnFCO3 -> LnOF + CO2                       bastnasite roasting
+    Ln3+ + 3 OH- -> Ln(OH)3                    precipitation, monazite cracking
+    4 Ce(OH)3 + O2 -> 4 CeO2 + 6 H2O           cerium taken out as +4
+    2 Eu3+ + Zn -> 2 Eu2+ + Zn2+               europium taken out as +2
+    Ln3+ + 3 HA -> LnA3 + 3 H+                 solvent extraction
+    Ln2(C2O4)3 -> Ln2O3 + 3 CO + 3 CO2         oxalate calcination
+    Ln2O3 + 6 HF -> 2 LnF3 + 3 H2O             fluorination
+    2 LnF3 + 3 Ca -> 2 Ln + 3 CaF2             calciothermic
+    Ln2O3 + 2 La -> 2 Ln + La2O3               lanthanothermic (Sm, Eu, Tm, Yb)
+    2 Ln + 6 H2O -> 2 Ln(OH)3 + 3 H2           metal and water
+    Ln3+ + EDTA(4-) -> [Ln(EDTA)]-             chelation
+    Sm + ICH2CH2I -> SmI2 + C2H4               Kagan's reagent
+    2 R2C=O + 2 SmI2 + 2 H2O -> diol + 2 SmI2(OH)    pinacol coupling
+    Ce4+ + Fe2+ -> Ce3+ + Fe3+                 cerimetry
+    hydroquinone + 2 Ce4+ -> quinone + 2 Ce3+ + 2 H+
+    enone + BH4- + H2O -> allylic alcohol      Luche
+
+What stays outside the templates:
+
+- **Telling neighbours apart.** Separating adjacent lanthanides is the hard
+  part of the industry. Extraction and EDTA fire on all sixteen elements alike:
+  no distribution coefficient, stability constant or ionic radius is here.
+- **Why an element is an exception.** Each template lists its elements.
+  Calcium does not reduce SmF3 to the metal because samarium is not on the
+  list, not because anything weighed Sm(II).
+- **Cerium's part in the Luche reduction**, which is to steer the hydride to
+  the carbonyl. It appears under `conditions` only.
+- **f electrons.** Magnetism, colour and luminescence, which most rare earths
+  are bought for, have no representation; nor do alloys such as Nd2Fe14B.
+- **Hazards.** HF, and the thorium in monazite, are in `notes` at most.
+
+## Precious metals
+
+`tests/test_precious_metals.py` covers the `precious_metals` family, eighteen
+net ionic templates for gold, silver, platinum and palladium:
+
+    2 M + 4 CN- + O2 + 2 H2O -> 2 [M(CN)2]- + H2O2 + 2 OH-   cyanide leach (M = Au, Ag)
+    2 M + 4 CN- + H2O2 -> 2 [M(CN)2]- + 2 OH-                its second stage
+    Ag2S + 4 CN- -> 2 [Ag(CN)2]- + S2-                       argentite
+    2 [Ag(CN)2]- + Zn -> 2 Ag + [Zn(CN)4]2-                  Merrill-Crowe
+    CN- + H2O2 -> OCN- + H2O                                 tailings treatment
+    AgCl + 2 S2O3(2-) -> [Ag(S2O3)2]3- + Cl-                 thiosulfate leach
+    Au + NO3- + 4 H+ + 4 Cl- -> [AuCl4]- + NO + 2 H2O        aqua regia
+    2 Au + 3 Cl2 + 2 Cl- -> 2 [AuCl4]-                       chlorination
+    Pt + 2 Cl2 + 2 Cl- -> [PtCl6]2-
+    Pd + Cl2 + 2 Cl- -> [PdCl4]2-
+    [AuCl4]- + 3 Fe2+ -> Au + 4 Cl- + 3 Fe3+                 gold drop
+    [PtCl6]2- + 2 Zn -> Pt + 6 Cl- + 2 Zn2+                  cementation
+    [PdCl4]2- + Zn -> Pd + 4 Cl- + Zn2+
+    2 Ag+ + Cu -> 2 Ag + Cu2+
+    [PdCl4]2- + 2 NH3 -> [PdCl2(NH3)2] + 2 Cl-               Pd/Pt separation
+    Ag + NO3- + 2 H+ -> Ag+ + NO2 + H2O                      parting
+    2 AgCl + Zn -> 2 Ag + 2 Cl- + Zn2+
+    2 Ag + Cl2 -> 2 AgCl                                     Miller process
+
+The two leach stages sum to the Elsner equation, 4 Au + 8 CN- + O2 + 2 H2O ->
+4 [Au(CN)2]- + 4 OH-. Gold's own Merrill-Crowe step is in `metallurgy`.
+
+What stays outside the templates:
+
+- **Selectivity.** Refining is mostly the art of dissolving one metal and not
+  its neighbour. Here that is which element symbol the SMARTS names; no
+  potential is computed, and nothing warns that zinc drops every noble metal.
+- **The ore.** Grade, gangue, refractory sulfides, preg-robbing carbon and
+  cyanide lost to copper are absent, as are alloys: electrum is two atoms.
+- **Separations that are not reactions.** Carbon adsorption, amalgamation,
+  solvent extraction and electrorefining are not written.
+- **Hazards.** Cyanide, HCN, chlorine, nitrosyl chloride and NOx are named in
+  the notes and nowhere computed. No template is a procedure.
 
 ## Biological nitrogen fixation
 

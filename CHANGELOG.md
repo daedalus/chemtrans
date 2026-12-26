@@ -36,11 +36,34 @@ Notable changes, newest first. Dates are UTC.
   `standard_templates()`. Six fire on one chain length only and the two
   cracking templates fire at every internal position at once; neither is
   selectivity, and `tests/test_petrochemistry.py` pins both.
-- **A thirteenth decoy.** `catalytic_cracking_ring_blind`: beta scission
+- **Another decoy.** `catalytic_cracking_ring_blind`: beta scission
   without `;!R` matches a cycloalkane, where breaking one bond leaves a
   single molecule, so cyclohexane comes back as 1-pentene plus butane and the
   mass balance reports three carbons created. Sound on an acyclic feed, which
   is why a test on hexane alone would not have found it.
+- **`rare_earths` family.** Sixteen templates: bastnasite roasting, hydroxide
+  precipitation, cerium and europium separation by oxidation state, solvent
+  extraction, oxalate calcination, fluorination, reduction to metal, EDTA
+  complexation, and the Sm(II) and Ce(IV) reagents. Reached by
+  `library.group("rare_earths")`, not in `standard_templates()`. Selectivity
+  between neighbouring elements, magnetism and thorium are not represented;
+  `tests/test_rare_earths.py` covers the family.
+- **Lanthanide electronegativities.** `oxidation.py` covers Pr to Lu, except
+  promethium. They raised `ElectronegativityUnknown` before.
+- **`precious_metals` family.** Eighteen net ionic templates for gold, silver,
+  platinum and palladium: the two-stage cyanide leach, argentite and
+  thiosulfate leaching, Merrill-Crowe for silver, cyanide destruction, aqua
+  regia, chlorination, reduction and cementation back to metal, the palladium
+  ammine, nitric acid parting and the Miller process. Reached by
+  `library.group("precious_metals")`, not in `standard_templates()`. One new
+  decoy, a mistake made on the way: without `[NH0]` RDKit hydrogenates the NO2
+  that parting gives off.
+- **`fertilizer` family.** Eleven templates: steam methane reforming, Ostwald
+  ammonia oxidation, ammonium nitrate and sulfate, urea by way of carbamate,
+  wet-process phosphoric acid, single and triple superphosphate, MAP and DAP.
+  Reached by `library.group("fertilizer")`, not in `standard_templates()`.
+  Calcium, gypsum, fluoride and the ammonium nitrate hazard are not
+  represented; `tests/test_fertilizer.py` covers the family.
 - **`photosynthesis` family.** Thirteen templates: water oxidation by a
   quinone, ATP synthase, RuBisCO's carboxylation and oxygenation, and the rest
   of the Calvin cycle. Three turns regenerate RuBP with its stereochemistry
