@@ -144,18 +144,20 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: eight templates curated to be **wrong**, each recorded with the check
+half: eleven templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
-reductant, an ozonolysis that drops one of ozone's charges and carries the
-other into a carbonyl, a photolysis that lets RDKit hydrogenate the oxygen
-atom it releases, and an aldose-to-ketose isomerization that builds a
-five-valent carbon. `tests/test_decoys.py` asserts every one is still caught,
-and runs the sound version of the same reaction through the same check first.
-A decoy is never in `standard_templates()`.
+reductant, an amide activation run forwards, a combustion short an O2 whose
+water is conjured, a deprotonation with no base, an ozonolysis that drops one
+of ozone's charges and carries the other into a carbonyl, a photolysis that
+lets RDKit hydrogenate the oxygen atom it releases, and an aldose-to-ketose
+isomerization that builds a five-valent carbon. `tests/test_decoys.py` asserts
+every one is still caught, and runs the sound version of the same reaction
+through the same check first. A decoy is never in `standard_templates()`, and
+the two counts in this paragraph are checked against the registry.
 
 The last one fails differently from the rest, which is why it is there. The
-other seven produce a well-formed product set and are rejected by a validator;
+other ten produce a well-formed product set and are rejected by a validator;
 that one is refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates it from a template that matched
 nothing. Its `stage` says so, and the test asks about it through `diagnose`.
@@ -682,6 +684,34 @@ templates over organic substrates on every `explore` run. One name means one
 template across the whole library, which `tests/test_library.py` checks --
 before the move, two test files defined different templates both called
 `haber_bosch`.
+
+`basic_chemistry` is the one family that is general rather than specific: the
+introductory set, in three parts. General chemistry (methane combustion,
+silver chloride precipitation, zinc with hydrochloric acid, carbonate
+acidification, H+ with OH-), Bronsted base chemistry (alkoxide formation and
+E2 dehydrohalogenation) and the core organic transformations the organic set
+was missing (aldol addition, Grignard addition, aromatic nitration, SNAr,
+carboxylic acid reduction). Enolate formation belongs in the Bronsted part
+and is left out because it ships in `standard_templates()`: one name, one
+template. It is a family and not an addition to the standard set for the
+usual reason: seven of its twelve templates fire on bare ions, and
+`default_engine()` should not sweep hydroxide and nitronium over organic
+substrates.
+
+Those seven are written as **net ionic equations**, so the quantity
+conserved is the reactants' charge rather than zero -- hydroxide in, -1 out.
+Spectator ions are absent because a dissolved salt has no single graph:
+`[Na+].[Cl-]` is two fragments in one SMILES, which the engine reads as one
+reactant molecule.
+
+`nucleophilic_aromatic_substitution` is the sharpest limitation in the
+library and is pinned as a test. It fires on chlorobenzene and methoxide and
+returns anisole: balanced, charge-conserving, every species sanitizing, for a
+reaction that does not go. SNAr needs an electron-withdrawing group ortho or
+para to the halide, and that is an electronic property of a substituent
+elsewhere on the ring -- nothing a reaction SMARTS can require. The template
+reports the dead substrate and the activated one identically, and its
+confidence of 0.4 is a curator's number, not a derived one.
 
 ## Reaction discovery
 
