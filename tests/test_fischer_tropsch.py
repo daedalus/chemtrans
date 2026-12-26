@@ -28,9 +28,8 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
-
 
 CO = "[C-]#[O+]"
 H2 = "[H][H]"
@@ -59,44 +58,11 @@ def test_formyl_cation_is_a_different_species():
 # Templates, one per chain length
 # --------------------------------------------------------------------------
 
-FT_METHANATION = ReactionTemplate(
-    name="fischer_tropsch_n1",
-    # CO + 3 H2 -> CH4 + H2O. The product carbon and oxygen need explicit +0,
-    # or RDKit carries CO's -1 and +1 straight into methane and water.
-    reaction_smarts="[C-:1]#[O+:2].[H:3][H:4].[H:5][H:6].[H:7][H:8]"
-                    ">>[C+0:1]([H:3])([H:4])([H:5])[H:6].[O+0:2]([H:7])[H:8]",
-    reaction_class="chain_growth",
-    evidence="literature",
-    confidence=0.4,
-    notes="n=1 only. Catalyst, temperature, pressure and the ASF chain-length "
-          "distribution are all absent.",
-)
+FT_METHANATION = template("fischer_tropsch_n1")
 
-FT_CHAIN_GROWTH_N2 = ReactionTemplate(
-    name="fischer_tropsch_n2",
-    # 2 CO + 5 H2 -> C2H6 + 2 H2O
-    reaction_smarts="[C-:1]#[O+:2].[C-:3]#[O+:4]"
-                    ".[H:5][H:6].[H:7][H:8].[H:9][H:10].[H:11][H:12].[H:13][H:14]"
-                    ">>[C+0:1]([H:5])([H:6])([H:7])[C+0:3]([H:8])([H:9])[H:10]"
-                    ".[O+0:2]([H:11])[H:12].[O+0:4]([H:13])[H:14]",
-    reaction_class="chain_growth",
-    evidence="literature",
-    confidence=0.3,
-    notes="n=2 only, and a separate template from n=1 despite being the same "
-          "chemistry.",
-)
+FT_CHAIN_GROWTH_N2 = template("fischer_tropsch_n2")
 
-WATER_GAS_SHIFT = ReactionTemplate(
-    name="water_gas_shift",
-    # CO + H2O -> CO2 + H2. The H2 is created unmapped: water's hydrogens are
-    # implicit, so they cannot be carried across (see the test below).
-    reaction_smarts="[C-:1]#[O+:2].[OH2:3]>>[O+0:2]=[C+0:1]=[O+0:3].[H][H]",
-    reaction_class="redox",
-    evidence="literature",
-    confidence=0.5,
-    notes="Competes with chain growth on iron catalysts and sets the H2:CO "
-          "ratio; not a side note in practice.",
-)
+WATER_GAS_SHIFT = template("water_gas_shift")
 
 
 def test_methanation():

@@ -4,7 +4,9 @@ import pytest
 pytest.importorskip("rdkit")
 
 from chemtrans.chemistry import (
-    atom_inventory, parse_molecule, validate_molecules,
+    atom_inventory,
+    parse_molecule,
+    validate_molecules,
 )
 from chemtrans.models import Molecule
 

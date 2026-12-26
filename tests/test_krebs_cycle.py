@@ -42,7 +42,7 @@ pytest.importorskip("rdkit")
 
 from rdkit import Chem
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 OXALOACETATE = "O=C(O)CC(=O)C(=O)O"
@@ -70,47 +70,15 @@ def inventory(*smiles):
 # product keeps an implicit H, goes five-valent, fails sanitization and is
 # silently dropped (pinned in tests/test_enzyme_reactions.py).
 
-CITRATE_SYNTHASE = ReactionTemplate(
-    name="citrate_synthase",
-    reaction_smarts="[CH3:1][C:2](=[O:3])[SH:4]"
-                    ".[O:5]=[C:6]([C:7](=[O:8])[OH:9])[CH2:10][C:11](=[O:12])[OH:13]"
-                    ".[OH2:14]"
-                    ">>[OH:5][C:6]([C:7](=[O:8])[OH:9])([CH2:10][C:11](=[O:12])[OH:13])"
-                    "[CH2:1][C:2](=[O:14])[OH:3].[SH2:4]",
-    evidence="literature", confidence=0.7,
-    conditions={"ec_number": "2.3.3.1", "enzyme": "citrate synthase"})
+CITRATE_SYNTHASE = template("citrate_synthase")
 
-ACONITASE_DEHYDRATION = ReactionTemplate(
-    name="aconitase_dehydration",
-    reaction_smarts="[OH:1][C:2]([CH2:3][C:4](=[O:5])[OH:6])"
-                    "([CH2:7][C:8](=[O:9])[OH:10])[C:11](=[O:12])[OH:13]"
-                    ">>[C:2]([CH2:3][C:4](=[O:5])[OH:6])"
-                    "(=[CH:7][C:8](=[O:9])[OH:10])[C:11](=[O:12])[OH:13].[OH2:1]",
-    evidence="literature", confidence=0.6,
-    conditions={"ec_number": "4.2.1.3", "enzyme": "aconitase"})
+ACONITASE_DEHYDRATION = template("aconitase_dehydration")
 
-ISOCITRATE_DH = ReactionTemplate(
-    name="isocitrate_dehydrogenase",
-    reaction_smarts="[OH:1][CH:2]([C:3](=[O:4])[OH:5])[CH:6]([C:7](=[O:8])[OH:9])"
-                    "[CH2:10][C:11](=[O:12])[OH:13]"
-                    ">>[O:1]=[CH0:2]([C:3](=[O:4])[OH:5])[CH2:6][CH2:10]"
-                    "[C:11](=[O:12])[OH:13].[O:8]=[CH0:7]=[O:9].[H][H]",
-    evidence="literature", confidence=0.7,
-    conditions={"ec_number": "1.1.1.42", "cofactor": "NAD+"})
+ISOCITRATE_DH = template("isocitrate_dehydrogenase")
 
-SUCCINATE_DH = ReactionTemplate(
-    name="succinate_dehydrogenase",
-    reaction_smarts="[OH:1][C:2](=[O:3])[CH2:4][CH2:5][C:6](=[O:7])[OH:8]"
-                    ">>[OH:1][C:2](=[O:3])[CH:4]=[CH:5][C:6](=[O:7])[OH:8].[H][H]",
-    evidence="literature", confidence=0.7,
-    conditions={"ec_number": "1.3.5.1", "cofactor": "FAD"})
+SUCCINATE_DH = template("succinate_dehydrogenase")
 
-MALATE_DH = ReactionTemplate(
-    name="malate_dehydrogenase",
-    reaction_smarts="[OH:1][CH:2]([C:3](=[O:4])[OH:5])[CH2:6]"
-                    ">>[O:1]=[CH0:2]([C:3](=[O:4])[OH:5])[CH2:6].[H][H]",
-    evidence="literature", confidence=0.7,
-    conditions={"ec_number": "1.1.1.37", "cofactor": "NAD+"})
+MALATE_DH = template("malate_dehydrogenase")
 
 
 # ==========================================================================

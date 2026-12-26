@@ -31,7 +31,7 @@ pytest.importorskip("rdkit")
 
 from rdkit import Chem
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 EDTA_ACID = "OC(=O)CN(CC(=O)O)CCN(CC(=O)O)CC(=O)O"
@@ -42,23 +42,9 @@ ACETYLACETONATE = "CC(=O)[CH-]C(C)=O"
 CITRATE_3MINUS = "[O-]C(=O)CC(O)(CC(=O)[O-])C(=O)[O-]"
 AMMONIA = "N"
 
-COMPLEXATION = ReactionTemplate(
-    name="ammine_complexation",
-    reaction_smarts="[NH3:1].[Cu+2:2]>>[NH3:1]->[Cu+2:2]",
-    reaction_class="complexation",
-    evidence="literature", confidence=0.6,
-    conditions={"medium": "aqueous", "log_K": "4.1"})
+COMPLEXATION = template("ammine_complexation")
 
-CHELATION = ReactionTemplate(
-    name="ethylenediamine_chelation",
-    # The ring closure is what makes this a chelate rather than two separate
-    # coordinate bonds. Reusing map number 5 twice instead would duplicate
-    # the metal; see the mass-balance test below.
-    reaction_smarts="[NH2:1][CH2:2][CH2:3][NH2:4].[Ni+2:5]"
-                    ">>[N:1]1[CH2:2][CH2:3][N:4]->[Ni+2:5]<-1",
-    reaction_class="complexation",
-    evidence="literature", confidence=0.6,
-    conditions={"denticity": "2", "log_K1": "7.5"})
+CHELATION = template("ethylenediamine_chelation")
 
 
 # ==========================================================================

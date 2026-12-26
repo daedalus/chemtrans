@@ -33,7 +33,16 @@ CONSTANTS
     MaxNodes,     \* Node budget (`max_nodes`).
     MaxArity,     \* Widest reverse rule tried (`MAX_REVERSE_ARITY`).
     TopK,         \* Route cap (`top_k`); the loop stops at TopK * 4 routes.
-    MaxFrontier   \* Model-only bound, see FrontierConstraint below.
+    MaxFrontier,  \* Model-only bound, see FrontierConstraint below.
+    Expected,     \* Step sequences the search must find, see RoutesFound.
+    \* Decoy switches.  All FALSE model the implementation; each TRUE injects
+    \* one plausible defect and must make TLC report a violation.  See the
+    \* `*_decoy.cfg` files and "Decoys" at the end of this module.
+    KeyDropsDuplicates,
+    KeyDropsDepth,
+    DepthBeforeComplete,
+    CompleteOnFirstOnly,
+    DepthNotIncremented
 
 (***************************************************************************)
 (* A reverse rule is a record: applying `rule.rev` to the molecules          *)
@@ -71,6 +80,11 @@ ASSUME /\ IsFiniteSet(Mol)
        /\ MaxArity \in Nat \ {0}
        /\ TopK \in Nat \ {0}
        /\ MaxFrontier \in Nat \ {0}
+       /\ KeyDropsDuplicates \in BOOLEAN
+       /\ KeyDropsDepth \in BOOLEAN
+       /\ DepthBeforeComplete \in BOOLEAN
+       /\ CompleteOnFirstOnly \in BOOLEAN
+       /\ DepthNotIncremented \in BOOLEAN
 
 VARIABLES
     queue,    \* Sequence of search states, the FIFO `deque`.
@@ -108,6 +122,24 @@ RemoveConsumed(s, c) ==
 (* The unresolved frontier: molecules that are not starting materials. *)
 Unresolved(s) == SelectSeq(s, LAMBDA m : m \notin Available)
 
+(* A state is complete when nothing on its frontier still has to be made.
+   `CompleteOnFirstOnly` is the decoy: an earlier formulation of this search
+   tracked only the molecule under expansion and declared the route done as
+   soon as that one was a starting material, leaving its siblings unmade. *)
+Complete(st) ==
+    IF CompleteOnFirstOnly
+    THEN Head(st.frontier) \in Available
+    ELSE Unresolved(st.frontier) = <<>>
+
+(* The frontier half of the visited key.  `KeyDropsDuplicates` is the decoy:
+   a key built from the set of canonical SMILES rather than the sorted list
+   collapses <<m, m>> onto <<m>>, so one of the two states is dropped and
+   every route through it is lost. *)
+FrontierKey(s) ==
+    IF KeyDropsDuplicates
+    THEN [m \in Mol |-> IF Count(s, m) > 0 THEN 1 ELSE 0]
+    ELSE MultisetKey(s)
+
 (* Again element-wise: Seq(Mol) is infinite. *)
 IsSearchState(st) ==
     /\ DOMAIN st = {"frontier", "steps", "depth"}
@@ -142,9 +174,12 @@ Pop == /\ queue' = Tail(queue)
 (*    an equivalent complete state reached twice is recorded twice; the      *)
 (*    implementation de-duplicates afterwards, outside the loop.             *)
 (*-------------------------------------------------------------------------*)
+AtDepthBound(st) == st.depth >= MaxSteps
+
 RecordRoute ==
     /\ Searching
-    /\ Unresolved(Head_.frontier) = <<>>
+    /\ Complete(Head_)
+    /\ ~(DepthBeforeComplete /\ AtDepthBound(Head_))
     /\ Pop
     /\ routes' = Append(routes, [ steps     |-> Head_.steps,
                                   materials |-> Range(Head_.frontier),
@@ -157,20 +192,30 @@ RecordRoute ==
 (*-------------------------------------------------------------------------*)
 DropAtMaxDepth ==
     /\ Searching
-    /\ Unresolved(Head_.frontier) # <<>>
-    /\ Head_.depth >= MaxSteps
+    /\ AtDepthBound(Head_)
+    /\ (DepthBeforeComplete \/ ~Complete(Head_))
     /\ Pop
     /\ UNCHANGED <<routes, visited>>
 
 (*-------------------------------------------------------------------------*)
 (* 3. Already expanded at this depth.                                        *)
 (*-------------------------------------------------------------------------*)
-StateKey(st) == <<MultisetKey(st.frontier), st.depth>>
+(* `KeyDropsDepth` is the decoy: without the depth, a frontier first reached
+   deep in the search blocks the same frontier reached later by a shorter
+   route, which the depth-indexed key admits. *)
+StateKey(st) ==
+    IF KeyDropsDepth
+    THEN <<FrontierKey(st.frontier), 0>>
+    ELSE <<FrontierKey(st.frontier), st.depth>>
+
+(* A popped state is expanded only when it is neither complete nor at the
+   bound; both decoy orderings agree on that, they disagree on which of the
+   two earlier branches claims a state that is both. *)
+Pending(st) == ~Complete(st) /\ ~AtDepthBound(st)
 
 DropVisited ==
     /\ Searching
-    /\ Unresolved(Head_.frontier) # <<>>
-    /\ Head_.depth < MaxSteps
+    /\ Pending(Head_)
     /\ StateKey(Head_) \in visited
     /\ Pop
     /\ UNCHANGED <<routes, visited>>
@@ -199,7 +244,8 @@ Applicable ==
 Successor(r) ==
     [ frontier |-> RemoveConsumed(Head_.frontier, r.consumes) \o r.precursors,
       steps    |-> Append(Head_.steps, r.rev),
-      depth    |-> Head_.depth + 1 ]
+      depth    |-> IF DepthNotIncremented THEN Head_.depth
+                                          ELSE Head_.depth + 1 ]
 
 (* The implementation enqueues one successor per applicable rule, in template
    order, within a single loop iteration.  Order among them does not affect
@@ -211,8 +257,7 @@ Orderings(S) ==
 
 Expand ==
     /\ Searching
-    /\ Unresolved(Head_.frontier) # <<>>
-    /\ Head_.depth < MaxSteps
+    /\ Pending(Head_)
     /\ StateKey(Head_) \notin visited
     /\ visited' = visited \union {StateKey(Head_)}
     /\ \E ord \in Orderings(Applicable) :
@@ -248,6 +293,42 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Next)
 (***************************************************************************)
 FrontierConstraint ==
     \A i \in 1..Len(queue) : Len(queue[i].frontier) <= MaxFrontier
+
+-----------------------------------------------------------------------------
+(* Decoys                                                                   *)
+(*                                                                          *)
+(* Every switch below is FALSE in MCRetrosynthesis.cfg.  Each decoy cfg sets *)
+(* exactly one of them TRUE and names the property TLC must report violated. *)
+(* A decoy that passes means the model has stopped discriminating, so CI     *)
+(* fails on a decoy TLC accepts just as it fails on a model TLC rejects.  An *)
+(* oracle that cannot fail is not an oracle.                                 *)
+(*                                                                          *)
+(*   KeyDropsDuplicates   visited key as the SET of frontier SMILES, not     *)
+(*                        the sorted list                                    *)
+(*                        -> RoutesFound: <<m2, m2>> collapses onto <<m2>>   *)
+(*                           and one of the two routes through them is lost  *)
+(*   DepthBeforeComplete  depth bound tested before the completeness test    *)
+(*                        -> RoutesFound: a route finishing exactly at       *)
+(*                           MaxSteps is thrown away unrecorded              *)
+(*   CompleteOnFirstOnly  completeness judged on the head of the frontier     *)
+(*                        -> RouteComplete: fragments left unmade            *)
+(*   DepthNotIncremented  successors keep their parent's depth                *)
+(*                        -> RouteDepthSound: a route's steps outgrow the    *)
+(*                           depth it is recorded at                         *)
+(*                                                                          *)
+(* KeyDropsDepth (the visited key without its depth) was written as a fifth  *)
+(* decoy and is not one: see MCRetrosynthesis_depthlesskey.cfg, which checks  *)
+(* it as a model.                                                            *)
+(*                                                                          *)
+(* Two gaps, stated rather than papered over:                                *)
+(*                                                                          *)
+(*   - the no-op guard in Applicable has no decoy cfg.  Removing it enlarges *)
+(*     the reachable state space past what TLC gets through on this          *)
+(*     instance, so whether it is load-bearing for any property here is      *)
+(*     UNKNOWN, not established either way.                                  *)
+(*   - the MaxArity cap has no decoy cfg: raising it past the widest rule    *)
+(*     only adds routes, and no property of this instance distinguishes it.  *)
+(***************************************************************************)
 
 -----------------------------------------------------------------------------
 (* Invariants *)
@@ -302,5 +383,20 @@ Safety ==
    cyclic reverse rule set this depends on the node budget, which is what
    makes MaxNodes load-bearing rather than merely defensive. *)
 Termination == <>[](~Searching)
+
+-----------------------------------------------------------------------------
+(* Completeness                                                             *)
+(*                                                                          *)
+(* Safety alone is a weak oracle here: a search that records nothing at all *)
+(* satisfies every invariant above.  `Expected` names step sequences the    *)
+(* instance's rule set puts within the depth bound and the node budget, and *)
+(* every one of them must be recorded in every behaviour -- including the   *)
+(* orderings of successors least favourable to it.  This is the property    *)
+(* the visited-key decoys violate: they are indistinguishable from the      *)
+(* implementation as far as safety goes, and silently lose routes.          *)
+(***************************************************************************)
+StepSeqs == { routes[i].steps : i \in 1..Len(routes) }
+
+RoutesFound == <>(Expected \subseteq StepSeqs)
 
 =============================================================================

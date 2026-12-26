@@ -1,4 +1,5 @@
 import pytest
+
 from chemtrans.models import ReactionTemplate
 
 

@@ -36,7 +36,7 @@ pytest.importorskip("rdkit")
 from rdkit import Chem
 from rdkit.Chem import rdChemReactions
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 # --- substrates -----------------------------------------------------------
@@ -52,33 +52,14 @@ PYRUVATE = "CC(=O)C(=O)[O-]"
 # --- templates ------------------------------------------------------------
 # Hydration of the C=C. Written without stereochemistry, which is how a
 # curator would naively write it -- the consequences are tested below.
-FUMARASE = ReactionTemplate(
-    name="fumarase",
-    reaction_smarts="[C:1]=[C:2].[OH2:3]>>[C:1]([O:3])[C:2]",
-    evidence="literature",
-    confidence=0.6,
-    conditions={"ec_number": "4.2.1.2", "enzyme": "fumarase", "medium": "aqueous"},
-)
+FUMARASE = template("fumarase")
 
-PROTEASE = ReactionTemplate(
-    name="protease",
-    reaction_smarts="[C:1](=[O:2])[NH:3][C:4].[OH2:5]>>[C:1](=[O:2])[O:5].[NH2:3][C:4]",
-    evidence="literature",
-    confidence=0.6,
-    conditions={"ec_number": "3.4", "enzyme": "a protease"},
-)
+PROTEASE = template("protease")
 
 # Decarboxylation takes a proton; without it the hydrogen count does not
 # balance, which `atom_inventory` catches below. CO2's atoms need explicit
 # +0 or they inherit the carboxylate's charge.
-DECARBOXYLASE = ReactionTemplate(
-    name="pyruvate_decarboxylase",
-    reaction_smarts="[CH3:1][C:2](=[O:3])[C:4](=[O:5])[O-:6].[H+:7]"
-                    ">>[CH3:1][CH:2]=[O:3].[O+0:5]=[C+0:4]=[O+0:6]",
-    evidence="literature",
-    confidence=0.6,
-    conditions={"ec_number": "4.1.1.1", "cofactor": "thiamine pyrophosphate"},
-)
+DECARBOXYLASE = template("pyruvate_decarboxylase")
 
 
 # ==========================================================================

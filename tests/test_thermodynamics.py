@@ -18,8 +18,13 @@ import pytest
 pytest.importorskip("rdkit")
 
 from chemtrans import (
-    Kinetics, arrhenius_rate, cell_potential, half_life_first_order,
-    le_chatelier, reaction_thermodynamics, thermo_data,
+    Kinetics,
+    arrhenius_rate,
+    cell_potential,
+    half_life_first_order,
+    le_chatelier,
+    reaction_thermodynamics,
+    thermo_data,
 )
 from chemtrans.thermo import ThermoDataUnknown
 

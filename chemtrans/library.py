@@ -33,11 +33,10 @@ added it, not that it is impossible.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .engine import ChemTransEngine
 from .models import ReactionTemplate
-
 
 FISCHER_ESTERIFICATION = ReactionTemplate(
     name="fischer_esterification",
@@ -230,13 +229,14 @@ _STANDARD: tuple[ReactionTemplate, ...] = (
 
 
 def standard_templates() -> list[ReactionTemplate]:
-    """A fresh list of the shipped templates.
+    """A fresh list of fresh copies of the shipped templates.
 
-    A new list each call: `ReactionTemplate` is a mutable dataclass, and
-    handing out the module-level sequence would let one caller's edit
-    reach every other.
+    Copies, not just a new list: `ReactionTemplate` is a mutable dataclass,
+    so handing out the module-level objects lets one caller's edit reach
+    every other. A fuzz case that renamed a returned template really did
+    corrupt the library for the rest of the process.
     """
-    return list(_STANDARD)
+    return [replace(t) for t in _STANDARD]
 
 
 def default_engine() -> ChemTransEngine:
@@ -345,3 +345,664 @@ def known_molecules() -> list[str]:
 def reactions_for(template_name: str) -> list[KnownReaction]:
     """The recorded reactions of one template."""
     return [r for r in KNOWN_REACTIONS if r.template_name == template_name]
+
+
+# ==========================================================================
+# Reaction families beyond the organic set
+# ==========================================================================
+#
+# The templates above are the general-purpose organic set: `_STANDARD`, what
+# `default_engine()` loads, and what `explore` sweeps with by default. The
+# families below are specific -- one industrial process, one metabolic cycle,
+# one catalytic cycle each -- and were defined inside the test file that
+# exercised them, which meant a caller could not reach them without importing
+# from `tests/`.
+#
+# They are grouped rather than folded into `_STANDARD` on purpose. A library
+# holding the Krebs cycle and the contact process at once makes every
+# `explore` run sweep sulfur trioxide templates over organic substrates, and
+# `default_engine()` should stay the general-purpose engine it is. Ask for a
+# family by name:
+#
+#     ChemTransEngine(library.group("krebs_cycle"))
+#     ChemTransEngine(library.standard_templates() + library.group("enzyme_reactions"))
+#
+# Caveats carry over unchanged: these balance and sanitize, and say nothing
+# about conditions, rates or whether the step runs. Several carry
+# `conditions`, which no code reads -- see the tests of each family for what
+# that does and does not buy.
+
+# --- haber_process: The Haber-Bosch synthesis and its reverse.
+#     Lifted from tests/test_haber_process.py.
+
+HABER = ReactionTemplate(
+    name="haber_bosch",
+    reaction_smarts="[N:1]#[N:2].[H:3][H:4].[H:5][H:6].[H:7][H:8]"
+                    ">>[N:1]([H:3])([H:4])[H:5].[N:2]([H:6])([H:7])[H:8]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.6,
+    notes="Equilibrium. Iron catalyst, ~400-500 C, ~200 atm, ~15% single-pass "
+          "conversion with recycle. None of that is represented.",
+)
+
+AMMONIA_DECOMPOSITION = ReactionTemplate(
+    name="ammonia_decomposition",
+    # The reverse direction. Ammonia's hydrogens are implicit, so they cannot
+    # be mapped across; the H2 molecules are created unmapped instead.
+    reaction_smarts="[NH3:1].[NH3:2]>>[N:1]#[N:2].[H][H].[H][H].[H][H]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    notes="Same equilibrium read right to left.",
+)
+
+HABER_REVERSIBLE = ReactionTemplate(
+    name="haber_reversible",
+    reaction_smarts=HABER.reaction_smarts,
+    reversible=True,
+    reverse_smarts=AMMONIA_DECOMPOSITION.reaction_smarts,  # arity 2
+    evidence="literature",
+    confidence=0.6,
+)
+
+
+# --- contact_process: Sulfuric acid, start to finish.
+#     Lifted from tests/test_contact_process.py.
+
+BURN_SULFUR = ReactionTemplate(
+    name="sulfur_combustion",
+    reaction_smarts="[S:1].[O:2]=[O:3]>>[O:2]=[S:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="S(0) to S(IV). Elemental sulfur is modelled as a single atom; the "
+          "S8 ring it really burns as is not.",
+)
+
+SO2_OXIDATION = ReactionTemplate(
+    name="so2_catalytic_oxidation",
+    reaction_smarts="[O:1]=[S:2]=[O:3].[O:4]=[S:5]=[O:6].[O:7]=[O:8]"
+                    ">>[O:1]=[S:2](=[O:3])=[O:7].[O:4]=[S:5](=[O:6])=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="The equilibrium step. V2O5 at ~450 C, exothermic, so the same "
+          "rate-against-yield compromise as ammonia synthesis.",
+)
+
+OLEUM_FORMATION = ReactionTemplate(
+    name="oleum_formation",
+    # SO3 absorbed into concentrated H2SO4. One S=O becomes S-OH as the
+    # attacking hydroxyl gives up its hydrogen and becomes the bridge.
+    reaction_smarts="[O:1]=[S:2](=[O:3])=[O:4].[OH:5][S:6](=[O:7])(=[O:8])[OH:9]"
+                    ">>[O:1]=[S:2](=[O:3])([O:4])[O:5][S:6](=[O:7])(=[O:8])[OH:9]",
+    reaction_class="absorption",
+    evidence="literature",
+    confidence=0.6,
+    notes="This step exists to avoid direct hydration, for reasons the "
+          "template cannot express.",
+)
+
+OLEUM_DILUTION = ReactionTemplate(
+    name="oleum_dilution",
+    reaction_smarts="[O:1]=[S:2](=[O:3])([OH:4])[O:5][S:6](=[O:7])(=[O:8])[OH:9]"
+                    ".[OH2:10]>>[O:1]=[S:2](=[O:3])([OH:4])[O:5]"
+                    ".[O:10][S:6](=[O:7])(=[O:8])[OH:9]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.6,
+)
+
+DIRECT_HYDRATION = ReactionTemplate(
+    name="so3_direct_hydration",
+    reaction_smarts="[O:1]=[S:2](=[O:3])=[O:4].[OH2:5]>>[O:1]=[S:2](=[O:3])([O:4])[O:5]",
+    reaction_class="hydration",
+    evidence="literature",
+    confidence=0.6,
+    notes="Correct on paper and avoided in practice: violently exothermic, "
+          "and the acid mist it forms is not absorbable.",
+)
+
+
+# --- fischer_tropsch: Syngas to hydrocarbons, and the water-gas shift.
+#     Lifted from tests/test_fischer_tropsch.py.
+
+FT_METHANATION = ReactionTemplate(
+    name="fischer_tropsch_n1",
+    # CO + 3 H2 -> CH4 + H2O. The product carbon and oxygen need explicit +0,
+    # or RDKit carries CO's -1 and +1 straight into methane and water.
+    reaction_smarts="[C-:1]#[O+:2].[H:3][H:4].[H:5][H:6].[H:7][H:8]"
+                    ">>[C+0:1]([H:3])([H:4])([H:5])[H:6].[O+0:2]([H:7])[H:8]",
+    reaction_class="chain_growth",
+    evidence="literature",
+    confidence=0.4,
+    notes="n=1 only. Catalyst, temperature, pressure and the ASF chain-length "
+          "distribution are all absent.",
+)
+
+FT_CHAIN_GROWTH_N2 = ReactionTemplate(
+    name="fischer_tropsch_n2",
+    # 2 CO + 5 H2 -> C2H6 + 2 H2O
+    reaction_smarts="[C-:1]#[O+:2].[C-:3]#[O+:4]"
+                    ".[H:5][H:6].[H:7][H:8].[H:9][H:10].[H:11][H:12].[H:13][H:14]"
+                    ">>[C+0:1]([H:5])([H:6])([H:7])[C+0:3]([H:8])([H:9])[H:10]"
+                    ".[O+0:2]([H:11])[H:12].[O+0:4]([H:13])[H:14]",
+    reaction_class="chain_growth",
+    evidence="literature",
+    confidence=0.3,
+    notes="n=2 only, and a separate template from n=1 despite being the same "
+          "chemistry.",
+)
+
+WATER_GAS_SHIFT = ReactionTemplate(
+    name="water_gas_shift",
+    # CO + H2O -> CO2 + H2. The H2 is created unmapped: water's hydrogens are
+    # implicit, so they cannot be carried across (see the test below).
+    reaction_smarts="[C-:1]#[O+:2].[OH2:3]>>[O+0:2]=[C+0:1]=[O+0:3].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    notes="Competes with chain growth on iron catalysts and sets the H2:CO "
+          "ratio; not a side note in practice.",
+)
+
+
+# --- birkeland_eyde: Nitrogen fixation by electric arc, with the Zeldovich steps.
+#     Lifted from tests/test_birkeland_eyde.py.
+
+# [NH0:] is load-bearing throughout: without it RDKit adds implicit hydrogen
+# to every radical nitrogen and the products are quietly the wrong molecules.
+ARC = ReactionTemplate(
+    name="birkeland_eyde_arc",
+    reaction_smarts="[N:1]#[N:2].[O:3]=[O:4]>>[NH0:1]=[O:3].[NH0:2]=[O:4]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"temperature_C": "3000", "quench": "required",
+                "energy_MJ_per_mol_N": "~2-3", "feedstock": "air"},
+    notes="Endothermic, +180 kJ/mol. The NO survives only because the gas is "
+          "quenched in milliseconds; nothing here represents that.",
+)
+
+NO_OXIDATION = ReactionTemplate(
+    name="no_oxidation",
+    reaction_smarts="[NH0:1]=[O:2].[NH0:3]=[O:4].[O:5]=[O:6]"
+                    ">>[O:2]=[N+H0:1][O-:5].[O:4]=[N+H0:3][O-:6]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.8,
+)
+
+DISPROPORTIONATION = ReactionTemplate(
+    name="no2_disproportionation",
+    reaction_smarts="[O:1]=[N+:2][O-:3].[O:4]=[N+:5][O-:6].[O:7]=[N+:8][O-:9]"
+                    ".[OH2:10]"
+                    ">>[OH1+0:10][N+:2](=[O:1])[O-:3]"
+                    ".[OH1+0:9][N+:5](=[O:4])[O-:6].[NH0+0:8]=[O+0:7]",
+    evidence="literature",
+    confidence=0.7,
+    notes="Two nitrogens are oxidised to +5 and one reduced to +2. "
+          "chemtrans.oxidation.analyze_redox reports that; the template "
+          "itself still only describes the graph edit.",
+)
+
+# The Zeldovich chain the arc actually proceeds by.
+ZELDOVICH_1 = ReactionTemplate(
+    name="zeldovich_o_plus_n2",
+    reaction_smarts="[O:1].[N:2]#[N:3]>>[NH0:2]=[O:1].[NH0:3]",
+    evidence="literature", confidence=0.7)
+
+ZELDOVICH_2 = ReactionTemplate(
+    name="zeldovich_n_plus_o2",
+    reaction_smarts="[N:1].[O:2]=[O:3]>>[NH0:1]=[O:2].[OH0:3]",
+    evidence="literature", confidence=0.7)
+
+
+# --- enzyme_reactions: Enzyme-catalysed steps, the enzyme itself unrepresented.
+#     Lifted from tests/test_enzyme_reactions.py.
+
+# --- templates ------------------------------------------------------------
+# Hydration of the C=C. Written without stereochemistry, which is how a
+# curator would naively write it -- the consequences are tested below.
+FUMARASE = ReactionTemplate(
+    name="fumarase",
+    reaction_smarts="[C:1]=[C:2].[OH2:3]>>[C:1]([O:3])[C:2]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.2.1.2", "enzyme": "fumarase", "medium": "aqueous"},
+)
+
+PROTEASE = ReactionTemplate(
+    name="protease",
+    reaction_smarts="[C:1](=[O:2])[NH:3][C:4].[OH2:5]>>[C:1](=[O:2])[O:5].[NH2:3][C:4]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "3.4", "enzyme": "a protease"},
+)
+
+# Decarboxylation takes a proton; without it the hydrogen count does not
+# balance, which `atom_inventory` catches below. CO2's atoms need explicit
+# +0 or they inherit the carboxylate's charge.
+DECARBOXYLASE = ReactionTemplate(
+    name="pyruvate_decarboxylase",
+    reaction_smarts="[CH3:1][C:2](=[O:3])[C:4](=[O:5])[O-:6].[H+:7]"
+                    ">>[CH3:1][CH:2]=[O:3].[O+0:5]=[C+0:4]=[O+0:6]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.1.1.1", "cofactor": "thiamine pyrophosphate"},
+)
+
+
+# --- metal_catalysis: The three steps of a cross-coupling cycle.
+#     Lifted from tests/test_metal_catalysis.py.
+
+OXIDATIVE_ADDITION = ReactionTemplate(
+    name="oxidative_addition",
+    reaction_smarts="[Pd:1].[Br:2][c:3]>>[Br:2][Pd:1][c:3]",
+    reaction_class="oxidative_addition",
+    evidence="literature", confidence=0.7,
+    conditions={"oxidation_state_before": "0", "oxidation_state_after": "II",
+                "ligands": "PPh3 (not represented)"})
+
+TRANSMETALATION = ReactionTemplate(
+    name="transmetalation",
+    reaction_smarts="[Br:1][Pd:2][c:3].[OH:4][B:5]([OH:6])[c:7]"
+                    ">>[c:3][Pd:2][c:7].[OH:4][B:5]([OH:6])[Br:1]",
+    reaction_class="transmetalation",
+    evidence="literature", confidence=0.7,
+    conditions={"base": "required, not represented"})
+
+REDUCTIVE_ELIMINATION = ReactionTemplate(
+    name="reductive_elimination",
+    reaction_smarts="[c:1][Pd:2][c:3]>>[c:1][c:3].[Pd:2]",
+    reaction_class="reductive_elimination",
+    evidence="literature", confidence=0.7,
+    conditions={"oxidation_state_before": "II", "oxidation_state_after": "0"})
+
+
+# --- metal_chelation: Metal coordination and a bidentate chelate.
+#     Lifted from tests/test_metal_chelation.py.
+
+COMPLEXATION = ReactionTemplate(
+    name="ammine_complexation",
+    reaction_smarts="[NH3:1].[Cu+2:2]>>[NH3:1]->[Cu+2:2]",
+    reaction_class="complexation",
+    evidence="literature", confidence=0.6,
+    conditions={"medium": "aqueous", "log_K": "4.1"})
+
+CHELATION = ReactionTemplate(
+    name="ethylenediamine_chelation",
+    # The ring closure is what makes this a chelate rather than two separate
+    # coordinate bonds. Reusing map number 5 twice instead would duplicate
+    # the metal; see the mass-balance test below.
+    reaction_smarts="[NH2:1][CH2:2][CH2:3][NH2:4].[Ni+2:5]"
+                    ">>[N:1]1[CH2:2][CH2:3][N:4]->[Ni+2:5]<-1",
+    reaction_class="complexation",
+    evidence="literature", confidence=0.6,
+    conditions={"denticity": "2", "log_K1": "7.5"})
+
+
+# --- krebs_cycle: Five steps of the citric acid cycle.
+#     Lifted from tests/test_krebs_cycle.py.
+
+CITRATE_SYNTHASE = ReactionTemplate(
+    name="citrate_synthase",
+    reaction_smarts="[CH3:1][C:2](=[O:3])[SH:4]"
+                    ".[O:5]=[C:6]([C:7](=[O:8])[OH:9])[CH2:10][C:11](=[O:12])[OH:13]"
+                    ".[OH2:14]"
+                    ">>[OH:5][C:6]([C:7](=[O:8])[OH:9])([CH2:10][C:11](=[O:12])[OH:13])"
+                    "[CH2:1][C:2](=[O:14])[OH:3].[SH2:4]",
+    evidence="literature", confidence=0.7,
+    conditions={"ec_number": "2.3.3.1", "enzyme": "citrate synthase"})
+
+ACONITASE_DEHYDRATION = ReactionTemplate(
+    name="aconitase_dehydration",
+    reaction_smarts="[OH:1][C:2]([CH2:3][C:4](=[O:5])[OH:6])"
+                    "([CH2:7][C:8](=[O:9])[OH:10])[C:11](=[O:12])[OH:13]"
+                    ">>[C:2]([CH2:3][C:4](=[O:5])[OH:6])"
+                    "(=[CH:7][C:8](=[O:9])[OH:10])[C:11](=[O:12])[OH:13].[OH2:1]",
+    evidence="literature", confidence=0.6,
+    conditions={"ec_number": "4.2.1.3", "enzyme": "aconitase"})
+
+ISOCITRATE_DH = ReactionTemplate(
+    name="isocitrate_dehydrogenase",
+    reaction_smarts="[OH:1][CH:2]([C:3](=[O:4])[OH:5])[CH:6]([C:7](=[O:8])[OH:9])"
+                    "[CH2:10][C:11](=[O:12])[OH:13]"
+                    ">>[O:1]=[CH0:2]([C:3](=[O:4])[OH:5])[CH2:6][CH2:10]"
+                    "[C:11](=[O:12])[OH:13].[O:8]=[CH0:7]=[O:9].[H][H]",
+    evidence="literature", confidence=0.7,
+    conditions={"ec_number": "1.1.1.42", "cofactor": "NAD+"})
+
+SUCCINATE_DH = ReactionTemplate(
+    name="succinate_dehydrogenase",
+    reaction_smarts="[OH:1][C:2](=[O:3])[CH2:4][CH2:5][C:6](=[O:7])[OH:8]"
+                    ">>[OH:1][C:2](=[O:3])[CH:4]=[CH:5][C:6](=[O:7])[OH:8].[H][H]",
+    evidence="literature", confidence=0.7,
+    conditions={"ec_number": "1.3.5.1", "cofactor": "FAD"})
+
+MALATE_DH = ReactionTemplate(
+    name="malate_dehydrogenase",
+    reaction_smarts="[OH:1][CH:2]([C:3](=[O:4])[OH:5])[CH2:6]"
+                    ">>[O:1]=[CH0:2]([C:3](=[O:4])[OH:5])[CH2:6].[H][H]",
+    evidence="literature", confidence=0.7,
+    conditions={"ec_number": "1.1.1.37", "cofactor": "NAD+"})
+
+
+# --- nitrogenase: Biological nitrogen fixation, and the ATP hydrolysis that pays for it.
+#     Lifted from tests/test_nitrogenase.py.
+
+# Dihydrogen stands in for the proton/electron pairs the engine cannot write:
+# four H2 carry the eight electrons, six hydrogens end up in ammonia and the
+# remaining pair leaves as the obligatory H2. The evolved H2 is assembled from
+# hydrogens of two different reactant molecules rather than passed through
+# intact, since it is a product of the reaction and not a spectator.
+NITROGENASE = ReactionTemplate(
+    name="nitrogenase",
+    reaction_smarts="[N:1]#[N:2].[H:3][H:4].[H:5][H:6].[H:7][H:8].[H:9][H:10]"
+                    ">>[N:1]([H:3])([H:4])[H:5].[N:2]([H:6])([H:7])[H:9]"
+                    ".[H:8][H:10]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "1.18.6.1", "enzyme": "nitrogenase",
+                "temperature_C": "ambient", "pressure_atm": "1",
+                "cofactor": "FeMo-co", "atp_per_n2": "16"},
+    notes="Surrogate: H2 stands in for the 8 H+/e- pairs, which cannot be "
+          "written. The evolved H2 is obligatory, not an inefficiency.",
+)
+
+ATP_HYDROLYSIS = ReactionTemplate(
+    name="atp_hydrolysis",
+    reaction_smarts="[O:1][P:2](=[O:3])([O:4])[O:5][P:6](=[O:7])([O:8])[OX2H1:9]"
+                    ".[OH2:10]"
+                    ">>[O:1][P:2](=[O:3])([O:4])[O:10]"
+                    ".[O:5][P:6](=[O:7])([O:8])[O:9]",
+    evidence="literature",
+    confidence=0.6,
+)
+
+
+# --- electrolysis: Water electrolysis, overall.
+#     Lifted from tests/test_electrolysis.py.
+
+WATER_ELECTROLYSIS = ReactionTemplate(
+    name="water_electrolysis",
+    # The hydrogens are created unmapped: water's are implicit and cannot be
+    # carried across. Only the two oxygens are tracked.
+    reaction_smarts="[OH2:1].[OH2:2]>>[O+0:1]=[O+0:2].[H][H].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    notes="Net cell reaction. Requires at least 1.23 V plus overpotential; "
+          "no potential, electrode or electrolyte is represented.",
+)
+
+
+# --- gold_chloride: Gold(III) chloride complexation.
+#     Lifted from tests/test_gold_chloride.py.
+
+GOLD_CHLORIDE_COMPLEXATION = ReactionTemplate(
+    name="gold_chloride_complexation",
+    reaction_smarts="[Au:1].[Cl:2].[Cl:3].[Cl:4].[Cl:5]"
+                    ">>[Cl:2][Au-:1]([Cl:3])([Cl:4])[Cl:5]",
+    reaction_class="coordination",
+    evidence="literature",
+    confidence=0.3,
+    notes="Connectivity of the aurate only. The Au(0) -> Au(III) oxidation "
+          "that makes dissolution happen is absent, as is the oxidant.",
+)
+
+
+# --- discovery: Templates the discovery tests need and the organic set lacks.
+#     Lifted from tests/test_discovery.py.
+
+DEHYDRATION = ReactionTemplate(
+    name="alcohol_dehydration",
+    reaction_smarts="[CH3:1][CH2:2][OH:3]>>[CH2:1]=[CH2:2].[OH2:3]",
+    reaction_class="elimination",
+    evidence="literature", confidence=0.4)
+
+
+#: Reaction families, each registered from the tests that exercise it.
+GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
+    "haber_process": (
+        HABER,
+        AMMONIA_DECOMPOSITION,
+        HABER_REVERSIBLE,
+    ),
+    "contact_process": (
+        BURN_SULFUR,
+        SO2_OXIDATION,
+        OLEUM_FORMATION,
+        OLEUM_DILUTION,
+        DIRECT_HYDRATION,
+    ),
+    "fischer_tropsch": (
+        FT_METHANATION,
+        FT_CHAIN_GROWTH_N2,
+        WATER_GAS_SHIFT,
+    ),
+    "birkeland_eyde": (
+        ARC,
+        NO_OXIDATION,
+        DISPROPORTIONATION,
+        ZELDOVICH_1,
+        ZELDOVICH_2,
+    ),
+    "enzyme_reactions": (
+        FUMARASE,
+        PROTEASE,
+        DECARBOXYLASE,
+    ),
+    "metal_catalysis": (
+        OXIDATIVE_ADDITION,
+        TRANSMETALATION,
+        REDUCTIVE_ELIMINATION,
+    ),
+    "metal_chelation": (
+        COMPLEXATION,
+        CHELATION,
+    ),
+    "krebs_cycle": (
+        CITRATE_SYNTHASE,
+        ACONITASE_DEHYDRATION,
+        ISOCITRATE_DH,
+        SUCCINATE_DH,
+        MALATE_DH,
+    ),
+    "nitrogenase": (
+        NITROGENASE,
+        ATP_HYDROLYSIS,
+    ),
+    "electrolysis": (
+        WATER_ELECTROLYSIS,
+    ),
+    "gold_chloride": (
+        GOLD_CHLORIDE_COMPLEXATION,
+    ),
+    "discovery": (
+        DEHYDRATION,
+    ),
+}
+
+
+def group(name: str) -> list[ReactionTemplate]:
+    """A fresh list of one family's templates."""
+    try:
+        return [replace(t) for t in GROUPS[name]]
+    except KeyError:
+        raise KeyError(f"No reaction family named {name!r}. "
+                       f"Known: {', '.join(sorted(GROUPS))}") from None
+
+
+def groups() -> list[str]:
+    """Every reaction family the library defines."""
+    return sorted(GROUPS)
+
+
+def all_templates() -> list[ReactionTemplate]:
+    """Every shipped template: the organic set plus every family.
+
+    Decoys excluded, always. Useful for a coverage question ("what can this
+    library express?"); a poor default for a search, which is why
+    `default_engine()` does not use it.
+    """
+    return standard_templates() + [replace(t)
+                                   for family in GROUPS.values()
+                                   for t in family]
+
+
+# ==========================================================================
+# Decoys: the templates curated to be WRONG
+# ==========================================================================
+#
+# The engine's defences -- sanitization, charge conservation, atom
+# accounting -- are exercised all over the suite by reactions that PASS
+# them. That shows they do not reject good chemistry. It does not show they
+# reject bad chemistry, and a validator never seen failing is not known to
+# work.
+#
+# So the known-wrong templates are registered here, each with the check that
+# catches it and the input that exposes it, and `tests/test_decoys.py`
+# asserts every one is still caught. Three of them were defined twice in
+# different test files before this registry existed, with the same SMARTS
+# and different names.
+#
+# A decoy is NOT shipped: `_STANDARD` and `DECOYS` are disjoint, which
+# `tests/test_decoys.py` checks. `decoy_templates()` is for tests and for a
+# curator who wants to see what a broken template looks like.
+
+
+@dataclass(frozen=True)
+class Decoy:
+    """One deliberately wrong template, and what rejects it.
+
+    `caught_by` is the key in `ValidationReport.checks` that comes back
+    False. A decoy whose check starts passing is either fixed chemistry
+    recorded as broken, or a validator that has stopped working; both are
+    failures and the test suite reports them as such.
+    """
+    template: ReactionTemplate
+    caught_by: str
+    counterexample: str
+
+    @property
+    def name(self) -> str:
+        return self.template.name
+
+    def build(self) -> ReactionTemplate:
+        """A fresh template, for the same reason `standard_templates` does."""
+        return replace(self.template)
+
+
+#: Every known-wrong template, kept out of the shipped library.
+DECOYS: tuple[Decoy, ...] = (
+    Decoy(
+        ReactionTemplate(
+            name="ketone_reduction_implicit_hydride",
+            reaction_smarts="[C:1][C:2](=[O:3])[C:4]>>[C:1][CH1:2]([OH:3])[C:4]",
+            reaction_class="reduction",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the hydride source is implicit, so the "
+                  "product's two hydrogens have no origin.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="CC(C)=O alone gives CC(C)O: atom_delta {'H': 2}, two "
+                       "hydrogens from nowhere. KETONE_REDUCTION ships "
+                       "instead, with the reductant written out.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="reduction_without_a_reductant",
+            reaction_smarts="[C:1][C:2](=[O:3])[C:4]>>[C:1][CH1:2]([OH:3])[C:4]",
+            reaction_class="reduction",
+            evidence="hypothesis",
+            confidence=0.3,
+            notes="The same defect as ketone_reduction_implicit_hydride, "
+                  "under the name tests/test_discovery.py gave it.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="CC(C)=O alone gives CC(C)O: atom_delta {'H': 2}, so "
+                       "explore(require_valid=True) returns nothing at all.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="anode_half_reaction_missing_electrons",
+            # Should be 2 H2O -> O2 + 4 H+ + 4 e-
+            reaction_smarts="[OH2:1].[OH2:2]>>[O+0:1]=[O+0:2].[H+].[H+].[H+].[H+]",
+            reaction_class="oxidation",
+            evidence="hypothesis",
+            confidence=0.1,
+            notes="Not usable: the four electrons cannot be written.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="Two waters give O2 and four protons: net charge +4 "
+                       "against an expected 0, which is exactly the four "
+                       "electrons that could not be written. Every species "
+                       "sanitizes, so nothing else would catch it.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="cathode_half_reaction_missing_electrons",
+            # Should be 2 H2O + 2 e- -> H2 + 2 OH-
+            reaction_smarts="[OH2:1].[OH2:2]>>[H][H].[OH-:1].[OH-:2]",
+            reaction_class="reduction",
+            evidence="hypothesis",
+            confidence=0.1,
+            notes="Not usable: the two electrons cannot be written.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="Two waters give H2 and two hydroxides: net charge -2 "
+                       "against an expected 0, the two electrons the "
+                       "half-reaction consumes.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="nitrogenase_missing_electrons",
+            reaction_smarts="[N:1]#[N:2].[H+:3].[H+:4].[H+:5].[H+:6].[H+:7]"
+                            ".[H+:8].[H+:9].[H+:10]"
+                            ">>[N+0:1]([H+0:3])([H+0:4])[H+0:5]"
+                            ".[N+0:2]([H+0:6])([H+0:7])[H+0:8].[H+0:9][H+0:10]",
+            reaction_class="reduction",
+            evidence="literature",
+            confidence=0.6,
+            notes="Not usable: the eight electrons cannot be written.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="N#N with eight protons gives 2 NH3 and H2 at net "
+                       "charge 0 where +8 was supplied: the right atoms, and "
+                       "an imbalance of exactly the eight electrons.",
+    ),
+)
+
+
+def decoy_templates() -> list[ReactionTemplate]:
+    """A fresh list of the known-wrong templates."""
+    return [d.build() for d in DECOYS]
+
+
+def decoy(name: str) -> Decoy:
+    """One decoy by name."""
+    for entry in DECOYS:
+        if entry.name == name:
+            return entry
+    raise KeyError(f"No decoy named {name!r}. "
+                   f"Known: {', '.join(d.name for d in DECOYS)}")
+
+
+def template(name: str) -> ReactionTemplate:
+    """One template by name: the organic set, any family, or a decoy.
+
+    Decoys are reachable by name because that is how they get tested; they
+    are never in `standard_templates()` or in a family.
+    """
+    for candidate in all_templates():          # already fresh copies
+        if candidate.name == name:
+            return candidate
+    for entry in DECOYS:
+        if entry.name == name:
+            return entry.build()
+    raise KeyError(f"No template named {name!r}. "
+                   f"Known: {', '.join(sorted(t.name for t in all_templates()))}")

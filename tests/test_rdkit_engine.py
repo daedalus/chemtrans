@@ -1,4 +1,5 @@
 import pytest
+
 pytest.importorskip("rdkit")
 
 from chemtrans import ChemTransEngine, ReactionTemplate

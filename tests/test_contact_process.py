@@ -30,9 +30,8 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
-
 
 SULFUR = "[S]"
 O2 = "O=O"
@@ -71,59 +70,15 @@ def test_bare_S_is_hydrogen_sulfide_not_elemental_sulfur():
 # The four steps
 # --------------------------------------------------------------------------
 
-BURN_SULFUR = ReactionTemplate(
-    name="sulfur_combustion",
-    reaction_smarts="[S:1].[O:2]=[O:3]>>[O:2]=[S:1]=[O:3]",
-    reaction_class="oxidation",
-    evidence="literature",
-    confidence=0.7,
-    notes="S(0) to S(IV). Elemental sulfur is modelled as a single atom; the "
-          "S8 ring it really burns as is not.",
-)
+BURN_SULFUR = template("sulfur_combustion")
 
-SO2_OXIDATION = ReactionTemplate(
-    name="so2_catalytic_oxidation",
-    reaction_smarts="[O:1]=[S:2]=[O:3].[O:4]=[S:5]=[O:6].[O:7]=[O:8]"
-                    ">>[O:1]=[S:2](=[O:3])=[O:7].[O:4]=[S:5](=[O:6])=[O:8]",
-    reaction_class="oxidation",
-    evidence="literature",
-    confidence=0.6,
-    notes="The equilibrium step. V2O5 at ~450 C, exothermic, so the same "
-          "rate-against-yield compromise as ammonia synthesis.",
-)
+SO2_OXIDATION = template("so2_catalytic_oxidation")
 
-OLEUM_FORMATION = ReactionTemplate(
-    name="oleum_formation",
-    # SO3 absorbed into concentrated H2SO4. One S=O becomes S-OH as the
-    # attacking hydroxyl gives up its hydrogen and becomes the bridge.
-    reaction_smarts="[O:1]=[S:2](=[O:3])=[O:4].[OH:5][S:6](=[O:7])(=[O:8])[OH:9]"
-                    ">>[O:1]=[S:2](=[O:3])([O:4])[O:5][S:6](=[O:7])(=[O:8])[OH:9]",
-    reaction_class="absorption",
-    evidence="literature",
-    confidence=0.6,
-    notes="This step exists to avoid direct hydration, for reasons the "
-          "template cannot express.",
-)
+OLEUM_FORMATION = template("oleum_formation")
 
-OLEUM_DILUTION = ReactionTemplate(
-    name="oleum_dilution",
-    reaction_smarts="[O:1]=[S:2](=[O:3])([OH:4])[O:5][S:6](=[O:7])(=[O:8])[OH:9]"
-                    ".[OH2:10]>>[O:1]=[S:2](=[O:3])([OH:4])[O:5]"
-                    ".[O:10][S:6](=[O:7])(=[O:8])[OH:9]",
-    reaction_class="hydrolysis",
-    evidence="literature",
-    confidence=0.6,
-)
+OLEUM_DILUTION = template("oleum_dilution")
 
-DIRECT_HYDRATION = ReactionTemplate(
-    name="so3_direct_hydration",
-    reaction_smarts="[O:1]=[S:2](=[O:3])=[O:4].[OH2:5]>>[O:1]=[S:2](=[O:3])([O:4])[O:5]",
-    reaction_class="hydration",
-    evidence="literature",
-    confidence=0.6,
-    notes="Correct on paper and avoided in practice: violently exothermic, "
-          "and the acid mist it forms is not absorbable.",
-)
+DIRECT_HYDRATION = template("so3_direct_hydration")
 
 
 def test_the_catalyst_is_representable_and_unused():

@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from collections import Counter
 from functools import lru_cache
+
 from .models import Molecule, TemplateFailure, ValidationReport
 
 try:
     from rdkit import Chem
-    from rdkit.Chem import rdMolDescriptors
-    from rdkit.Chem import rdChemReactions
+    from rdkit.Chem import rdChemReactions, rdMolDescriptors
 except ImportError:  # optional dependency
     Chem = None
     rdMolDescriptors = None

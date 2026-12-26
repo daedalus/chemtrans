@@ -10,10 +10,14 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate, explore
+from chemtrans import ChemTransEngine, ReactionTemplate, explore, library
 from chemtrans.library import (
-    KNOWN_REACTIONS, KnownReaction, default_engine, known_molecules,
-    reactions_for, standard_templates,
+    KNOWN_REACTIONS,
+    KnownReaction,
+    default_engine,
+    known_molecules,
+    reactions_for,
+    standard_templates,
 )
 
 
@@ -153,3 +157,68 @@ def test_the_library_runs_discovery_out_of_the_box():
     assert len(found) >= 3
     products = {m.canonical_smiles for d in found for m in d.products}
     assert "CCOC(C)=O" in products                 # ethyl acetate
+
+
+# ==========================================================================
+# Reaction families
+# ==========================================================================
+
+def test_every_family_registers_into_an_engine():
+    """Registration parses every SMARTS through RDKit, so a family that
+    cannot be loaded is caught here rather than in the one test file that
+    happened to use it."""
+    assert library.groups(), "the cases below are vacuous without families"
+    for name in library.groups():
+        templates = library.group(name)
+        assert templates
+        engine = ChemTransEngine(templates)
+        assert len(engine.templates) == len(templates)
+
+
+def test_families_are_disjoint_from_the_organic_set_and_each_other():
+    """One name, one template. Before the families moved into the library,
+    two test files defined different templates both called `haber_bosch`,
+    and two defined the same broken reduction under different names."""
+    names = [t.name for t in library.all_templates()]
+    assert len(names) == len(set(names))
+
+    shipped = {t.name for t in library.standard_templates()}
+    for name in library.groups():
+        assert not shipped & {t.name for t in library.group(name)}
+
+
+def test_the_default_engine_stays_the_organic_set():
+    """Folding every family into the default would make each `explore` run
+    sweep sulfur trioxide and Krebs-cycle templates over organic
+    substrates. Families are asked for by name."""
+    assert {t.name for t in default_engine().templates} == \
+        {t.name for t in standard_templates()}
+    assert len(library.all_templates()) > len(standard_templates())
+
+
+def test_a_family_hands_out_fresh_templates():
+    first, second = library.group("krebs_cycle"), library.group("krebs_cycle")
+    first[0].confidence = 0.99
+    assert second[0].confidence != 0.99
+    assert library.group("krebs_cycle")[0].confidence != 0.99
+
+
+def test_an_unknown_family_says_what_is_known():
+    with pytest.raises(KeyError) as caught:
+        library.group("no_such_family")
+    assert "krebs_cycle" in str(caught.value)
+
+
+def test_template_reaches_every_family_by_name():
+    for name in library.groups():
+        for wanted in library.group(name):
+            assert library.template(wanted.name).name == wanted.name
+
+
+def test_no_family_template_is_a_decoy():
+    """A family is curated chemistry; the known-wrong templates live in
+    DECOYS and nowhere else."""
+    from chemtrans.library import DECOYS
+
+    broken = {d.name for d in DECOYS}
+    assert not broken & {t.name for t in library.all_templates()}

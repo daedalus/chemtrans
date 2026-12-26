@@ -29,10 +29,8 @@ consequences:
 """
 from __future__ import annotations
 
-from collections import Counter
-
-from .models import AtomOxidation, Molecule, RedoxReport
 from .chemistry import require_rdkit, to_rdkit
+from .models import AtomOxidation, Molecule, RedoxReport
 
 try:
     from rdkit import Chem

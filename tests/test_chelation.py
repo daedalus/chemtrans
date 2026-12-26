@@ -17,8 +17,12 @@ pytest.importorskip("rdkit")
 from rdkit import Chem
 
 from chemtrans.chelation import (
-    FAVOURED_RING_SIZES, NON_METALS, analyze_chelation, chelate_rings,
-    denticity, is_chelated,
+    FAVOURED_RING_SIZES,
+    NON_METALS,
+    analyze_chelation,
+    chelate_rings,
+    denticity,
+    is_chelated,
 )
 
 NI_ETHYLENEDIAMINE = "C1C[NH2]->[Ni+2]<-[NH2]1"

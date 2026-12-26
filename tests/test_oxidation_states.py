@@ -16,8 +16,11 @@ pytest.importorskip("rdkit")
 
 from chemtrans import ChemTransEngine, ReactionTemplate, analyze_redox
 from chemtrans.oxidation import (
-    ElectronegativityUnknown, PHOSPHINE_NOTE, oxidation_states,
-    state_summary, sum_matches_charge,
+    PHOSPHINE_NOTE,
+    ElectronegativityUnknown,
+    oxidation_states,
+    state_summary,
+    sum_matches_charge,
 )
 
 

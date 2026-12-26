@@ -16,9 +16,16 @@ import pytest
 pytest.importorskip("rdkit")
 
 from chemtrans.yields import (
-    IDEAL_GAS_LIMIT_BAR, NoPressureDependence, ReportedYield, check_reported,
-    equilibrium_composition, equilibrium_yield, limiting_reagent,
-    percent_yield, pressure_effect, theoretical_yield,
+    IDEAL_GAS_LIMIT_BAR,
+    NoPressureDependence,
+    ReportedYield,
+    check_reported,
+    equilibrium_composition,
+    equilibrium_yield,
+    limiting_reagent,
+    percent_yield,
+    pressure_effect,
+    theoretical_yield,
 )
 
 # N2 + 3 H2 -> 2 NH3, four moles of gas to two

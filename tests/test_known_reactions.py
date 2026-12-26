@@ -18,14 +18,12 @@ pytest.importorskip("rdkit")
 
 from chemtrans import ChemTransEngine, ReactionTemplate
 
-
 # --------------------------------------------------------------------------
 # Curated templates
 # --------------------------------------------------------------------------
-
 # These ship in the package now; see chemtrans/library.py. They are
 # imported rather than restated so the two cannot drift apart.
-from chemtrans.library import (  # noqa: E402
+from chemtrans.library import (
     ACETAL_FORMATION,
     ACID_BASE_NEUTRALIZATION,
     ALKENE_BROMINATION,
@@ -44,7 +42,6 @@ from chemtrans.library import (  # noqa: E402
     SUZUKI_COUPLING,
     WILLIAMSON_ETHER,
 )
-
 
 # The reductant is written out. An earlier version left the hydride source
 # implicit, so the two hydrogens of the product came from nowhere; the mass

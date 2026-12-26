@@ -38,7 +38,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 N2 = "N#N"
@@ -57,49 +57,16 @@ ARC_CONDITIONS = {"temperature_C": "3000", "quench": "required",
 
 # [NH0:] is load-bearing throughout: without it RDKit adds implicit hydrogen
 # to every radical nitrogen and the products are quietly the wrong molecules.
-ARC = ReactionTemplate(
-    name="birkeland_eyde_arc",
-    reaction_smarts="[N:1]#[N:2].[O:3]=[O:4]>>[NH0:1]=[O:3].[NH0:2]=[O:4]",
-    reaction_class="oxidation",
-    evidence="literature",
-    confidence=0.8,
-    conditions=ARC_CONDITIONS,
-    notes="Endothermic, +180 kJ/mol. The NO survives only because the gas is "
-          "quenched in milliseconds; nothing here represents that.",
-)
+ARC = template("birkeland_eyde_arc")
 
-NO_OXIDATION = ReactionTemplate(
-    name="no_oxidation",
-    reaction_smarts="[NH0:1]=[O:2].[NH0:3]=[O:4].[O:5]=[O:6]"
-                    ">>[O:2]=[N+H0:1][O-:5].[O:4]=[N+H0:3][O-:6]",
-    reaction_class="oxidation",
-    evidence="literature",
-    confidence=0.8,
-)
+NO_OXIDATION = template("no_oxidation")
 
-DISPROPORTIONATION = ReactionTemplate(
-    name="no2_disproportionation",
-    reaction_smarts="[O:1]=[N+:2][O-:3].[O:4]=[N+:5][O-:6].[O:7]=[N+:8][O-:9]"
-                    ".[OH2:10]"
-                    ">>[OH1+0:10][N+:2](=[O:1])[O-:3]"
-                    ".[OH1+0:9][N+:5](=[O:4])[O-:6].[NH0+0:8]=[O+0:7]",
-    evidence="literature",
-    confidence=0.7,
-    notes="Two nitrogens are oxidised to +5 and one reduced to +2. "
-          "chemtrans.oxidation.analyze_redox reports that; the template "
-          "itself still only describes the graph edit.",
-)
+DISPROPORTIONATION = template("no2_disproportionation")
 
 # The Zeldovich chain the arc actually proceeds by.
-ZELDOVICH_1 = ReactionTemplate(
-    name="zeldovich_o_plus_n2",
-    reaction_smarts="[O:1].[N:2]#[N:3]>>[NH0:2]=[O:1].[NH0:3]",
-    evidence="literature", confidence=0.7)
+ZELDOVICH_1 = template("zeldovich_o_plus_n2")
 
-ZELDOVICH_2 = ReactionTemplate(
-    name="zeldovich_n_plus_o2",
-    reaction_smarts="[N:1].[O:2]=[O:3]>>[NH0:1]=[O:2].[OH0:3]",
-    evidence="literature", confidence=0.7)
+ZELDOVICH_2 = template("zeldovich_n_plus_o2")
 
 
 def inventory(*smiles):
@@ -283,7 +250,9 @@ def test_the_quench_is_expressible_with_the_thermodynamics_module():
     uncatalysed bond-breaking step rather than a measured value.
     """
     from chemtrans import (
-        Kinetics, arrhenius_rate, half_life_first_order,
+        Kinetics,
+        arrhenius_rate,
+        half_life_first_order,
         reaction_thermodynamics,
     )
 

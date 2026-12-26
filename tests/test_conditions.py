@@ -16,8 +16,13 @@ import pytest
 pytest.importorskip("rdkit")
 
 from chemtrans.conditions import (
-    ATM_IN_BAR, KELVIN_OFFSET, Conditions, ConditionsIncomplete, from_legacy,
-    one_pot, outlook,
+    ATM_IN_BAR,
+    KELVIN_OFFSET,
+    Conditions,
+    ConditionsIncomplete,
+    from_legacy,
+    one_pot,
+    outlook,
 )
 from chemtrans.thermo import STANDARD_TEMPERATURE
 
@@ -272,8 +277,8 @@ def test_conditions_serialize():
 # ==========================================================================
 
 def test_a_templates_legacy_dict_is_readable():
-    from chemtrans.models import ReactionTemplate
     from chemtrans.conditions import template_conditions
+    from chemtrans.models import ReactionTemplate
 
     template = ReactionTemplate(
         name="haber",
@@ -289,8 +294,8 @@ def test_a_templates_legacy_dict_is_readable():
 
 def test_a_template_stating_no_conditions_gets_none_invented():
     """The correct answer, not a failure."""
-    from chemtrans.library import standard_templates
     from chemtrans.conditions import template_conditions
+    from chemtrans.library import standard_templates
 
     for template in standard_templates():
         converted = template_conditions(template)
@@ -301,8 +306,8 @@ def test_a_template_stating_no_conditions_gets_none_invented():
 def test_non_conditions_survive_the_migration():
     """Most templates here record EC numbers and stability constants rather
     than conditions. Those are kept, not lost to a tidier type."""
-    from chemtrans.models import ReactionTemplate
     from chemtrans.conditions import template_conditions
+    from chemtrans.models import ReactionTemplate
 
     enzyme = ReactionTemplate(
         name="citrate_synthase",
