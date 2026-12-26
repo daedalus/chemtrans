@@ -27,6 +27,25 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`photosynthesis` family.** Thirteen templates: water oxidation by a
+  quinone, ATP synthase, RuBisCO's carboxylation and oxygenation, and the rest
+  of the Calvin cycle. Three turns regenerate RuBP with its stereochemistry
+  and leave one glyceraldehyde 3-phosphate. Reached by
+  `library.group("photosynthesis")`, not in `standard_templates()`. The
+  photon, the proton gradient and the electron transport from quinol to NADPH
+  are not represented; `tests/test_photosynthesis.py` pins the gaps.
+- **`basic_chemistry` family.** Twelve introductory templates, the one
+  family that is general rather than specific: general chemistry (methane
+  combustion, silver chloride precipitation, zinc with hydrochloric acid,
+  carbonate acidification, H+ with OH-), Bronsted base chemistry (alkoxide,
+  E2) and the core organic transformations `standard_templates()` lacked
+  (aldol addition, Grignard addition, aromatic nitration, SNAr, carboxylic
+  acid reduction). Enolate formation belongs in the Bronsted part and is
+  left out because it ships in `standard_templates()`. Seven are net ionic
+  equations, so they conserve the reactants' charge rather than zero, and
+  are kept out of the default engine because they fire on bare ions. Two new
+  decoys came out of writing it -- a combustion short an O2, and a
+  deprotonation with no base.
 - **`active_ester_aminolysis`.** An N-hydroxy ester plus an amine, with the
   activation written out instead of assumed, and reversible for
   retrosynthesis. Four applications over spermine assemble 3,4,3-LI(1,2-HOPO),

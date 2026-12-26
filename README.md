@@ -144,18 +144,21 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: ten templates curated to be **wrong**, each recorded with the check
+half: twelve templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
-reductant, an amide activation that conjures its reagent, an ozonolysis that drops one of ozone's charges and carries the
-other into a carbonyl, a photolysis that lets RDKit hydrogenate the oxygen
-atom it releases, a lead smelting that does the same to the metal, and an aldose-to-ketose isomerization that builds a
-five-valent carbon. `tests/test_decoys.py` asserts every one is still caught,
-and runs the sound version of the same reaction through the same check first.
-A decoy is never in `standard_templates()`.
+reductant, an amide activation run forwards, a combustion short an O2 whose
+water is conjured, a deprotonation with no base, an ozonolysis that drops one
+of ozone's charges and carries the other into a carbonyl, a photolysis that
+lets RDKit hydrogenate the oxygen atom it releases, a lead smelting that does
+the same to the metal, and an aldose-to-ketose
+isomerization that builds a five-valent carbon. `tests/test_decoys.py` asserts
+every one is still caught, and runs the sound version of the same reaction
+through the same check first. A decoy is never in `standard_templates()`, and
+the two counts in this paragraph are checked against the registry.
 
 The last one fails differently from the rest, which is why it is there. The
-other nine produce a well-formed product set and are rejected by a validator;
+other eleven produce a well-formed product set and are rejected by a validator;
 that one is refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates it from a template that matched
 nothing. Its `stage` says so, and the test asks about it through `diagnose`.
@@ -663,7 +666,9 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
-The `maillard` family was not lifted from a test file. It holds the
+The `photosynthesis` family has [its own section](#photosynthesis).
+
+The `maillard` family was not lifted from a test file either. It holds the
 two steps of non-enzymatic browning that are single graph edits -- the
 aldose/amine Schiff base and the Amadori rearrangement to the
 1-amino-1-deoxy-2-ketose -- and stops there. Everything a cook means by the
@@ -683,6 +688,34 @@ templates over organic substrates on every `explore` run. One name means one
 template across the whole library, which `tests/test_library.py` checks --
 before the move, two test files defined different templates both called
 `haber_bosch`.
+
+`basic_chemistry` is the one family that is general rather than specific: the
+introductory set, in three parts. General chemistry (methane combustion,
+silver chloride precipitation, zinc with hydrochloric acid, carbonate
+acidification, H+ with OH-), Bronsted base chemistry (alkoxide formation and
+E2 dehydrohalogenation) and the core organic transformations the organic set
+was missing (aldol addition, Grignard addition, aromatic nitration, SNAr,
+carboxylic acid reduction). Enolate formation belongs in the Bronsted part
+and is left out because it ships in `standard_templates()`: one name, one
+template. It is a family and not an addition to the standard set for the
+usual reason: seven of its twelve templates fire on bare ions, and
+`default_engine()` should not sweep hydroxide and nitronium over organic
+substrates.
+
+Those seven are written as **net ionic equations**, so the quantity
+conserved is the reactants' charge rather than zero -- hydroxide in, -1 out.
+Spectator ions are absent because a dissolved salt has no single graph:
+`[Na+].[Cl-]` is two fragments in one SMILES, which the engine reads as one
+reactant molecule.
+
+`nucleophilic_aromatic_substitution` is the sharpest limitation in the
+library and is pinned as a test. It fires on chlorobenzene and methoxide and
+returns anisole: balanced, charge-conserving, every species sanitizing, for a
+reaction that does not go. SNAr needs an electron-withdrawing group ortho or
+para to the halide, and that is an electronic property of a substituent
+elsewhere on the ring -- nothing a reaction SMARTS can require. The template
+reports the dead substrate and the activated one identically, and its
+confidence of 0.4 is a curator's number, not a derived one.
 
 ## Reaction discovery
 
@@ -1089,6 +1122,36 @@ Step 7 is fumarase, already covered in the enzyme tests. What the cycle adds:
   the template leaves the new double bond unspecified and so does not produce
   fumarate at all. Matching on stereochemistry is filtered now; writing it
   into a product is still the curator's job.
+
+## Photosynthesis
+
+`tests/test_photosynthesis.py` covers the `photosynthesis` family: water
+oxidation, ATP synthesis, both RuBisCO reactions, and the Calvin cycle through
+its regeneration phase.
+
+    2 H2O + 2 PQ -> O2 + 2 PQH2          ADP + Pi -> ATP + H2O
+    3 CO2 + 9 ATP + 6 [2H] + 5 H2O  ->  G3P + 9 ADP + 8 Pi
+
+The test runs three turns from a pool, each step consuming only what earlier
+steps left, and gets its three RuBP back with the same stereochemistry.
+NADPH + H+ is carried as H2, plastoquinone is truncated to p-benzoquinone, and
+sugars are open-chain.
+
+What stays outside the templates:
+
+- **The photon.** Water oxidation by a quinone is uphill without light. The
+  template reports it as valid and does not mention light.
+- **The link between the halves.** Water oxidation ends at the quinol and the
+  Calvin cycle asks for H2. Cytochrome b6f, photosystem I and the NADP+
+  reductase between them are not written, so 6 CO2 + 6 H2O -> C6H12O6 + 6 O2
+  is not something the family derives.
+- **The proton gradient**, so nothing drives ATP synthase.
+- **The cycle.** The order of steps and how often each runs are the test's.
+- **Carboxylation against oxygenation.** RuBisCO does both; each template
+  fires on its own and no ratio is represented.
+- **Most substrate specificity.** Where two sugar phosphates had to be told
+  apart, the SMARTS says so. Transketolase and aldolase still accept any
+  alpha-hydroxy aldehyde.
 
 ## The Birkeland-Eyde process
 

@@ -26,6 +26,9 @@ N2 = "N#N"
 PROTON = "[H+]"
 WATER = "O"
 ACETONE = "CC(C)=O"
+METHANE = "C"
+O2 = "O=O"
+HYDROXIDE = "[OH-]"
 N_METHYLACETAMIDE = "CNC(C)=O"
 GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
 OZONE = "O=[O+][O-]"
@@ -41,6 +44,8 @@ TRIGGERS = {
     "anode_half_reaction_missing_electrons": [WATER, WATER],
     "cathode_half_reaction_missing_electrons": [WATER, WATER],
     "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,
+    "methane_combustion_water_from_nowhere": [METHANE, O2],
+    "enolate_formation_without_a_base": [ACETONE],
     "ozone_photolysis_implicit_hydrogen": [OZONE],
     "ozonolysis_charges_dropped": [BUT_2_ENE, OZONE],
     "lead_smelting_implicit_hydrogen": [LEAD_OXIDE, CARBON_MONOXIDE],
@@ -109,6 +114,27 @@ def test_every_decoy_is_covered_and_documented(entry: Decoy):
     assert entry.stage in {"validation", "product_sanitization"}
 
 
+def test_the_readme_counts_the_decoys_it_claims():
+    """README's decoy paragraph states how many there are and how many fail
+    at validation. Three successive merges each added decoys and left those
+    numbers describing one side's additions only -- the prose said seven,
+    then ten, with eight and eleven in the registry. Nothing caught it,
+    because a count in prose is not a checked fact. Now it is one.
+    """
+    from pathlib import Path
+
+    words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
+             12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen"}
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
+
+    total = len(DECOYS)
+    validation = len(VALIDATION_DECOYS)
+    assert f"half: {words[total]} templates curated to be" in readme, \
+        f"README does not say there are {total} decoys"
+    assert f"other {words[validation]} produce a well-formed product set" in readme, \
+        f"README does not say {validation} decoys are caught at validation"
+
+
 def test_both_stages_are_represented():
     """Without this the split above is satisfied by a registry that holds
     only one kind, and the other branch never runs."""
@@ -162,6 +188,29 @@ def test_the_mass_balance_check_passes_its_control():
 
     assert report.checks["no_atoms_created"] is True
     assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_mass_balance_check_passes_its_combustion_control():
+    """`methane_combustion` is the sound version of the decoy above: the same
+    equation with the second O2 supplied instead of its oxygens appearing in
+    the water. The check that rejects the decoy accepts it."""
+    report = validation_of(library.template("methane_combustion"),
+                           [METHANE, O2, O2])
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_the_charge_check_passes_its_deprotonation_control():
+    """`enolate_formation` is the sound version: the same deprotonation with
+    the base written out, so the proton has somewhere to go."""
+    report = validation_of(library.template("enolate_formation"),
+                           [ACETONE, HYDROXIDE])
+
+    assert report.checks["charge_conserved"] is True
+    assert report.net_charge == -1          # the hydroxide's charge, kept
     assert report.valid
 
 
