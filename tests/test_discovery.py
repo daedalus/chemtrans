@@ -10,9 +10,12 @@ import pytest
 pytest.importorskip("rdkit")
 
 from chemtrans import (
-    ChemTransEngine, Discovery, ReactionTemplate, explore, find_gaps, summarize,
+    ChemTransEngine,
+    ReactionTemplate,
+    explore,
+    find_gaps,
+    summarize,
 )
-from chemtrans.chemistry import parse_molecule
 
 ESTERIFICATION = ReactionTemplate(
     name="fischer_esterification",

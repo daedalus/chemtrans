@@ -27,7 +27,6 @@ pytest.importorskip("rdkit")
 from chemtrans import ChemTransEngine, ReactionTemplate
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
-
 # --------------------------------------------------------------------------
 # A free electron cannot be written down
 # --------------------------------------------------------------------------

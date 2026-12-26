@@ -39,7 +39,6 @@ pytest.importorskip("rdkit")
 from chemtrans import ChemTransEngine, ReactionTemplate
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
-
 N2 = "N#N"
 H2 = "[H][H]"
 NH3 = "N"

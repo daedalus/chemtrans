@@ -283,7 +283,9 @@ def test_the_quench_is_expressible_with_the_thermodynamics_module():
     uncatalysed bond-breaking step rather than a measured value.
     """
     from chemtrans import (
-        Kinetics, arrhenius_rate, half_life_first_order,
+        Kinetics,
+        arrhenius_rate,
+        half_life_first_order,
         reaction_thermodynamics,
     )
 

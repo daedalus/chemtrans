@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from itertools import product as _combinations
 
 from .chemistry import reaction_arity
-from .models import Molecule, ReactionTemplate
+from .models import ReactionTemplate
 
 #: Guard on the combination search in `turn_over`. A step with three
 #: reactant templates over a pool of twenty species is 8000 orderings, and
@@ -219,7 +219,8 @@ def turn_over(templates: list[ReactionTemplate],
     if not templates:
         raise ValueError("a cycle needs at least one step")
 
-    counts = Counter(pool) if isinstance(pool, dict) else Counter(pool)
+    # Counter takes a mapping or an iterable, so either form of `pool` works.
+    counts = Counter(pool)
     if any(n < 0 for n in counts.values()):
         raise ValueError("pool counts must not be negative")
     initial = {s: n for s, n in sorted(counts.items()) if n > 0}

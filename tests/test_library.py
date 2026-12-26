@@ -12,8 +12,12 @@ pytest.importorskip("rdkit")
 
 from chemtrans import ChemTransEngine, ReactionTemplate, explore
 from chemtrans.library import (
-    KNOWN_REACTIONS, KnownReaction, default_engine, known_molecules,
-    reactions_for, standard_templates,
+    KNOWN_REACTIONS,
+    KnownReaction,
+    default_engine,
+    known_molecules,
+    reactions_for,
+    standard_templates,
 )
 
 

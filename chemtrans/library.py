@@ -33,11 +33,10 @@ added it, not that it is impossible.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .engine import ChemTransEngine
 from .models import ReactionTemplate
-
 
 FISCHER_ESTERIFICATION = ReactionTemplate(
     name="fischer_esterification",
@@ -345,3 +344,158 @@ def known_molecules() -> list[str]:
 def reactions_for(template_name: str) -> list[KnownReaction]:
     """The recorded reactions of one template."""
     return [r for r in KNOWN_REACTIONS if r.template_name == template_name]
+
+
+# ==========================================================================
+# Decoys: the templates curated to be WRONG
+# ==========================================================================
+#
+# The engine's defences -- sanitization, charge conservation, atom
+# accounting -- are exercised all over the suite by reactions that PASS
+# them. That shows they do not reject good chemistry. It does not show they
+# reject bad chemistry, and a validator never seen failing is not known to
+# work.
+#
+# So the known-wrong templates are registered here, each with the check that
+# catches it and the input that exposes it, and `tests/test_decoys.py`
+# asserts every one is still caught. Three of them were defined twice in
+# different test files before this registry existed, with the same SMARTS
+# and different names.
+#
+# A decoy is NOT shipped: `_STANDARD` and `DECOYS` are disjoint, which
+# `tests/test_decoys.py` checks. `decoy_templates()` is for tests and for a
+# curator who wants to see what a broken template looks like.
+
+
+@dataclass(frozen=True)
+class Decoy:
+    """One deliberately wrong template, and what rejects it.
+
+    `caught_by` is the key in `ValidationReport.checks` that comes back
+    False. A decoy whose check starts passing is either fixed chemistry
+    recorded as broken, or a validator that has stopped working; both are
+    failures and the test suite reports them as such.
+    """
+    template: ReactionTemplate
+    caught_by: str
+    counterexample: str
+
+    @property
+    def name(self) -> str:
+        return self.template.name
+
+    def build(self) -> ReactionTemplate:
+        """A fresh template, for the same reason `standard_templates` does."""
+        return replace(self.template)
+
+
+#: Every known-wrong template, kept out of the shipped library.
+DECOYS: tuple[Decoy, ...] = (
+    Decoy(
+        ReactionTemplate(
+            name="ketone_reduction_implicit_hydride",
+            reaction_smarts="[C:1][C:2](=[O:3])[C:4]>>[C:1][CH1:2]([OH:3])[C:4]",
+            reaction_class="reduction",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the hydride source is implicit, so the "
+                  "product's two hydrogens have no origin.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="CC(C)=O alone gives CC(C)O: atom_delta {'H': 2}, two "
+                       "hydrogens from nowhere. KETONE_REDUCTION ships "
+                       "instead, with the reductant written out.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="reduction_without_a_reductant",
+            reaction_smarts="[C:1][C:2](=[O:3])[C:4]>>[C:1][CH1:2]([OH:3])[C:4]",
+            reaction_class="reduction",
+            evidence="hypothesis",
+            confidence=0.3,
+            notes="The same defect as ketone_reduction_implicit_hydride, "
+                  "under the name tests/test_discovery.py gave it.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="CC(C)=O alone gives CC(C)O: atom_delta {'H': 2}, so "
+                       "explore(require_valid=True) returns nothing at all.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="anode_half_reaction_missing_electrons",
+            # Should be 2 H2O -> O2 + 4 H+ + 4 e-
+            reaction_smarts="[OH2:1].[OH2:2]>>[O+0:1]=[O+0:2].[H+].[H+].[H+].[H+]",
+            reaction_class="oxidation",
+            evidence="hypothesis",
+            confidence=0.1,
+            notes="Not usable: the four electrons cannot be written.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="Two waters give O2 and four protons: net charge +4 "
+                       "against an expected 0, which is exactly the four "
+                       "electrons that could not be written. Every species "
+                       "sanitizes, so nothing else would catch it.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="cathode_half_reaction_missing_electrons",
+            # Should be 2 H2O + 2 e- -> H2 + 2 OH-
+            reaction_smarts="[OH2:1].[OH2:2]>>[H][H].[OH-:1].[OH-:2]",
+            reaction_class="reduction",
+            evidence="hypothesis",
+            confidence=0.1,
+            notes="Not usable: the two electrons cannot be written.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="Two waters give H2 and two hydroxides: net charge -2 "
+                       "against an expected 0, the two electrons the "
+                       "half-reaction consumes.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="nitrogenase_missing_electrons",
+            reaction_smarts="[N:1]#[N:2].[H+:3].[H+:4].[H+:5].[H+:6].[H+:7]"
+                            ".[H+:8].[H+:9].[H+:10]"
+                            ">>[N+0:1]([H+0:3])([H+0:4])[H+0:5]"
+                            ".[N+0:2]([H+0:6])([H+0:7])[H+0:8].[H+0:9][H+0:10]",
+            reaction_class="reduction",
+            evidence="literature",
+            confidence=0.6,
+            notes="Not usable: the eight electrons cannot be written.",
+        ),
+        caught_by="charge_conserved",
+        counterexample="N#N with eight protons gives 2 NH3 and H2 at net "
+                       "charge 0 where +8 was supplied: the right atoms, and "
+                       "an imbalance of exactly the eight electrons.",
+    ),
+)
+
+
+def decoy_templates() -> list[ReactionTemplate]:
+    """A fresh list of the known-wrong templates."""
+    return [d.build() for d in DECOYS]
+
+
+def decoy(name: str) -> Decoy:
+    """One decoy by name."""
+    for entry in DECOYS:
+        if entry.name == name:
+            return entry
+    raise KeyError(f"No decoy named {name!r}. "
+                   f"Known: {', '.join(d.name for d in DECOYS)}")
+
+
+def template(name: str) -> ReactionTemplate:
+    """One template by name, shipped or decoy.
+
+    Decoys are reachable by name because that is how they get tested; they
+    are never in `standard_templates()`.
+    """
+    for candidate in _STANDARD:
+        if candidate.name == name:
+            return replace(candidate)
+    for entry in DECOYS:
+        if entry.name == name:
+            return entry.build()
+    raise KeyError(f"No template named {name!r}. "
+                   f"Known: {', '.join(t.name for t in _STANDARD)}")

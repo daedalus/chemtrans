@@ -1,14 +1,21 @@
 from __future__ import annotations
 
 from collections import deque
-from itertools import product
-from .chemistry import (
-    atom_inventory, execute_reaction, parse_molecule, validate_molecules,
-)
 from dataclasses import replace
+from itertools import product
 
+from .chemistry import (
+    atom_inventory,
+    execute_reaction,
+    parse_molecule,
+    validate_molecules,
+)
 from .models import (
-    Molecule, ReactionTemplate, ProductPrediction, SynthesisRoute, ReactionStep,
+    Molecule,
+    ProductPrediction,
+    ReactionStep,
+    ReactionTemplate,
+    SynthesisRoute,
     TemplateFailure,
 )
 
@@ -38,6 +45,7 @@ class ChemTransEngine:
         # Validate SMARTS at registration, not halfway through a search.
         try:
             from rdkit.Chem import rdChemReactions
+
             from .chemistry import require_rdkit
             require_rdkit()
             rxn = rdChemReactions.ReactionFromSmarts(template.reaction_smarts)

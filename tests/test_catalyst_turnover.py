@@ -15,7 +15,10 @@ import pytest
 pytest.importorskip("rdkit")
 
 from chemtrans.catalysis import (
-    CycleStep, analyze_cycle, turn_over, turnover_number,
+    CycleStep,
+    analyze_cycle,
+    turn_over,
+    turnover_number,
 )
 from chemtrans.models import ReactionTemplate
 

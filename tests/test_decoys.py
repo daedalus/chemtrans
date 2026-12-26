@@ -1,0 +1,143 @@
+"""The templates curated to be wrong, and the checks that catch them.
+
+The rest of this suite exercises the validators with reactions that *pass*
+them, which shows they do not reject good chemistry. It does not show they
+reject bad chemistry, and a validator never seen failing is not known to
+work.
+
+`library.DECOYS` is the registry of known-wrong templates: each carries the
+check that rejects it and the input that exposes it. This file holds two
+rules together:
+
+  - every decoy in the registry is exercised here, and must still be caught
+    by the check it names;
+  - every decoy case runs a curated control through the same check and
+    asserts the control passes. A check that fails everything discriminates
+    nothing.
+"""
+import pytest
+
+pytest.importorskip("rdkit")
+
+from chemtrans import ChemTransEngine, explore, library
+from chemtrans.library import DECOYS, Decoy
+
+N2 = "N#N"
+PROTON = "[H+]"
+WATER = "O"
+ACETONE = "CC(C)=O"
+
+#: The input each decoy is caught on, as its `counterexample` describes.
+TRIGGERS = {
+    "ketone_reduction_implicit_hydride": [ACETONE],
+    "reduction_without_a_reductant": [ACETONE],
+    "anode_half_reaction_missing_electrons": [WATER, WATER],
+    "cathode_half_reaction_missing_electrons": [WATER, WATER],
+    "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,
+}
+
+
+def validation_of(template, reactants):
+    """What the validators say about one template's first product set."""
+    predictions = ChemTransEngine([template]).predict(reactants, top_k=1)
+    assert predictions, f"{template.name} matched nothing on {reactants}"
+    return predictions[0].validation
+
+
+# --------------------------------------------------------------------------
+# Every decoy is still caught, by the check it names
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("entry", DECOYS, ids=[d.name for d in DECOYS])
+def test_every_decoy_is_still_caught(entry: Decoy):
+    """A decoy whose check starts passing is either chemistry that was fixed
+    and left recorded as broken, or a validator that has stopped working.
+    Both are failures.
+    """
+    report = validation_of(entry.build(), TRIGGERS[entry.name])
+
+    assert report.checks[entry.caught_by] is False
+    assert not report.valid
+    # Sanitization is not what catches any of these: every species they
+    # produce is a perfectly well-formed molecule.
+    assert report.checks["rdkit_parse_and_sanitize"] is True
+
+
+@pytest.mark.parametrize("entry", DECOYS, ids=[d.name for d in DECOYS])
+def test_every_decoy_is_covered_and_documented(entry: Decoy):
+    """A decoy with no trigger recorded here would be a wrong template
+    sitting in the package untested, and one with no counterexample is a
+    trap for the next reader: it looks like curated chemistry."""
+    assert entry.name in TRIGGERS
+    assert len(entry.counterexample) > 40
+    assert entry.caught_by in {"charge_conserved", "no_atoms_created",
+                               "rdkit_parse_and_sanitize"}
+
+
+def test_decoys_are_not_shipped():
+    """`standard_templates()` must never hand a caller a template the
+    library knows is wrong."""
+    shipped = {t.name for t in library.standard_templates()}
+    assert not shipped & {d.name for d in DECOYS}
+
+
+def test_decoys_are_fresh_objects():
+    """ReactionTemplate is mutable; a shared instance would let one test's
+    edit reach another's engine."""
+    first, second = library.decoy_templates(), library.decoy_templates()
+    first[0].confidence = 0.99
+    assert second[0].confidence != 0.99
+
+
+def test_an_unknown_decoy_says_what_is_known():
+    with pytest.raises(KeyError) as caught:
+        library.decoy("no_such_decoy")
+    assert "nitrogenase_missing_electrons" in str(caught.value)
+
+
+# --------------------------------------------------------------------------
+# The controls: the same checks must accept the sound versions
+# --------------------------------------------------------------------------
+
+def test_the_charge_check_passes_its_control():
+    """Overall water electrolysis has nothing missing, and the charge check
+    accepts it. Without this, the charge cases above are satisfied by a
+    check that rejects everything."""
+    electrolysis = library.template("fischer_esterification")
+    electrolysis.name = "water_electrolysis"
+    electrolysis.reaction_smarts = "[OH2:1].[OH2:2]>>[O+0:1]=[O+0:2].[H][H].[H][H]"
+    electrolysis.reversible = False
+    electrolysis.reverse_smarts = None
+
+    report = validation_of(electrolysis, [WATER, WATER])
+
+    assert report.checks["charge_conserved"] is True
+    assert report.net_charge == 0
+    assert report.valid
+
+
+def test_the_mass_balance_check_passes_its_control():
+    """`ketone_reduction` is the sound version of two of the decoys above:
+    the same reduction with the hydrogen source written out. The check that
+    rejects them accepts it."""
+    report = validation_of(library.template("ketone_reduction"),
+                           [ACETONE, "[H][H]"])
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {}
+    assert report.valid
+
+
+def test_discovery_filters_a_decoy_out_but_can_still_show_it():
+    """The filter `explore` applies by default is the same check, so a
+    broken template contributes nothing to a discovery run -- while
+    `require_valid=False` still shows it, which is how a curator finds the
+    template instead of wondering why nothing came out.
+    """
+    engine = ChemTransEngine([library.template("reduction_without_a_reductant")])
+
+    assert explore(engine, [ACETONE], max_reactants=1) == []
+
+    unfiltered = explore(engine, [ACETONE], max_reactants=1, require_valid=False)
+    assert unfiltered
+    assert unfiltered[0].validation.atom_delta == {"H": 2}

@@ -1,0 +1,8 @@
+chemtrans/chelation.py: Incompatible types in assignment (expression has type "None", variable has type Module)  [assignment]
+chemtrans/chemistry.py: Incompatible types in assignment (expression has type "None", variable has type Module)  [assignment]
+chemtrans/chemistry.py: Need type annotation for "total"  [var-annotated]
+chemtrans/discovery.py: All conditional function variants must have identical signatures  [misc]
+chemtrans/engine.py: Need type annotation for "queue"  [var-annotated]
+chemtrans/engine.py: Need type annotation for "unique" (hint: "unique: dict[<type>, <type>] = ...")  [var-annotated]
+chemtrans/oxidation.py: Incompatible types in assignment (expression has type "None", variable has type Module)  [assignment]
+chemtrans/resonance.py: Incompatible types in assignment (expression has type "None", variable has type Module)  [assignment]

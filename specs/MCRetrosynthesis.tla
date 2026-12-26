@@ -46,6 +46,25 @@ MCReverse ==
       [rev |-> "t_wide",   consumes |-> <<m1, m2, m3, m4>>,
                            precursors |-> <<m3>>] }
 
+(***************************************************************************)
+(* Routes every behaviour must record.  Each is within MaxSteps and the     *)
+(* node budget, and each is lost by at least one of the decoys:             *)
+(*                                                                          *)
+(*   <<t_chain, t_finish>>   m1 -> m2 -> m3, the plain two-step route       *)
+(*   <<t_dup, t_pair>>       m1 -> m2 + m2 -> m3, which only survives if    *)
+(*                           the visited key keeps duplicates               *)
+(*   <<t_dup, t_finish, t_finish>>  the same disconnection resolved one     *)
+(*                           fragment at a time, finishing exactly at       *)
+(*                           MaxSteps = 3                                   *)
+(***************************************************************************)
+MCExpected ==
+    { <<"t_chain", "t_finish">>,
+      <<"t_dup", "t_pair">>,
+      <<"t_dup", "t_finish", "t_finish">> }
+
+CONSTANTS KeyDropsDuplicates, KeyDropsDepth, DepthBeforeComplete,
+          CompleteOnFirstOnly, DepthNotIncremented
+
 VARIABLES queue, routes, visited, nodes
 
 INSTANCE Retrosynthesis WITH
@@ -57,6 +76,7 @@ INSTANCE Retrosynthesis WITH
     MaxArity    <- 3,
     MaxNodes    <- 40,
     TopK        <- 2,
-    MaxFrontier <- 4
+    MaxFrontier <- 4,
+    Expected    <- MCExpected
 
 =============================================================================

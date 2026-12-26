@@ -37,7 +37,6 @@ pytest.importorskip("rdkit")
 from chemtrans import ChemTransEngine, ReactionTemplate
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
-
 # --------------------------------------------------------------------------
 # Representation
 # --------------------------------------------------------------------------

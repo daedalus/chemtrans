@@ -18,7 +18,10 @@ pytest.importorskip("rdkit")
 from chemtrans import ChemTransEngine, ReactionTemplate, explore
 from chemtrans.chemistry import parse_molecule
 from chemtrans.resonance import (
-    canonical_resonance, resonance_forms, same_resonance_system, unify,
+    canonical_resonance,
+    resonance_forms,
+    same_resonance_system,
+    unify,
 )
 
 

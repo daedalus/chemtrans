@@ -26,9 +26,10 @@ the form "is there anything here?".
 """
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import product as _tuples
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 from .chemistry import parse_molecule
 from .models import Molecule, ValidationReport

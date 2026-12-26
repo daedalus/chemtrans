@@ -31,7 +31,6 @@ pytest.importorskip("rdkit")
 from chemtrans import ChemTransEngine, ReactionTemplate
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
-
 CO = "[C-]#[O+]"
 H2 = "[H][H]"
 

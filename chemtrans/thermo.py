@@ -33,8 +33,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from .models import Kinetics, ThermodynamicsReport
 from .chemistry import parse_molecule, require_rdkit
+from .models import Kinetics, ThermodynamicsReport
 
 #: Gas constant, J/(mol K).
 GAS_CONSTANT = 8.314462618

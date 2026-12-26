@@ -1,0 +1,35 @@
+repos:
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  rev: v0.9.6  # keep in step with CI: the hook and the lint job must agree
+  hooks:
+  - id: ruff
+    args: [--fix]
+
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v5.0.0
+  hooks:
+  - id: trailing-whitespace
+    exclude: ^specs/
+  - id: end-of-file-fixer
+    exclude: ^specs/
+  - id: check-yaml
+  - id: check-toml
+  - id: check-merge-conflict
+  - id: debug-statements
+
+- repo: local
+  hooks:
+  # Identity-based ratchets: a new finding fails, existing debt passes. See
+  # tools/lint_ratchet.sh.
+  - id: mypy-ratchet
+    name: mypy (ratcheted)
+    entry: tools/lint_ratchet.sh mypy
+    language: system
+    pass_filenames: false
+    files: ^(chemtrans|tools)/.*\.py$
+  - id: lizard-ratchet
+    name: lizard --CCN=15 (ratcheted)
+    entry: tools/lint_ratchet.sh lizard
+    language: system
+    pass_filenames: false
+    files: ^(chemtrans|tools)/.*\.py$
