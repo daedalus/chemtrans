@@ -205,6 +205,39 @@ ACID_BASE_NEUTRALIZATION = ReactionTemplate(
     notes="The water oxygen needs +0 explicitly, or it stays hydroxide.",
 )
 
+ENOLATE_FORMATION = ReactionTemplate(
+    name="enolate_formation",
+    # Only the methyl ketone's alpha carbon: which of several alpha
+    # positions deprotonates, and the equilibrium that decides whether any
+    # of it does, are not represented.
+    reaction_smarts="[CH3:1][C:2](=[O:3])[C:4].[OH-:5]"
+                    ">>[CH2-:1][C:2](=[O:3])[C:4].[OH2+0:5]",
+    reaction_class="deprotonation",
+    evidence="literature",
+    confidence=0.5,
+    notes="The enolate is written as the carbanion; the alkoxide form is "
+          "the same species, which is what `resonance.unify` is for. "
+          "Thermodynamic vs kinetic control is absent.",
+)
+
+ALDOSE_KETOSE_ISOMERIZATION = ReactionTemplate(
+    name="aldose_ketose_isomerization",
+    # The alpha carbon must be [CH0:3] in the PRODUCT: it becomes a
+    # carbonyl, and without that it keeps its implicit hydrogen and goes
+    # five-valent. [OH1:2] for the same reason, or the new alcohol oxygen
+    # comes out a radical.
+    reaction_smarts="[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]"
+                    ">>[CH2:1]([OH1:2])[CH0:3](=[OH0:4])[#6:5]",
+    reaction_class="isomerization",
+    evidence="literature",
+    confidence=0.4,
+    notes="Glucose isomerase, as the graph edit alone. The enediol "
+          "intermediate, the metal centre and the equilibrium position "
+          "(roughly 50:50 at process temperature) are not represented, and "
+          "the template says nothing about which anomer or open form is "
+          "present to react.",
+)
+
 
 #: Every template this library ships, in a stable order.
 _STANDARD: tuple[ReactionTemplate, ...] = (
@@ -225,6 +258,8 @@ _STANDARD: tuple[ReactionTemplate, ...] = (
     SN2_CYANIDE,
     SAPONIFICATION,
     ACID_BASE_NEUTRALIZATION,
+    ENOLATE_FORMATION,
+    ALDOSE_KETOSE_ISOMERIZATION,
 )
 
 
@@ -304,6 +339,19 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("CC(=O)[O-]", "CCO"), "ethyl acetate + hydroxide"),
     KnownReaction("acid_base_neutralization", ("CC(=O)O", "[OH-]"),
                   ("CC(=O)[O-]", "O"), "acetic acid + hydroxide"),
+    KnownReaction("enolate_formation", ("CC(C)=O", "[OH-]"),
+                  ("O", "[CH2-]C(C)=O"),
+                  "acetone + hydroxide -> acetone enolate. Recorded in the "
+                  "carbanion form; the alkoxide drawing C=C(C)[O-] is the "
+                  "same anion and `explore(unify_resonance=True)` is what "
+                  "recognises it as this entry."),
+    KnownReaction("aldose_ketose_isomerization",
+                  ("OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O",),
+                  ("O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO",),
+                  "D-glucose -> D-fructose, the open-chain forms. The sound "
+                  "version of the glucose_isomerase_attempt decoy: same "
+                  "disconnection, with the alpha carbon's hydrogen "
+                  "accounted for."),
 
     # --- found by running explore() over a shelf of common reagents
     KnownReaction("fischer_esterification", ("CC(=O)O", "CC(=O)O"),
@@ -864,10 +912,10 @@ def all_templates() -> list[ReactionTemplate]:
 # work.
 #
 # So the known-wrong templates are registered here, each with the check that
-# catches it and the input that exposes it, and `tests/test_decoys.py`
-# asserts every one is still caught. Three of them were defined twice in
-# different test files before this registry existed, with the same SMARTS
-# and different names.
+# catches it, the input that exposes it, and the stage it fails at --
+# validation, or sanitization before validation ever runs. Three of them
+# were defined twice in different test files before this registry existed,
+# with the same SMARTS and different names.
 #
 # A decoy is NOT shipped: `_STANDARD` and `DECOYS` are disjoint, which
 # `tests/test_decoys.py` checks. `decoy_templates()` is for tests and for a
@@ -882,10 +930,18 @@ class Decoy:
     False. A decoy whose check starts passing is either fixed chemistry
     recorded as broken, or a validator that has stopped working; both are
     failures and the test suite reports them as such.
+
+    `stage` says where the defect surfaces, and the two cases need asking
+    about differently. A decoy caught at `validation` produces a product
+    set, so `predict` returns a prediction whose report names the failed
+    check. One caught at `product_sanitization` never gets that far: RDKit
+    refuses the product, `predict` returns nothing at all, and only
+    `diagnose` distinguishes that from a template which matched nothing.
     """
     template: ReactionTemplate
     caught_by: str
     counterexample: str
+    stage: str = "validation"
 
     @property
     def name(self) -> str:
@@ -974,6 +1030,30 @@ DECOYS: tuple[Decoy, ...] = (
         counterexample="N#N with eight protons gives 2 NH3 and H2 at net "
                        "charge 0 where +8 was supplied: the right atoms, and "
                        "an imbalance of exactly the eight electrons.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="glucose_isomerase_attempt",
+            # Aldose -> ketose. [CH:3] keeps the stereocentre's implicit
+            # hydrogen while [C:3](=[OH0:4]) makes it a carbonyl, so the
+            # carbon ends up with five bonds.
+            reaction_smarts="[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]"
+                            ">>[CH2:1]([OH0:2])[C:3](=[OH0:4])[#6:5]",
+            reaction_class="isomerization",
+            evidence="computational",
+            confidence=0.3,
+            notes="Not usable: the product carbon is five-valent. "
+                  "ALDOSE_KETOSE_ISOMERIZATION ships instead, with "
+                  "[CH0:3] in the product.",
+        ),
+        caught_by="rdkit_parse_and_sanitize",
+        counterexample="Glucose OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O "
+                       "matches and the product cannot be sanitized: "
+                       "AtomValenceException on the carbonyl carbon that "
+                       "kept its hydrogen. The only decoy here that fails "
+                       "before validation runs, so `predict` returns "
+                       "nothing and `diagnose` is what shows it.",
+        stage="product_sanitization",
     ),
 )
 

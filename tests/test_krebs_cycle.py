@@ -40,6 +40,8 @@ import pytest
 
 pytest.importorskip("rdkit")
 
+from dataclasses import replace
+
 from rdkit import Chem
 
 from chemtrans import ChemTransEngine, ReactionTemplate, template
@@ -199,11 +201,11 @@ def test_the_search_terminates_on_a_cyclic_template_set():
         reaction_smarts="[CH2:1][CH2:2]>>[CH:1]=[CH:2]",
         reverse_smarts="[CH:1]=[CH:2]>>[CH2:1][CH2:2]",
         evidence="literature", confidence=0.6)
-    fumarase = ReactionTemplate(
-        name="fumarase", reversible=True,
-        reaction_smarts="[C:1]=[C:2].[OH2:3]>>[C:1]([O:3])[C:2]",
-        reverse_smarts="[C:1]([OH:3])[C:2]>>[C:1]=[C:2].[OH2:3]",
-        evidence="literature", confidence=0.6)
+    # The shipped hydration, made reversible here: the dehydration it needs
+    # for the cycle is not part of the template the library ships.
+    fumarase = replace(
+        template("fumarase"), reversible=True,
+        reverse_smarts="[C:1]([OH:3])[C:2]>>[C:1]=[C:2].[OH2:3]")
     routes = ChemTransEngine([sdh, fumarase]).synthesize(
         starting_materials=[SUCCINATE, WATER], target=MALATE, max_steps=4)
     assert routes
