@@ -2082,6 +2082,171 @@ PHOSPHORIBULOKINASE = ReactionTemplate(
 )
 
 
+# --- human_hormones: Three endocrine pathways, as far as each is one graph
+#     edit. Written for tests/test_human_hormones.py.
+
+# Cofactors are surrogates, as in krebs_cycle and photosynthesis: H2 stands in
+# for the two-electron reductant the enzyme actually uses (tetrahydrobiopterin,
+# ascorbate, NADPH), trimethylsulfonium for S-adenosylmethionine, and I2 for
+# the oxidized iodine thyroid peroxidase delivers. Each one keeps the
+# stoichiometry right and says nothing about the real cofactor.
+#
+# A stereocentre is written into the product where the step creates one and
+# the enzyme is specific about it -- (R) at the benzylic carbon, 17-beta,
+# 5-alpha. Those tags are a curator's claim about the enzyme, not something
+# the engine derives, and the templates that carry them will hand the same
+# configuration to any substrate that matches.
+#
+# What the family does not reach: nothing here is regulated, tissue-specific
+# or rate-limited, no template knows which hormone its substrate is meant to
+# become, and the pathways continue past where the single-edit rule stops
+# them. Aromatase is absent for that reason -- turning androgen into estrogen
+# is three oxidations and a C-C cleavage, not one edit -- so estradiol is
+# reached here only from estrone.
+
+TYROSINE_HYDROXYLASE = ReactionTemplate(
+    name="tyrosine_hydroxylase",
+    # Hydroxylation ortho to the phenol, which is where the catechol comes
+    # from; the regiochemistry is in the SMARTS, not derived. The displaced
+    # ring hydrogen ends up on the new oxygen, so both of H2's hydrogens are
+    # free to leave as water.
+    reaction_smarts="[OH:1][c:2][cH1:3].[O:4]=[O:5].[H:6][H:7]"
+                    ">>[OH:1][c:2][c:3][OH:4].[H:6][O:5][H:7]",
+    reaction_class="hydroxylation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "1.14.16.2", "cofactor": "tetrahydrobiopterin",
+                "metal": "Fe(II)"},
+    notes="L-tyrosine + O2 + BH4 -> L-DOPA + 4a-hydroxy-BH4, with H2 as the "
+          "pterin surrogate and the second oxygen leaving as water. Any "
+          "phenol with a free ortho position matches, so the template is not "
+          "specific to tyrosine. That this step paces the pathway in vivo is "
+          "not something the template or the engine can express.",
+)
+
+AROMATIC_AMINO_ACID_DECARBOXYLASE = ReactionTemplate(
+    name="aromatic_amino_acid_decarboxylase",
+    # The carboxyl's hydroxyl hydrogen is what the alpha carbon picks up, so
+    # the formula balances without a separate proton. [CH1:2] is the alpha
+    # carbon: glycine has two hydrogens there and does not match.
+    reaction_smarts="[NX3;H2:1][CH1:2][C:3](=[O:4])[OH:5]"
+                    ">>[N:1][CH2:2].[O:4]=[C:3]=[O:5]",
+    reaction_class="decarboxylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"ec_number": "4.1.1.28", "cofactor": "pyridoxal phosphate"},
+    notes="L-DOPA -> dopamine + CO2, and 5-hydroxytryptophan -> serotonin by "
+          "the same enzyme and the same edit. Every alpha-amino acid with one "
+          "hydrogen on the alpha carbon matches, aromatic or not. The alpha "
+          "carbon stops being a stereocentre, so the substrate's "
+          "configuration is not carried anywhere -- it is destroyed.",
+)
+
+DOPAMINE_BETA_HYDROXYLASE = ReactionTemplate(
+    name="dopamine_beta_hydroxylase",
+    # The benzylic carbon, two bonds from the amine, is the one that is
+    # hydroxylated. [C@H:3] writes the (R) configuration the enzyme gives;
+    # see the note.
+    reaction_smarts="[NX3;H2:1][CH2:2][CH2:3][c:4].[O:5]=[O:6].[H:7][H:8]"
+                    ">>[N:1][CH2:2][C@H:3]([OH:5])[c:4].[H:7][O:6][H:8]",
+    reaction_class="hydroxylation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "1.14.17.1", "cofactor": "ascorbate",
+                "metal": "Cu"},
+    notes="Dopamine + O2 + ascorbate -> (R)-norepinephrine + "
+          "dehydroascorbate + H2O, with H2 as the ascorbate surrogate. Any "
+          "2-arylethylamine matches -- tyramine gives octopamine, which is "
+          "real, and so does an arylethylamine the body never sees. The (R) "
+          "tag is asserted from the enzyme, not worked out from the "
+          "substrate, and it is applied to every match.",
+)
+
+PHENYLETHANOLAMINE_N_METHYLTRANSFERASE = ReactionTemplate(
+    name="phenylethanolamine_n_methyltransferase",
+    # A sulfonium is what SAM is, so the methyl transfer can be written with
+    # the charge balancing: the proton the amine loses goes to water rather
+    # than being left as a bare [H+], which would have no mapped origin.
+    reaction_smarts="[NX3;H2:1][CH2:2].[CH3:3][S+:4]([CH3:5])[CH3:6].[OH2:7]"
+                    ">>[N:1]([CH3:3])[CH2:2].[CH3:5][S+0:4][CH3:6].[OH3+:7]",
+    reaction_class="methylation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "2.1.1.28", "cofactor": "S-adenosylmethionine"},
+    notes="Norepinephrine + SAM -> epinephrine + SAH, with trimethylsulfonium "
+          "and dimethyl sulfide standing in for the two. The same graph edit "
+          "as n_methylation in the organic set, which writes iodomethane as "
+          "the donor instead; both ship, and neither knows which methyl "
+          "source a given setting has. Any primary amine matches.",
+)
+
+HYDROXYSTEROID_17BETA_DEHYDROGENASE = ReactionTemplate(
+    name="hydroxysteroid_17beta_dehydrogenase",
+    # [CX4] on both sides of the carbonyl is what keeps this off the A-ring
+    # 3-ketone of androstenedione, which is conjugated to the C4-C5 double
+    # bond. It does not keep it off a saturated 3-ketone: see the note.
+    reaction_smarts="[CX4;H2:1][CX3:2](=[O:3])[CX4:4].[H:5][H:6]"
+                    ">>[C:1][C@:2]([H:5])([O:3][H:6])[C:4]",
+    reaction_class="reduction",
+    reversible=True,
+    # The hydride source is not carried back: a disconnection names the bond
+    # that changes, not where the two hydrogens came from. Same choice as
+    # ketone_reduction. [CH0:2] is load-bearing -- writing the carbonyl as
+    # [C:2](=[O:3]) leaves the carbon its hydrogen and makes it five-valent,
+    # and the only symptom is a search that finds no route.
+    # It disconnects either epimer: a chirality query here matched the
+    # 17-alpha alcohol too, so the marker is left off rather than implying a
+    # selectivity it does not have.
+    reverse_smarts="[CX4:1][CH1:2]([OH:3])[CX4:4]"
+                   ">>[CX4:1][CH0:2](=[O:3])[CX4:4]",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "1.1.1.62", "cofactor": "NAD(P)H"},
+    notes="Androstenedione -> testosterone and estrone -> estradiol, the same "
+          "edit on the same D-ring ketone. Named for the oxidation direction, "
+          "which is the way several of these enzymes run in vivo; the reverse "
+          "SMARTS is that direction. The 17-beta tag is asserted from the "
+          "enzyme. Any ketone between two sp3 carbons matches, so on a "
+          "5-alpha-reduced steroid the 3-ketone matches as well and the "
+          "template cannot tell the two apart.",
+)
+
+STEROID_5ALPHA_REDUCTASE = ReactionTemplate(
+    name="steroid_5alpha_reductase",
+    # Conjugate reduction of the enone: the hydride goes to C5 and the proton
+    # to C4, leaving the 3-ketone alone. [C@@:1] writes 5-alpha.
+    reaction_smarts="[CX3:1]=[CH1:2][C:3]=[O:4].[H:5][H:6]"
+                    ">>[C@@:1]([H:5])[C:2]([H:6])[C:3]=[O:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "1.3.1.22", "cofactor": "NADPH"},
+    notes="Testosterone -> 5-alpha-dihydrotestosterone. The 5-beta enzyme "
+          "makes the other epimer from the same substrate and is not here. "
+          "Any enone matches, including ones with no C5 to be alpha or beta "
+          "about, and the tag is written into all of them.",
+)
+
+THYROID_PEROXIDASE_IODINATION = ReactionTemplate(
+    name="thyroid_peroxidase_iodination",
+    # Electrophilic substitution ortho to the phenol, as in the hydroxylase
+    # above. I2 is the surrogate; the enzyme delivers iodine oxidized by
+    # H2O2, not molecular iodine.
+    reaction_smarts="[OH:1][c:2][cH1:3].[I:4][I:5]>>[OH:1][c:2][c:3][I:4].[I:5]",
+    reaction_class="electrophilic_aromatic_substitution",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"ec_number": "1.11.1.8", "oxidant": "H2O2"},
+    notes="L-tyrosine -> 3-iodo-L-tyrosine, the first committed step toward "
+          "T4, with I2 standing in for the oxidized iodide and HI for what is "
+          "released. The substrate is really a tyrosine residue in "
+          "thyroglobulin, not the free amino acid. The coupling of two "
+          "iodotyrosines that follows is a radical reaction moving a whole "
+          "ring between residues, which is not one graph edit and is not "
+          "here, so this family reaches no thyroid hormone.",
+)
+
+
 # --- discovery: Templates the discovery tests need and the organic set lacks.
 #     Lifted from tests/test_discovery.py.
 
@@ -3786,6 +3951,15 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         RIBULOSE_PHOSPHATE_EPIMERASE,
         PHOSPHORIBULOKINASE,
     ),
+    "human_hormones": (
+        TYROSINE_HYDROXYLASE,
+        AROMATIC_AMINO_ACID_DECARBOXYLASE,
+        DOPAMINE_BETA_HYDROXYLASE,
+        PHENYLETHANOLAMINE_N_METHYLTRANSFERASE,
+        HYDROXYSTEROID_17BETA_DEHYDROGENASE,
+        STEROID_5ALPHA_REDUCTASE,
+        THYROID_PEROXIDASE_IODINATION,
+    ),
     "discovery": (
         DEHYDRATION,
     ),
@@ -4356,6 +4530,27 @@ DECOYS: tuple[Decoy, ...] = (
         "matches and gives a five-valent carbon: AtomValenceException. "
         "Without the marks it is accepted.",
         stage="product_sanitization",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="tyrosine_hydroxylase_without_oxygen",
+            # The hydroxylase written as if a phenol could grow a second
+            # hydroxyl on its own. Every oxygenase in human_hormones needs
+            # O2 written out as a reactant for the same reason.
+            reaction_smarts="[OH:1][c:2][cH1:3]>>[OH:1][c:2][c:3][OH]",
+            reaction_class="hydroxylation",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: the oxygen inserted has no source. "
+            "TYROSINE_HYDROXYLASE ships instead, with O2 and the pterin "
+            "surrogate written out.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="L-tyrosine N[C@@H](Cc1ccc(O)cc1)C(=O)O alone gives "
+        "L-DOPA: atom_delta {'O': 1}, one oxygen from nowhere. The product "
+        "is the right molecule and sanitizes, which is what makes this worth "
+        "recording -- a hydroxylation reads as sound until the oxygen is "
+        "counted.",
     ),
 )
 

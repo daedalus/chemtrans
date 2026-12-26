@@ -44,6 +44,7 @@ HEXANE = "CCCCCC"
 GLUCOPYRANOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
 XYLOSE = "OC[C@@H](O)[C@H](O)[C@@H](O)C=O"
 LIGNIN_DIMER = "COc1cc([C@H](O)[C@@H](CO)Oc2ccccc2OC)ccc1O"
+TYROSINE = "N[C@@H](Cc1ccc(O)cc1)C(=O)O"
 SILVER_AND_NITRIC_ACID = ["[Ag]", "O=[N+]([O-])[O-]", PROTON, PROTON]
 
 #: The input each decoy is caught on, as its `counterexample` describes.
@@ -69,6 +70,7 @@ TRIGGERS = {
     "pyranose_opening_in_two_fragments": [GLUCOPYRANOSE],
     "furan_closure_aromatic_carbons": [XYLOSE],
     "lignin_ketone_implicit_hydrogen": [LIGNIN_DIMER],
+    "tyrosine_hydroxylase_without_oxygen": [TYROSINE],
 }
 
 VALIDATION_DECOYS = [d for d in DECOYS if d.stage == "validation"]
@@ -145,7 +147,8 @@ def test_the_readme_counts_the_decoys_it_claims():
     words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
              12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
              16: "sixteen", 17: "seventeen", 18: "eighteen",
-             19: "nineteen", 20: "twenty", 21: "twenty-one"}
+             19: "nineteen", 20: "twenty", 21: "twenty-one",
+             22: "twenty-two", 23: "twenty-three", 24: "twenty-four"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)

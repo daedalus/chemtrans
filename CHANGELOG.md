@@ -50,6 +50,21 @@ Notable changes, newest first. Dates are UTC.
   macrocycle larger than the cap would be missed.
 ### Chemistry
 
+- **A `human_hormones` family**, seven templates over three endocrine
+  pathways, each carried as far as it is one graph edit. The catecholamine
+  pathway is complete -- tyrosine hydroxylase, the aromatic amino acid
+  decarboxylase, dopamine beta-hydroxylase and the N-methyltransferase take
+  tyrosine to adrenaline. 17beta-HSD reduces the D-ring ketone of
+  androstenedione and of estrone, so one template makes testosterone and
+  estradiol and also runs backwards; 5alpha-reductase gives DHT; thyroid
+  peroxidase iodinates a tyrosine. Three of them write a stereocentre they
+  create -- (R), 17-beta, 5-alpha -- which is the opposite choice from
+  `fumarase`, and the tests show each tag being applied to substrates the
+  enzyme never sees. Aromatase and the iodotyrosine coupling are absent
+  because neither is one edit, so no androgen becomes an estrogen and the
+  family reaches no thyroid hormone. Reference structures came from Wikidata
+  and every product is confirmed against RDKit. One new decoy: the
+  hydroxylase with its O2 left out, caught by `no_atoms_created`.
 - **Twelve more organic templates** in `standard_templates()`, taking it
   from 21 to 33: Wittig olefination, conjugate addition, epoxidation, alkyne
   semihydrogenation, amide and nitrile hydrolysis, aldehyde oxidation,
