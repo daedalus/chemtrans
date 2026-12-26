@@ -381,8 +381,12 @@ NITRILE_HYDROLYSIS = ReactionTemplate(
 FRIEDEL_CRAFTS_ALKYLATION = ReactionTemplate(
     name="friedel_crafts_alkylation",
     # Unlike the acylation above, the halide is mapped and leaves as HX, so
-    # the equation balances on every atom.
-    reaction_smarts="[cH:1].[C:2][Cl:3]>>[c:1][C:2].[Cl:3]",
+    # the equation balances on every atom. The electrophile is written as
+    # what it is not -- a carbonyl carbon -- because an acyl chloride or a
+    # chloroformate is an aliphatic carbon on a chlorine too, and acylating
+    # under this name is the acylation's result with the wrong mechanism on
+    # it.
+    reaction_smarts="[cH:1].[C;!$([CX3]=[OX1]):2][Cl:3]>>[c:1][C:2].[Cl:3]",
     reaction_class="electrophilic_aromatic_substitution",
     evidence="literature",
     confidence=0.4,

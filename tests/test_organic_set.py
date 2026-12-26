@@ -96,6 +96,29 @@ def test_regression_the_aldehyde_oxidation_does_not_fire_on_formic_acid():
     assert products_of("aldehyde_oxidation", ["CC=O", "O"]) == [["CC(=O)O"]]
 
 
+def test_regression_the_alkylation_does_not_fire_on_acyl_chlorides():
+    """`[C:2][Cl:3]` asked only for an aliphatic carbon on a chlorine, which
+    an acyl chloride's carbonyl carbon is. So the alkylation fired on benzene
+    with acetyl chloride and returned acetophenone -- the acylation's
+    product, under the alkylation's name and its lower confidence, and
+    `explore` reported both. The electrophile now excludes a carbonyl carbon.
+
+    The control is in the same test: alkyl chlorides still alkylate, and the
+    acylation, which is where an acyl chloride belongs, still fires.
+    """
+    assert products_of("friedel_crafts_alkylation",
+                       ["c1ccccc1", "CC(=O)Cl"]) == []
+    assert products_of("friedel_crafts_alkylation",
+                       ["c1ccccc1", "ClC(=O)OC"]) == []
+
+    assert products_of("friedel_crafts_alkylation",
+                       ["c1ccccc1", "CCl"]) == [["Cc1ccccc1", "Cl"]]
+    assert products_of("friedel_crafts_alkylation",
+                       ["c1ccccc1", "CC(Cl)C"]) == [["CC(C)c1ccccc1", "Cl"]]
+    assert products_of("friedel_crafts_acylation",
+                       ["c1ccccc1", "CC(=O)Cl"]) == [["CC(=O)c1ccccc1"]]
+
+
 def test_aromatic_substitution_offers_every_free_position():
     """No directing effects anywhere in the library: on toluene, bromination
     returns several distinct product sets and the engine has no basis for

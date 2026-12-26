@@ -103,6 +103,15 @@ Notable changes, newest first. Dates are UTC.
   carboxyl included, so the aldol gave a geminal diol that `explore`
   reported as a discovery; the carbonyl patterns now exclude acid, ester and
   amide carbons.
+- **`halide_templates_skip_acyl_halides`**, a seventh regression mutator, for
+  the same shape one reactant class over. `friedel_crafts_alkylation`'s
+  electrophile matched any `[C][Cl]`, an acyl chloride's and a
+  chloroformate's carbonyl carbon included, so benzene with acetyl chloride
+  returned acetophenone under the alkylation's name and its lower confidence
+  -- the acylation's own result, reported twice by `explore` with
+  contradictory atom accounting. The electrophile now excludes a carbonyl
+  carbon. No validator caught this: the products sanitize, the charge
+  balances and every atom is accounted for.
 - The optional RDKit import is taken from `chemistry.py` rather than
   repeated per module, which removes three entries from the mypy baseline.
 
