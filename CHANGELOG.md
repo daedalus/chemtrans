@@ -1,0 +1,42 @@
+# Changelog
+
+Notable changes, newest first. Dates are UTC.
+
+## Unreleased
+
+### Verification scaffolding
+
+- **TLA+ decoys.** `specs/Retrosynthesis.tla` carries five switches that each
+  inject one plausible defect in the search loop, and four `*_decoy.cfg` files
+  TLC must report violated: a `visited` key built from a set rather than a
+  sorted list, the depth bound tested before the completeness test,
+  completeness judged on the head of the frontier, and successors keeping
+  their parent's depth. CI fails on a decoy TLC accepts.
+- **`RoutesFound`.** A completeness property: named step sequences the
+  instance's rules put within the depth bound and the node budget must be
+  recorded in every behaviour. The first two decoys above are invisible to
+  the safety invariants, which a search that records nothing also satisfies.
+- **`MCRetrosynthesis_depthlesskey.cfg`.** Written as a fifth decoy and not
+  one: dropping the depth from the visited key breaks nothing under a FIFO
+  queue. It ships as a model cfg that fails if the queue discipline changes.
+- **`library.DECOYS`.** The five known-wrong templates, previously scattered
+  across test files (three defined twice, two sharing a SMARTS under
+  different names), now registered with the check that rejects each and the
+  input that exposes it. `tests/test_decoys.py` asserts every one is still
+  caught and runs the sound version through the same check first.
+- **`tools/fuzzkit`.** Seven metamorphic properties and four regression
+  mutators, with `tools/fuzz.py --replay mutator:seed` to rebuild any case.
+  `tests/test_metamorphic.py` pins a seeded slice for CI, including a
+  planted-defect control.
+- **`tools/lint_ratchet.sh`.** `mypy` and `lizard --CCN=15` adopted by
+  identity against `.github/*-baseline.txt`: new findings fail, existing debt
+  is listed and shrinks. `ruff.toml` lints the tree clean.
+- **`tools/spec_coverage.py`.** What is formally modelled and what is not,
+  with the gaps named. One module of eleven.
+- **`AGENTS.md`.** Hard rules and the add-a-reaction / change-the-search
+  workflows.
+- CI pins `actions/checkout` and `actions/setup-python` by digest, bounds
+  every job with a timeout, and adds lint, fuzz and decoy jobs.
+- Fixed in passing: `catalysis.analyze_cycle` had
+  `Counter(pool) if isinstance(pool, dict) else Counter(pool)`, with identical
+  branches.

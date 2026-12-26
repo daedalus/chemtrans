@@ -102,7 +102,54 @@ needs `pytest-timeout`, which is in the `dev` extra; plain `pytest -q` also
 works.
 
 CI runs the suite on Python 3.10, 3.11 and 3.12, plus the example script and
-the CLI, in `.github/workflows/tests.yml`.
+the CLI, a lint and type ratchet, a fuzz campaign, and the TLA+ models and
+their decoys, in `.github/workflows/tests.yml`.
+
+### Lint and type ratchets
+
+`ruff check .` must pass. `mypy` and `lizard --CCN=15` are ratcheted rather
+than clean: `tools/lint_ratchet.sh {mypy|lizard}` compares what they report
+against `.github/*-baseline.txt` by identity (file + message, line numbers
+stripped), so a new finding fails while the existing debt stays listed and
+shrinking. Fixing one means deleting its line from the baseline; nothing is
+ever added.
+
+Formatting is deliberately not enforced over the whole tree -- `ruff format`
+would rewrite every module -- so new code is written formatter-clean instead.
+
+### Fuzzing
+
+`tools/fuzz.py` runs metamorphic properties over random inputs. Chemistry has
+no reference implementation to compare against, so the properties are the ones
+with an answer that does not depend on chemistry: a route's steps must chain
+together, `explore` must not depend on the order its substrates arrived in, a
+canonical SMILES must re-parse to itself, `max_nodes` must bound work rather
+than results, two identical searches must agree, and a validation report must
+not contradict itself. `tools/fuzzkit/regress.py` adds one mutator per past
+bug, regenerating its shape with fresh parameters.
+
+```bash
+python tools/fuzz.py --cases 200            # a campaign
+python tools/fuzz.py --replay route_connectivity:12345   # one saved case
+```
+
+A failure prints the mutator and the case seed; those two rebuild the case
+exactly. `tests/test_metamorphic.py` runs a fixed seeded slice on every
+commit, with a planted-defect control: an `explore` made to truncate quietly
+must be caught by the order-invariance property.
+
+### Decoy templates
+
+The validators are exercised throughout the suite by reactions that pass them,
+which shows they do not reject good chemistry. `library.DECOYS` is the other
+half: five templates curated to be **wrong**, each recorded with the check
+that rejects it and the input that exposes it -- three half-reactions whose
+electrons cannot be written, and two reductions with no reductant.
+`tests/test_decoys.py` asserts every one is still caught, and runs the sound
+version of the same reaction through the same check first. A decoy is never in
+`standard_templates()`.
+
+A validator never seen failing is not known to work.
 
 ## Known-reaction tests
 
@@ -900,6 +947,37 @@ curl -fsSLO https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tool
 cd specs && java -XX:+UseParallelGC -cp ../tla2tools.jar tlc2.TLC \
     -workers auto -cleanup MCRetrosynthesis
 ```
+
+One more property, `RoutesFound`, is a completeness check: named step
+sequences that the instance's rules put within the depth bound and the node
+budget must be recorded in *every* behaviour. Safety alone is a weak oracle
+here -- a search that records nothing at all satisfies every invariant above.
+
+### Decoys
+
+Each decoy cfg sets one switch in `Retrosynthesis.tla` that injects a
+plausible defect, and TLC must report the named property violated. CI fails on
+a decoy TLC accepts just as it fails on a model TLC rejects.
+
+| cfg | defect | violates |
+|---|---|---|
+| `MCRetrosynthesis_setkey_decoy` | `visited` keyed by the set of frontier SMILES, not the sorted list | `RoutesFound` |
+| `MCRetrosynthesis_depthfirst_decoy` | depth bound tested before the completeness test | `RoutesFound` |
+| `MCRetrosynthesis_firstonly_decoy` | completeness judged on the head of the frontier | `RouteComplete` |
+| `MCRetrosynthesis_flatdepth_decoy` | successors keep their parent's depth | `RouteDepthSound` |
+
+`MCRetrosynthesis_depthlesskey.cfg` is **not** a decoy though it was written as
+one: dropping the depth from the visited key breaks nothing, because the queue
+is FIFO and a frontier is therefore always first seen at the smallest depth
+that reaches it. It ships as a model cfg that must pass, and will start
+failing if the queue discipline ever changes.
+
+Two gaps are recorded at the end of `Retrosynthesis.tla` rather than papered
+over: the no-op guard has no decoy (removing it makes the state space exceed
+what TLC gets through on this instance, so its necessity is unknown, not
+established), and neither does the arity cap (raising it only adds routes).
+`python tools/spec_coverage.py` prints which modules are modelled at all --
+one of eleven, with the unmodelled gaps named.
 
 The model is a statement about the search loop, not about the chemistry. It
 cannot tell you that a route is chemically sound; it tells you the loop does
