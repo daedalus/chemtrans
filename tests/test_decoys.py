@@ -35,6 +35,8 @@ OZONE = "O=[O+][O-]"
 BUT_2_ENE = "CC=CC"
 LEAD_OXIDE = "O=[Pb]"
 CARBON_MONOXIDE = "[C-]#[O+]"
+CYCLOHEXANE = "C1CCCCC1"
+HEXANE = "CCCCCC"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -50,6 +52,7 @@ TRIGGERS = {
     "ozonolysis_charges_dropped": [BUT_2_ENE, OZONE],
     "lead_smelting_implicit_hydrogen": [LEAD_OXIDE, CARBON_MONOXIDE],
     "glucose_isomerase_attempt": [GLUCOSE],
+    "catalytic_cracking_ring_blind": [CYCLOHEXANE],
 }
 
 VALIDATION_DECOYS = [d for d in DECOYS if d.stage == "validation"]
@@ -246,6 +249,25 @@ def test_the_lead_smelting_control_passes_its_check():
     on_zinc = validation_of(library.template("lead_smelting_implicit_hydrogen"),
                             ["O=[Zn]", CARBON_MONOXIDE])
     assert on_zinc.valid
+
+
+def test_the_cracking_control_passes_its_check():
+    """`catalytic_cracking` is the same beta scission with ;!R on all three
+    carbons, so a ring never matches. Run on hexane it balances, and the
+    decoy run on hexane balances too: the defect is the ring, not the edit,
+    so a test on an acyclic feed would have missed it."""
+    cracking = validation_of(library.template("catalytic_cracking"), [HEXANE])
+    assert cracking.checks["no_atoms_created"] is True
+    assert cracking.atom_delta == {}
+    assert cracking.valid
+
+    on_a_chain = validation_of(
+        library.template("catalytic_cracking_ring_blind"), [HEXANE])
+    assert on_a_chain.valid
+
+    # And the sound template simply does not fire on the ring.
+    assert ChemTransEngine(
+        [library.template("catalytic_cracking")]).predict([CYCLOHEXANE]) == []
 
 
 def test_sanitization_passes_its_control():

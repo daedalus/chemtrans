@@ -27,6 +27,20 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`petrochemistry` family.** Thirteen templates, a refinery from crude
+  fractions to blendstock: steam cracking and paraffin dehydrogenation,
+  catalytic cracking and hydrocracking, the two reforming routes to
+  aromatics, isomerization and alkylation to octane-100 reference fuel,
+  olefin dimerization, MTBE both ways, hydrodesulfurization at both ends and
+  the Claus process. Reached by `library.group("petrochemistry")`, not in
+  `standard_templates()`. Six fire on one chain length only and the two
+  cracking templates fire at every internal position at once; neither is
+  selectivity, and `tests/test_petrochemistry.py` pins both.
+- **A thirteenth decoy.** `catalytic_cracking_ring_blind`: beta scission
+  without `;!R` matches a cycloalkane, where breaking one bond leaves a
+  single molecule, so cyclohexane comes back as 1-pentene plus butane and the
+  mass balance reports three carbons created. Sound on an acyclic feed, which
+  is why a test on hexane alone would not have found it.
 - **`photosynthesis` family.** Thirteen templates: water oxidation by a
   quinone, ATP synthase, RuBisCO's carboxylation and oxygenation, and the rest
   of the Calvin cycle. Three turns regenerate RuBP with its stereochemistry
