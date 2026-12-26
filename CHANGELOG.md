@@ -69,6 +69,18 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`hydrogen` family.** Fifteen templates for hydrogen made without a
+  reformer, carried, and spent: methane pyrolysis, sodium and aluminium in
+  water, the MgH2 store charged and discharged, calcium hydride and
+  borohydride hydrolysis, ammonia borane, the toluene and formic acid carriers
+  in both directions, hydrogen oxidation, direct reduction of hematite and the
+  Sabatier reaction. Reached by `library.group("hydrogen")`, not in
+  `standard_templates()`. The reforming routes are not repeated: they are in
+  `fertilizer`, `syngas`, `electrolysis` and `chlor_alkali`. What a cycle
+  costs, how much hydrogen a carrier holds and whether a store recharges are
+  not represented; `tests/test_hydrogen.py` covers the family, including the
+  H(-1)/H(0)/H(+1) bookkeeping that tells an oxidized hydride from a hydride
+  meeting a proton.
 - **Dilution refrigerator.** `chemtrans/dilution.py`: ideal cooling power, base
   temperature under a load, and how a 3He/4He mixture splits. Not a reaction,
   so no template. Losses are not represented.
