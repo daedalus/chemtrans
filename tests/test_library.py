@@ -99,6 +99,36 @@ def test_ammonia_is_an_amide_gap_closed_by_its_own_template():
     assert acetamides("primary_amide_formation", "CN") == set()
 
 
+def _products(name, reactants):
+    engine = ChemTransEngine([library.template(name)])
+    return {tuple(sorted(m.canonical_smiles for m in p.products))
+            for p in engine.predict(reactants, top_k=50)}
+
+
+def test_the_ammonia_and_ether_templates_take_what_they_name_and_no_more():
+    """Controls first, each template on the substrate it is for, so the
+    refusals below mean something. Then the substrates it must leave alone:
+    a carbonyl that is an acid, ester or acyl chloride, a substituted amine,
+    and a polyol (the breadth guard `_SIMPLE_CARBINOL` exists for)."""
+    assert _products("primary_imine_formation", ["CC=O", "N"]) \
+        == {("CC=N", "O")}
+    assert _products("alcohol_amination", ["CCO", "N"]) == {("CCN", "O")}
+    assert _products("dehydrative_etherification", ["CCO", "CCO"]) \
+        == {("CCOCC", "O")}
+    assert _products("hemiacetal_formation", ["CC=O", "CCO"]) \
+        == {("CCOC(C)O",)}
+
+    for acid_like in ("CC(=O)O", "CC(=O)OCC", "CC(=O)Cl", "CC(=O)[O-]"):
+        assert not _products("primary_imine_formation", [acid_like, "N"])
+        assert not _products("hemiacetal_formation", [acid_like, "CCO"])
+    assert not _products("primary_imine_formation", ["CC=O", "CN"])
+    assert not _products("alcohol_amination", ["CCO", "CN"])
+    glycerol = "OCC(O)CO"
+    assert not _products("alcohol_amination", [glycerol, "N"])
+    assert not _products("dehydrative_etherification", [glycerol, "CO"])
+    assert not _products("hemiacetal_formation", ["CC=O", glycerol])
+
+
 def test_n_methylation_does_not_touch_an_amide_nitrogen():
     """Control first: a primary amine is methylated. The amide nitrogen is
     excluded in the SMARTS, so acetamide does not fire -- selectivity by

@@ -26,24 +26,68 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 253 | 2026-12-26, `primary-amide` |
+| Templates shipped | 257 | 2026-12-26, `gap-three` |
 | Families (`library.groups()`) | 32 | 2026-12-26, `sugars` |
-| `default_engine()` (organic set) | 34 | 2026-12-26, `primary-amide` |
-| `KNOWN_REACTIONS` | 46 | 2026-12-26, `primary-amide` |
+| `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
+| `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
 | `DECOYS` | 26 — 19 validation, 3 sanitization, 3 scope, 1 connectivity | 2026-12-26, `sugars` |
 | Templates `synthesize` can expand | 28 — 15 reverse, 13 disconnection | 2026-12-26, `c8a77e4` |
 | Collision pairs found so far | 3, over 8 shelves | 2026-12-26, `c8a77e4` |
-| Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 14 findings, 6 templates | 2026-12-26, `f80365f` |
-| All templates, same shelf | 19 findings, 11 templates | 2026-12-26, `f80365f` |
+| Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 19 findings, 8 templates | 2026-12-26, `gap-three` |
+| All templates, same shelf | 24 findings, 13 templates | 2026-12-26, `gap-three` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
-| All templates over `O=C=O CCO CO CN O OCCO` | 23 findings, 10 templates | 2026-12-26, `f80365f` |
+| All templates over `O=C=O CCO CO CN O OCCO` | 26 findings, 11 templates | 2026-12-26, `gap-three` |
 | Template collisions on that CO2 shelf | 6, one pair | 2026-12-26, `f80365f` |
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
-| All templates over the sugar shelf | 89 findings, 13 templates, 1 collision | 2026-12-26, `sugars` |
-| Organic set over `CC(=O)O CCO CC=O N` | 8 findings, 5 templates, 0 novel against `known_molecules()` | 2026-12-26, `primary-amide` |
+| All templates over the sugar shelf | 91 findings, 15 templates, 1 collision | 2026-12-26, `gap-three` |
+| Organic set over `CC(=O)O CCO CC=O N` | 12 findings, 9 templates, 0 novel against `known_molecules()` | 2026-12-26, `gap-three` |
 
 ## Runs
+
+### 2026-12-26 — the three remaining gaps: ammonia (imine, amine), ether, hemiacetal
+
+`find_gaps` over the seven transformations from the run below, before and
+after four new templates. After: all seven are reached by the full library
+and five by the organic set (ethene and 3-hydroxybutanal still need
+`--family all`).
+
+- **Four templates, one breadth guard.** `primary_imine_formation`,
+  `alcohol_amination`, `dehydrative_etherification`, `hemiacetal_formation`.
+  The two alcohol-side templates and the amination take only a *simple*
+  carbinol (no neighbouring carbon bearing oxygen). Without it, a polyol
+  would pair every hydroxyl with every other: the `acetal_formation` pattern
+  on the sugar shelf. The guard is checked: glycerol is refused by all
+  three; `CC(=O)O`, an ester, an acyl chloride and a carboxylate are
+  refused by the imine and hemiacetal templates.
+- **Re-measured against the old baselines first.** With the new templates
+  stashed the sweeps reproduced the table above (14/6, 19/11, 23/10,
+  89/13, sugars 14/4), so the movement below is the templates and nothing
+  else.
+
+| shelf | before | after |
+|---|---|---|
+| organic, six substrates | 14 / 6 | 19 / 8 |
+| all, six substrates | 19 / 11 | 24 / 13 |
+| all, CO2 | 23 / 10 | 26 / 11 |
+| all, sugar | 89 / 13 | 91 / 15 |
+| organic, ammonia shelf | 8 / 5 | 12 / 9 |
+
+  Findings / templates. Collisions did not move (CO2: 6, sugar: 1, six: 0),
+  and none involves a new template. The sugars family alone is unchanged at
+  14 / 4. The unsaturated and redox rows were not re-measured.
+- **What the sugar shelf gained is two findings, not a flood.** Open-chain
+  glucose + methanol -> its methyl hemiacetal, and methanol + methanol ->
+  dimethyl ether. The hemiacetal's new C1 is written without stereochemistry,
+  which is what the template does, not what the flask gives. **Recorded.**
+- **`dehydrative_etherification` and `alcohol_dehydration` can both claim
+  ethanol.** One writes the ether, the other ethene; the real split is
+  temperature, which neither template carries. Not a collision (different
+  products), but a reader of a sweep sees both. **Open.**
+- **Confidence is 0.3-0.4 on all four, on purpose.** N-H imines and
+  acyclic hemiacetals are not isolable in general, and the amination
+  gives three amines at once. They score 0.80 in triage, short of
+  `confident_template`, for that reason.
 
 ### 2026-12-26 — `find_gaps` on the ammonia shelf, and `primary_amide_formation`
 

@@ -6,6 +6,13 @@ Notable changes, newest first. Dates are UTC.
 
 ### Known reactions
 
+- **Four more templates, closing the remaining `find_gaps` results on the
+  ammonia shelf:** `primary_imine_formation` (ammonia + carbonyl),
+  `alcohol_amination` (alcohol + ammonia), `dehydrative_etherification`
+  (diethyl ether from ethanol, no halide) and `hemiacetal_formation`. The
+  alcohol-side templates take simple alcohols only, so polyols are not
+  paired with every other hydroxyl. Entries added to `KNOWN_REACTIONS` (50);
+  the organic set is 38 and the library 257.
 - **`primary_amide_formation`**: acid + ammonia -> primary amide + water.
   `amide_formation` needs a carbon on the nitrogen, so ammonia never matched
   it and `find_gaps` reported acetamide unreachable. The two never fire on

@@ -86,6 +86,83 @@ PRIMARY_AMIDE_FORMATION = ReactionTemplate(
           "No reverse: `amide_hydrolysis` is the other direction.",
 )
 
+# A carbonyl that is an aldehyde or ketone: not the C=O of an acid, ester,
+# amide, carbonate, acyl halide, thioester or carboxylate, none of which
+# condenses with ammonia or an alcohol this way.
+_CARBONYL = ("[CX3;!$([CX3](=[OX1])[OX2,OX1-,NX3,SX2,F,Cl,Br,I]):1]=[O:2]")
+
+# A "simple" alcohol: the carbinol carbon has no neighbouring carbon that
+# also carries oxygen, so ethanol and methanol qualify and glycerol, a
+# diol or a sugar's hydroxyls do not. Without it the two templates below
+# would pair every hydroxyl of every polyol on a shelf with every other
+# (see FINDINGS.md, the sugar shelf and `acetal_formation`).
+_SIMPLE_CARBINOL = "[CX4;H2,H3;!$([CX4][#6][OX2,OX1-])"
+
+PRIMARY_IMINE_FORMATION = ReactionTemplate(
+    name="primary_imine_formation",
+    # `imine_formation` needs `[NH2][C]`; this takes ammonia and writes an
+    # N-H imine. Same gap, same fix, as `primary_amide_formation`.
+    reaction_smarts=f"{_CARBONYL}.[NH3:3]>>[C:1]=[NH:3].[OH2:2]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.3,
+    notes="Aldehyde or ketone + ammonia -> N-H imine + water. N-H imines "
+          "are unstable: they hydrolyse back, trimerise and tautomerise "
+          "to enamines, and are usually met as intermediates (Strecker, "
+          "reductive amination), not isolated. Not represented: the "
+          "hemiaminal, the acid catalyst, the equilibrium, enamine "
+          "tautomers.",
+)
+
+ALCOHOL_AMINATION = ReactionTemplate(
+    name="alcohol_amination",
+    reaction_smarts=f"{_SIMPLE_CARBINOL}:1][OH:2].[NH3:3]"
+                    ">>[C:1][NH2:3].[OH2:2]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.3,
+    notes="Simple alcohol + ammonia -> primary amine + water. Industrially "
+          "a catalytic gas-phase process at high temperature and pressure "
+          "that gives mono-, di- and trialkylamine together; the "
+          "template writes only the first and cannot say in what ratio. "
+          "Not represented: the catalyst, hydrogen-borrowing "
+          "(dehydrogenation then reduction), over-alkylation, conditions. "
+          "Simple alcohols only (see `_SIMPLE_CARBINOL`).",
+)
+
+DEHYDRATIVE_ETHERIFICATION = ReactionTemplate(
+    name="dehydrative_etherification",
+    reaction_smarts=f"{_SIMPLE_CARBINOL}:1][OH:2]."
+                    f"{_SIMPLE_CARBINOL}:3][OH:4]"
+                    ">>[C:1][O:2][C:3].[OH2:4]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.4,
+    notes="Two simple alcohols -> ether + water, the acid-catalysed route "
+          "(2 EtOH -> Et2O). Unlike `williamson_ether` it needs no halide. "
+          "Two different alcohols give a mixture of three ethers, which "
+          "this writes as separate predictions without ratios. Not "
+          "represented: the acid, the temperature that separates ether "
+          "from elimination to the alkene, selectivity. Simple alcohols "
+          "only (see `_SIMPLE_CARBINOL`).",
+)
+
+HEMIACETAL_FORMATION = ReactionTemplate(
+    name="hemiacetal_formation",
+    reaction_smarts=f"{_CARBONYL}.{_SIMPLE_CARBINOL}:3][OH1:4]"
+                    ">>[C:1]([OH:2])[O:4][C:3]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.4,
+    notes="Aldehyde or ketone + simple alcohol -> hemiacetal, one product "
+          "and no water. The first half of `acetal_formation`. An "
+          "equilibrium that lies towards the carbonyl for most "
+          "acyclic cases; hemiacetals are isolated as rings. Not "
+          "represented: the equilibrium constant, the acid or base "
+          "catalyst, ring closure. Simple alcohols only (see "
+          "`_SIMPLE_CARBINOL`).",
+)
+
 ACTIVE_ESTER_AMINOLYSIS = ReactionTemplate(
     name="active_ester_aminolysis",
     # The amine excludes a nitrogen already bearing an acyl group, so the
@@ -536,6 +613,10 @@ _STANDARD: tuple[ReactionTemplate, ...] = (
     FISCHER_ESTERIFICATION,
     AMIDE_FORMATION,
     PRIMARY_AMIDE_FORMATION,
+    PRIMARY_IMINE_FORMATION,
+    ALCOHOL_AMINATION,
+    DEHYDRATIVE_ETHERIFICATION,
+    HEMIACETAL_FORMATION,
     ACTIVE_ESTER_AMINOLYSIS,
     DIELS_ALDER,
     WILLIAMSON_ETHER,
@@ -616,6 +697,24 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   "acetic acid + ammonia -> acetamide. The gap `find_gaps` "
                   "reported: `amide_formation` needs a carbon on the "
                   "nitrogen, so ammonia never matched it."),
+    KnownReaction("primary_imine_formation", ("CC=O", "N"),
+                  ("CC=N", "O"),
+                  "acetaldehyde + ammonia -> ethanimine. `imine_formation` "
+                  "needs a carbon on the nitrogen. N-H imines are "
+                  "unstable; this is the graph edit, not an isolable "
+                  "product."),
+    KnownReaction("alcohol_amination", ("CCO", "N"), ("CCN", "O"),
+                  "ethanol + ammonia -> ethylamine + water. The real "
+                  "process gives di- and triethylamine as well; only the "
+                  "first is written."),
+    KnownReaction("dehydrative_etherification", ("CCO", "CCO"),
+                  ("CCOCC", "O"),
+                  "two ethanols -> diethyl ether + water. A self-reaction, "
+                  "reachable because combinations allow repetition."),
+    KnownReaction("hemiacetal_formation", ("CC=O", "CCO"), ("CCOC(C)O",),
+                  "acetaldehyde + ethanol -> the hemiacetal, one product "
+                  "and no water. Not isolable as an acyclic compound at "
+                  "equilibrium for most carbonyls."),
     KnownReaction("amide_formation", ("CC(=O)O", "CN"),
                   ("CNC(C)=O", "O"),
                   "acetic acid + methylamine -> N-methylacetamide. The same "
