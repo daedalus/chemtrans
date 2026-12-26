@@ -82,6 +82,23 @@ def test_the_self_reactions_are_in_the_catalogue():
     assert ("diels_alder", ("C=CC=C", "C=CC=C")) in recorded
 
 
+def test_ammonia_is_an_amide_gap_closed_by_its_own_template():
+    """`amide_formation` needs `[NH2][C]`, so ammonia never matched and
+    `find_gaps` reported acetamide as unreachable. Control first: the old
+    template still fires on methylamine. Then the gap, then the template
+    that closes it, which does not fire on methylamine, so the two never
+    produce the same amide twice."""
+    def acetamides(name, amine):
+        engine = ChemTransEngine([library.template(name)])
+        return {m.canonical_smiles for p in engine.predict(["CC(=O)O", amine])
+                for m in p.products} - {"O"}
+
+    assert acetamides("amide_formation", "CN") == {"CNC(C)=O"}
+    assert acetamides("amide_formation", "N") == set()
+    assert acetamides("primary_amide_formation", "N") == {"CC(N)=O"}
+    assert acetamides("primary_amide_formation", "CN") == set()
+
+
 def test_n_methylation_does_not_touch_an_amide_nitrogen():
     """Control first: a primary amine is methylated. The amide nitrogen is
     excluded in the SMARTS, so acetamide does not fire -- selectivity by

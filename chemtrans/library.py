@@ -69,6 +69,23 @@ AMIDE_FORMATION = ReactionTemplate(
     notes="Direct thermal condensation is poor; real routes activate the acid.",
 )
 
+PRIMARY_AMIDE_FORMATION = ReactionTemplate(
+    name="primary_amide_formation",
+    # `amide_formation` needs `[NH2][C]`, an amine with a carbon on it, so
+    # ammonia never matched and acetamide was unreachable. `[NH3]` is
+    # ammonia itself and nothing else: a substituted amine has fewer
+    # hydrogens, so the two templates never fire on the same nitrogen.
+    reaction_smarts="[C:1](=[O:2])[OH:3].[NH3:4]>>[C:1](=[O:2])[NH2:4].[OH2:3]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.5,
+    notes="Acid + ammonia -> primary amide + water. Not represented: the "
+          "ammonium carboxylate the acid and ammonia form first, the heat "
+          "that dehydrates it, any activation of the acid, and "
+          "ammonium/ammonia speciation (ammonia is written neutral). "
+          "No reverse: `amide_hydrolysis` is the other direction.",
+)
+
 ACTIVE_ESTER_AMINOLYSIS = ReactionTemplate(
     name="active_ester_aminolysis",
     # The amine excludes a nitrogen already bearing an acyl group, so the
@@ -518,6 +535,7 @@ DECARBOXYLATION = ReactionTemplate(
 _STANDARD: tuple[ReactionTemplate, ...] = (
     FISCHER_ESTERIFICATION,
     AMIDE_FORMATION,
+    PRIMARY_AMIDE_FORMATION,
     ACTIVE_ESTER_AMINOLYSIS,
     DIELS_ALDER,
     WILLIAMSON_ETHER,
@@ -593,6 +611,11 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
     # --- written by hand, and long covered by tests/test_known_reactions.py
     KnownReaction("fischer_esterification", ("CC(=O)O", "CCO"),
                   ("CCOC(C)=O", "O"), "acetic acid + ethanol -> ethyl acetate"),
+    KnownReaction("primary_amide_formation", ("CC(=O)O", "N"),
+                  ("CC(N)=O", "O"),
+                  "acetic acid + ammonia -> acetamide. The gap `find_gaps` "
+                  "reported: `amide_formation` needs a carbon on the "
+                  "nitrogen, so ammonia never matched it."),
     KnownReaction("amide_formation", ("CC(=O)O", "CN"),
                   ("CNC(C)=O", "O"),
                   "acetic acid + methylamine -> N-methylacetamide. The same "

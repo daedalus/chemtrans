@@ -6,6 +6,11 @@ Notable changes, newest first. Dates are UTC.
 
 ### Known reactions
 
+- **`primary_amide_formation`**: acid + ammonia -> primary amide + water.
+  `amide_formation` needs a carbon on the nitrogen, so ammonia never matched
+  it and `find_gaps` reported acetamide unreachable. The two never fire on
+  the same nitrogen. Entry for acetamide added; `KNOWN_REACTIONS` is 46,
+  the organic set 34 and the library 253.
 - **Three `acetal_formation` entries** from an `explore` run over acetic acid,
   ethanol, acetaldehyde and ammonia: 1,1-diethoxyethane, 1-ethoxyethyl
   acetate and ethylidene diacetate. The last two read an acid's OH as an

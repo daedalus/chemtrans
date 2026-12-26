@@ -26,10 +26,10 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 252 | 2026-12-26, `sugars` |
+| Templates shipped | 253 | 2026-12-26, `primary-amide` |
 | Families (`library.groups()`) | 32 | 2026-12-26, `sugars` |
-| `default_engine()` (organic set) | 33 | 2026-12-26, `f80365f` |
-| `KNOWN_REACTIONS` | 45 | 2026-12-26, `acetal-known` |
+| `default_engine()` (organic set) | 34 | 2026-12-26, `primary-amide` |
+| `KNOWN_REACTIONS` | 46 | 2026-12-26, `primary-amide` |
 | `DECOYS` | 26 — 19 validation, 3 sanitization, 3 scope, 1 connectivity | 2026-12-26, `sugars` |
 | Templates `synthesize` can expand | 28 — 15 reverse, 13 disconnection | 2026-12-26, `c8a77e4` |
 | Collision pairs found so far | 3, over 8 shelves | 2026-12-26, `c8a77e4` |
@@ -41,9 +41,31 @@ Compare a run against these, and update them when they move.
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
 | All templates over the sugar shelf | 89 findings, 13 templates, 1 collision | 2026-12-26, `sugars` |
-| Organic set over `CC(=O)O CCO CC=O N` | 7 findings, 4 templates; 3 novel against `known_molecules()` before, 0 after | 2026-12-26, `acetal-known` |
+| Organic set over `CC(=O)O CCO CC=O N` | 8 findings, 5 templates, 0 novel against `known_molecules()` | 2026-12-26, `primary-amide` |
 
 ## Runs
+
+### 2026-12-26 — `find_gaps` on the ammonia shelf, and `primary_amide_formation`
+
+Seven transformations over `CC(=O)O CCO CC=O N`, chosen by hand, not
+enumerated. Before: none reached by the organic set; ethene and
+3-hydroxybutanal reached only with `--family all`.
+
+- **Ammonia reacted with nothing, and one cause covered two rows.**
+  `amide_formation` and `imine_formation` both write the nitrogen as
+  `[NH2][C]`, so a nitrogen with no carbon never matched; acetamide was
+  unreachable. **Fixed (amide only)**: `primary_amide_formation`, `[NH3]`
+  in, `[NH2]` out. Control: the old template still fires on methylamine,
+  the new one does not, and the old one still returns nothing on ammonia.
+- **Re-run, same shelf, `max_reactants=2`:** 8 findings over 5 templates,
+  0 set aside, 0 novel against `known_molecules()`. The new one is
+  `CC(=O)O + N -> CC(N)=O + O`, scored 1.00. The six-substrate shelf
+  returns the same 14 (organic) / 19 (all) and the CO2 shelf the same 23
+  (all): no neighbouring sweep moved.
+- **Still gaps, deliberately not touched:** ethanimine (`CC=N`) and
+  ethylamine (`CCN`) from ammonia; diethyl ether from two ethanols; a
+  hemiacetal. **Open.** The imine needs an NH imine, which is a different
+  claim from the N-substituted one `imine_formation` makes.
 
 ### 2026-12-26 — `CC(=O)O CCO CC=O N`, and three acetals added to `KNOWN_REACTIONS`
 
