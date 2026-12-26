@@ -193,6 +193,7 @@ chemtrans/
   organic.py      functional groups and degree of unsaturation
   inorganic.py    bond polarity, coordination number, VSEPR shape
   thermo.py       thermodynamics and kinetics from supplied data
+  dilution.py     3He/4He dilution refrigerator: cooling power, phase split
   catalysis.py    catalytic cycles and turnover
   chelation.py    metal coordination
   resonance.py    resonance-form canonicalization

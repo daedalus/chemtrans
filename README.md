@@ -144,14 +144,15 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twenty templates curated to be **wrong**, each recorded with the check
+half: twenty-one templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
 water is conjured, a deprotonation with no base, an ozonolysis that drops one
 of ozone's charges and carries the other into a carbonyl, a photolysis that
 lets RDKit hydrogenate the oxygen atom it releases, a lead smelting that does
-the same to the metal, a silver parting that does it to NO2, a Grignard that
+the same to the metal, a silver parting that does it to NO2, a helium
+exchange that turns the hydrogen atom it releases into H2, a Grignard that
 invents the proton of its own workup, a conjugate addition that drops the
 nucleophile's charge, a displacement that balances neither side, a catalytic
 cracking that opens a ring and writes the one molecule left as two, a sugar
@@ -164,7 +165,7 @@ through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
 The furan and the two five-valent carbons fail differently from the rest. The
-other seventeen produce a well-formed product set and are rejected by a validator;
+other eighteen produce a well-formed product set and are rejected by a validator;
 those three are refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
@@ -697,8 +698,9 @@ reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
 is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 The `metallurgy` family was also written for the library rather than lifted;
-see "Metallurgy" below. So were `petrochemistry`, `precious_metals` and
-`rare_earths`; see "Petrochemistry", "Precious metals" and "Rare earths".
+see "Metallurgy" below. So were `petrochemistry`, `precious_metals`,
+`rare_earths` and `helium`; see "Petrochemistry", "Precious metals", "Rare
+earths" and "Helium".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1565,6 +1567,65 @@ What stays outside the templates:
   solvent extraction and electrorefining are not written.
 - **Hazards.** Cyanide, HCN, chlorine, nitrosyl chloride and NOx are named in
   the notes and nowhere computed. No template is a procedure.
+
+## Helium
+
+`tests/test_helium.py` covers the `helium` family, eleven gas-phase ion reactions:
+
+    He + H+ -> HeH+                     radiative association
+    He + H2+ -> HeH+ + H                proton exchange, and its reverse
+    HeH+ + H -> He + H2+
+    HeH+ + H2 -> He + H3+               HeH+ as an acid
+    HeH+ + H2O, NH3, CO2 -> He + H3O+, NH4+, HCO2+
+    He+ + N2 -> He + N2+                charge transfer
+    He+ + N2 -> He + N+ + N             dissociative charge transfer
+    He+ + CO -> He + C+ + O
+    3He+ + 4He <-> 3He + 4He+           between the isotopes
+
+Every template takes 3He as well as 4He and keeps the label: `[3HeH+]` and
+water give `[3He]`.
+
+What stays outside the templates:
+
+- **Neutral helium compounds.** None is written. Na2He exists above 113 GPa,
+  but its helium bonds to nothing; He@C60 is a trapped atom, not a bond.
+- **He2+.** It is real, and RDKit refuses it: neutral helium is allowed no bond.
+  A template that makes it matches and returns nothing.
+- **Electrons, photons and nuclei.** Ionizing helium, recombination of HeH+ and
+  the tritium decay that makes HeH+ in the laboratory cannot be written.
+- **Isotope balance.** The validators count elements, so a template that turned
+  3He into 4He would pass. A test pins this.
+- **Rates and energy.** He + H2+ is uphill from the ground state and its
+  reverse is not; the validation report is the same for both.
+- **Oxidation states.** Helium has no Pauling electronegativity, so
+  `analyze_redox` raises `ElectronegativityUnknown` on every reaction here.
+
+## The dilution refrigerator
+
+`chemtrans/dilution.py` covers what 3He is mostly wanted for below 1 K. It is
+not a reaction and has no template. Below about 0.87 K a 3He/4He mixture
+separates, and moving 3He from the concentrated phase into the dilute one
+absorbs heat:
+
+    Q = n3 (95 T_mc^2 - 11 T_in^2)
+
+```python
+from chemtrans import (dilution_base_temperature, dilution_cooling_power,
+                       he3_phase_split)
+
+dilution_cooling_power(1e-3, 0.010).cooling_power          # 8.4e-6 W
+dilution_base_temperature(1e-3, 0.0, 0.030).mixing_temperature   # 0.0102 K
+he3_phase_split(0.25).dilute                               # 0.803 mol
+```
+
+Flow is in mol/s and temperature in K. `T_in` is the 3He leaving the last heat
+exchanger; left out, it equals the mixing chamber's, the ideal case.
+
+- **An upper bound, not a design.** The still, the exchangers, Kapitza
+  resistance, viscous heating and circulated 4He are absent.
+- **Low-temperature limits.** The T^2 law is flagged above 0.04 K and refused at
+  0.867 K, where the phases merge. `he3_phase_split` is the T -> 0 limit; the
+  solubility's rise with temperature is not included.
 
 ## Biological nitrogen fixation
 

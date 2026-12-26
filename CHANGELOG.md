@@ -69,6 +69,16 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **Dilution refrigerator.** `chemtrans/dilution.py`: ideal cooling power, base
+  temperature under a load, and how a 3He/4He mixture splits. Not a reaction,
+  so no template. Losses are not represented.
+- **`helium` family.** Eleven gas-phase ion reactions: formation of HeH+, its
+  proton transfer to H, H2, water, ammonia and CO2, and charge transfer from
+  He+ to N2 and CO, and between 3He and 4He. Reached by `library.group("helium")`, not in
+  `standard_templates()`. He2+, electrons, photons and tritium decay are not
+  represented; `tests/test_helium.py` covers the family. One new decoy, a
+  mistake made on the way: without `H0` RDKit turns a released hydrogen atom
+  into H2.
 - **`petrochemistry` family.** Thirteen templates, a refinery from crude
   fractions to blendstock: steam cracking and paraffin dehydrogenation,
   catalytic cracking and hydrocracking, the two reforming routes to

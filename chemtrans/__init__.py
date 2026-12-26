@@ -21,6 +21,11 @@ from .conditions import (
     outlook,
     template_conditions,
 )
+from .dilution import (
+    dilution_base_temperature,
+    dilution_cooling_power,
+    he3_phase_split,
+)
 from .discovery import (
     CONFIDENT_AT,
     TRIAGE_CRITERIA,
@@ -62,8 +67,10 @@ from .library import (
 )
 from .models import (
     AtomOxidation,
+    DilutionReport,
     Kinetics,
     Molecule,
+    PhaseSplit,
     ProductPrediction,
     ReactionStep,
     ReactionTemplate,
@@ -139,6 +146,7 @@ __all__ = [
     "ConditionsIncomplete",
     "CycleStep",
     "Decoy",
+    "DilutionReport",
     "Discovery",
     "EquilibriumComposition",
     "FunctionalGroup",
@@ -151,6 +159,7 @@ __all__ = [
     "Molecule",
     "NoPressureDependence",
     "OrganicProfile",
+    "PhaseSplit",
     "ProductPrediction",
     "ReactionStep",
     "ReactionTemplate",
@@ -179,6 +188,8 @@ __all__ = [
     "default_engine",
     "degree_of_unsaturation",
     "denticity",
+    "dilution_base_temperature",
+    "dilution_cooling_power",
     "electronegativity",
     "equilibrium_composition",
     "equilibrium_yield",
@@ -189,6 +200,7 @@ __all__ = [
     "group_names",
     "half_life_first_order",
     "has_group",
+    "he3_phase_split",
     "is_chelated",
     "known_molecules",
     "le_chatelier",
