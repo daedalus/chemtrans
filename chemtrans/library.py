@@ -205,6 +205,22 @@ ACID_BASE_NEUTRALIZATION = ReactionTemplate(
     notes="The water oxygen needs +0 explicitly, or it stays hydroxide.",
 )
 
+N_METHYLATION = ReactionTemplate(
+    name="n_methylation",
+    # The halide leaving group is unmapped, as in williamson_ether: it is not
+    # in the products, and mapping it would make RDKit warn on every call.
+    # An amide nitrogen is excluded by !$([N][C]=[O]) -- it is not nucleophilic
+    # enough for a neutral SN2, so CC(=O)N + CI does not fire.
+    reaction_smarts="[NX3;H1,H2;!$([N][C]=[O]):1].[CH3:2][I,Br]>>[N:1][CH3:2]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.5,
+    notes="SN2 on the methyl halide. Stops at one methyl by construction; the "
+          "real reaction over-alkylates to the quaternary ammonium salt. "
+          "The base, the ammonium salt and the biological methyl donor "
+          "(SAM, not a methyl halide) are all absent.",
+)
+
 
 #: Every template this library ships, in a stable order.
 _STANDARD: tuple[ReactionTemplate, ...] = (
@@ -225,6 +241,7 @@ _STANDARD: tuple[ReactionTemplate, ...] = (
     SN2_CYANIDE,
     SAPONIFICATION,
     ACID_BASE_NEUTRALIZATION,
+    N_METHYLATION,
 )
 
 
@@ -304,6 +321,11 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("CC(=O)[O-]", "CCO"), "ethyl acetate + hydroxide"),
     KnownReaction("acid_base_neutralization", ("CC(=O)O", "[OH-]"),
                   ("CC(=O)[O-]", "O"), "acetic acid + hydroxide"),
+    KnownReaction("n_methylation", ("CN", "CI"), ("CNC",),
+                  "methylamine + iodomethane -> dimethylamine. The iodide is "
+                  "not written, so the equation is short HI on purpose."),
+    KnownReaction("n_methylation", ("c1ccccc1N", "CI"), ("CNc1ccccc1",),
+                  "aniline + iodomethane -> N-methylaniline"),
 
     # --- found by running explore() over a shelf of common reagents
     KnownReaction("fischer_esterification", ("CC(=O)O", "CC(=O)O"),
