@@ -1,5 +1,7 @@
 # ChemTrans — molecular transformation & synthesis planning
 
+I, Darío Clavijo can only take credit for prompting several LLMs to make this piece of work.
+
 ChemTrans is an extensible Python framework for:
 - forward reaction enumeration (`A + B -> products`);
 - target-driven retrosynthesis (`available starting materials -> target`);
