@@ -1,5 +1,9 @@
 from .discovery import Discovery, explore, find_gaps, summarize
 from .engine import ChemTransEngine
+from .conditions import (
+    Conditions, ConditionsIncomplete, from_legacy, one_pot, outlook,
+    template_conditions,
+)
 from .catalysis import (
     CycleStep, analyze_cycle, turn_over, turnover_number,
 )
@@ -42,6 +46,7 @@ __all__ = [
     "canonical_resonance", "resonance_forms", "same_resonance_system",
     "unify", "analyze_chelation", "chelate_rings", "denticity",
     "is_chelated", "CycleStep", "analyze_cycle", "turn_over",
-    "turnover_number",
+    "turnover_number", "Conditions", "ConditionsIncomplete", "from_legacy",
+    "one_pot", "outlook", "template_conditions",
 ]
 __version__ = "0.1.0"

@@ -191,6 +191,78 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## Reaction conditions
+
+`ReactionTemplate.conditions` was a free-form dict and became a junk
+drawer. Across this repository it held `temperature_C` as the string
+`"400-500"` and also as `"450"`, `pressure_atm` as both the integer `200`
+and the string `"200"`, mixed in with EC numbers, stability constants and
+the bare phrase `"required, not represented"`. Nothing could read any of
+it -- in particular nothing could hand a declared temperature to
+`reaction_thermodynamics`, which wants kelvin.
+
+The fix is boring on purpose: fields whose names carry their units, with a
+range written as a pair rather than hidden in a string.
+
+```python
+from chemtrans import from_legacy, outlook
+
+industrial = from_legacy({"temperature_C": "400-500", "pressure_atm": 200,
+                          "catalyst": "Fe", "note": "industrial"})
+industrial.describe()        # '673.15-773.15 K, 202.65 bar, Fe'
+industrial.unconverted       # {'note': 'industrial'} -- kept, not dropped
+```
+
+**What typing them buys.** Conditions can then do work. Evaluating ammonia
+synthesis at the temperature its own conditions declare says something
+sharp:
+
+```python
+report = outlook([("N#N", 1), ("[H][H]", 3)], [("N", 2)], industrial)
+
+report.standard_delta_g      # -32.7 kJ/mol, K = 5.4e5   (298 K)
+report.delta_g               # +51.5 kJ/mol, K = 1.9e-4  (723 K)
+report.worse_than_standard   # True
+```
+
+An ammonia plant runs where the equilibrium is *worse*. That is not bad
+data: room temperature is thermodynamically fine and kinetically hopeless,
+so rate is the binding constraint and yield is recovered by pressure and
+by recycling. Conditions are where that trade becomes visible, and the
+warning says so rather than leaving a positive dG looking like an error.
+
+**Absent means unknown, never ambient.** A template that states no
+temperature is not thereby a room-temperature template, and `outlook`
+raises `ConditionsIncomplete` rather than quietly substituting 298.15 K.
+Guessing would manufacture exactly the false precision the rest of the
+package avoids.
+
+**A key the converter does not recognise is kept.** Most templates here
+record things that are not conditions at all, and those survive in
+`unconverted`. `medium: "aqueous"` is deliberately *not* read as a
+solvent -- it does mean water, but making that leap for one key invites it
+for the rest.
+
+`one_pot` checks whether a set of steps could share a vessel, on stated
+temperature and pH only.
+
+**Four things it does not do.**
+
+- **Conditions are curated data, not inferred.** Nothing here proposes
+  conditions for a template, and none were invented for the shipped
+  library -- those seventeen templates state no conditions, which is the
+  correct answer rather than a gap to fill.
+- **Recording conditions is not evidence.** Writing "toluene, 110 C, 12 h"
+  on a template is a citation, not a demonstration that it works.
+- **Pressure is recorded and not applied.** The constant stays the
+  standard-state one; use `le_chatelier` for the direction a squeeze
+  pushes, which is rigorous, rather than an ideal-gas yield at 200 bar,
+  which would not be. Solvent, atmosphere and time are likewise recorded
+  and never used in any calculation.
+- **Passing the one-pot check is not compatibility.** The usual reason a
+  sequence cannot be run in one pot is reagent incompatibility, which this
+  knows nothing about.
+
 ## Catalyst turnover
 
 A catalyst is consumed in one step and regenerated in a later one, so one
