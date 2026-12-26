@@ -682,7 +682,7 @@ reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
 is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 The `metallurgy` family was also written for the library rather than lifted;
-see "Metallurgy" below.
+see "Metallurgy" below. So was `rare_earths`; see "Rare earths".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1301,6 +1301,42 @@ What stays outside the templates:
 RDKit gives released lead and aluminium implicit hydrogens and leaves iron,
 zinc and copper alone, so a template tested on zinc can still turn lead into
 PbH2. That is the `lead_smelting_implicit_hydrogen` decoy.
+
+## Rare earths
+
+`tests/test_rare_earths.py` covers the `rare_earths` family, sixteen templates
+over scandium, yttrium and the lanthanides except promethium:
+
+    LnFCO3 -> LnOF + CO2                       bastnasite roasting
+    Ln3+ + 3 OH- -> Ln(OH)3                    precipitation, monazite cracking
+    4 Ce(OH)3 + O2 -> 4 CeO2 + 6 H2O           cerium taken out as +4
+    2 Eu3+ + Zn -> 2 Eu2+ + Zn2+               europium taken out as +2
+    Ln3+ + 3 HA -> LnA3 + 3 H+                 solvent extraction
+    Ln2(C2O4)3 -> Ln2O3 + 3 CO + 3 CO2         oxalate calcination
+    Ln2O3 + 6 HF -> 2 LnF3 + 3 H2O             fluorination
+    2 LnF3 + 3 Ca -> 2 Ln + 3 CaF2             calciothermic
+    Ln2O3 + 2 La -> 2 Ln + La2O3               lanthanothermic (Sm, Eu, Tm, Yb)
+    2 Ln + 6 H2O -> 2 Ln(OH)3 + 3 H2           metal and water
+    Ln3+ + EDTA(4-) -> [Ln(EDTA)]-             chelation
+    Sm + ICH2CH2I -> SmI2 + C2H4               Kagan's reagent
+    2 R2C=O + 2 SmI2 + 2 H2O -> diol + 2 SmI2(OH)    pinacol coupling
+    Ce4+ + Fe2+ -> Ce3+ + Fe3+                 cerimetry
+    hydroquinone + 2 Ce4+ -> quinone + 2 Ce3+ + 2 H+
+    enone + BH4- + H2O -> allylic alcohol      Luche
+
+What stays outside the templates:
+
+- **Telling neighbours apart.** Separating adjacent lanthanides is the hard
+  part of the industry. Extraction and EDTA fire on all sixteen elements alike:
+  no distribution coefficient, stability constant or ionic radius is here.
+- **Why an element is an exception.** Each template lists its elements.
+  Calcium does not reduce SmF3 to the metal because samarium is not on the
+  list, not because anything weighed Sm(II).
+- **Cerium's part in the Luche reduction**, which is to steer the hydride to
+  the carbonyl. It appears under `conditions` only.
+- **f electrons.** Magnetism, colour and luminescence, which most rare earths
+  are bought for, have no representation; nor do alloys such as Nd2Fe14B.
+- **Hazards.** HF, and the thorium in monazite, are in `notes` at most.
 
 ## Biological nitrogen fixation
 

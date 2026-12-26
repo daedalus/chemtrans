@@ -27,6 +27,15 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`rare_earths` family.** Sixteen templates: bastnasite roasting, hydroxide
+  precipitation, cerium and europium separation by oxidation state, solvent
+  extraction, oxalate calcination, fluorination, reduction to metal, EDTA
+  complexation, and the Sm(II) and Ce(IV) reagents. Reached by
+  `library.group("rare_earths")`, not in `standard_templates()`. Selectivity
+  between neighbouring elements, magnetism and thorium are not represented;
+  `tests/test_rare_earths.py` covers the family.
+- **Lanthanide electronegativities.** `oxidation.py` covers Pr to Lu, except
+  promethium. They raised `ElectronegativityUnknown` before.
 - **`fertilizer` family.** Eleven templates: steam methane reforming, Ostwald
   ammonia oxidation, ammonium nitrate and sulfate, urea by way of carbamate,
   wet-process phosphoric acid, single and triple superphosphate, MAP and DAP.
