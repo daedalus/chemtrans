@@ -197,6 +197,7 @@ chemtrans/
   inorganic.py    bond polarity, coordination number, VSEPR shape
   thermo.py       thermodynamics and kinetics from supplied data
   dilution.py     3He/4He dilution refrigerator: cooling power, phase split
+  supercritical.py  pure CO2: phase, density, fugacity
   catalysis.py    catalytic cycles and turnover
   chelation.py    metal coordination
   resonance.py    resonance-form canonicalization

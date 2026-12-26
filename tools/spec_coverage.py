@@ -59,6 +59,7 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
         "package after the search loop.",
     ),
     "dilution.py": (None, "Closed-form arithmetic; nothing to model."),
+    "supercritical.py": (None, "Closed-form arithmetic; nothing to model."),
     "thermo.py": (None, "Arithmetic over supplied constants; nothing to model."),
     "conditions.py": (
         None,

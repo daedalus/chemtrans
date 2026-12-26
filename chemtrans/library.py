@@ -3815,6 +3815,139 @@ CO2_METHANATION = ReactionTemplate(
 )
 
 
+# --- supercritical_co2: CO2 as reagent and solvent at once, above 304 K and
+#     74 bar. Written for tests/test_supercritical_co2.py.
+#
+# The pressure is the point and no template can carry it: these are graph
+# edits, and each fires the same at 1 bar as at 200. The fluid itself is
+# `supercritical.py`. Only the steps no other family has: CO2 to formic acid,
+# the reaction the solvent is best known for, is `hydrogen`; ammonium
+# carbamate is `fertilizer`.
+#
+# An alcohol is [OH1][CX4], which leaves out acids and phenols.
+
+#: A primary or secondary aliphatic amine nitrogen: no amide, no hydrazine.
+_ALIPHATIC_AMINE_N = "[NX3;H1,H2;!$([N][!#6;!#1]);!$([N][#6]=[O,S,N]);!$([N]C#N)"
+
+CARBONIC_ACID_FORMATION = ReactionTemplate(
+    name="carbonic_acid_formation",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[OH2:4]>>[OH1:1][C:2](=[O:3])[OH1:4]",
+    reaction_class="addition",
+    reversible=True,
+    reverse_smarts="[OH1:1][C:2](=[O:3])[OH1:4]>>[O:1]=[C:2]=[O:3].[OH2:4]",
+    evidence="literature",
+    confidence=0.6,
+    notes="CO2 + H2O <=> H2CO3. Lies far to the left; the little that forms "
+    "takes water under dense CO2 to about pH 3. The ionization is not here.",
+)
+
+ALKYLCARBONIC_ACID_FORMATION = ReactionTemplate(
+    name="alkylcarbonic_acid_formation",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[OH1:4][CX4:5]>>[OH1:1][C:2](=[O:3])[O:4][C:5]",
+    reaction_class="addition",
+    reversible=True,
+    reverse_smarts="[OH1:1][C:2](=[O:3])[OX2:4][CX4:5]>>[O:1]=[C:2]=[O:3].[OH1:4][C:5]",
+    evidence="literature",
+    confidence=0.5,
+    notes="ROH + CO2 <=> ROCO2H. An alcohol cosolvent is not inert: this is a "
+    "weak acid made in place. It reverts when the pressure is let down, and "
+    "is not isolated that way.",
+)
+
+CARBAMIC_ACID_FORMATION = ReactionTemplate(
+    name="carbamic_acid_formation",
+    reaction_smarts="[O:1]=[C:2]=[O:3]."
+    + _ALIPHATIC_AMINE_N
+    + ":4][CX4:5]>>[OH1:1][C:2](=[O:3])[N:4][C:5]",
+    reaction_class="addition",
+    reversible=True,
+    reverse_smarts="[OH1:1][C:2](=[O:3])[NX3:4][CX4:5]>>[O:1]=[C:2]=[O:3].[N:4][C:5]",
+    evidence="literature",
+    confidence=0.6,
+    notes="R2NH + CO2 <=> R2NCO2H. Why an aliphatic amine is a poor substrate "
+    "in this solvent, or a protected one. With amine to spare the product is "
+    "the ammonium carbamate salt, often a solid; that is not represented.",
+)
+
+PEROXYCARBONIC_ACID_FORMATION = ReactionTemplate(
+    name="peroxycarbonic_acid_formation",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[OH1:4][OH1:5]>>[OH1:1][C:2](=[O:3])[O:4][OH1:5]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.4,
+    notes="CO2 + H2O2 -> HOCO3H, a peracid made from the solvent. The oxidant "
+    "proposed for alkene epoxidation in CO2/H2O2; inferred from what it does, "
+    "not isolated. The next step is `epoxidation`.",
+)
+
+EPOXIDE_CARBONATION = ReactionTemplate(
+    name="epoxide_carbonation",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[CX4:4]1[O:5][CX4:6]1>>[O:3]=[C:2]1[O:1][C:4][C:6][O:5]1",
+    reaction_class="cycloaddition",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"catalyst": "halide salt or metal complex"},
+    notes="Epoxide + CO2 -> cyclic carbonate. Needs a catalyst, not "
+    "represented. Alternating copolymerization to the polycarbonate competes "
+    "and cannot be written: a polymer has no single graph. Configuration is "
+    "kept, which some catalysts do not do.",
+)
+
+DIALKYL_CARBONATE_FORMATION = ReactionTemplate(
+    name="dialkyl_carbonate_formation",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[OH1:4][CX4:5].[OH1:6][CX4:7]"
+    ">>[O:3]=[C:2]([O:4][C:5])[O:6][C:7].[OH2:1]",
+    reaction_class="condensation",
+    evidence="literature",
+    confidence=0.4,
+    conditions={"catalyst": "dialkyltin oxide or alkoxide"},
+    notes="2 ROH + CO2 -> (RO)2CO + H2O. The equilibrium is poor and the "
+    "water has to be removed for a useful conversion; neither is represented.",
+)
+
+CO2_HYDROGENATION_TO_FORMATE_ESTER = ReactionTemplate(
+    name="co2_hydrogenation_to_formate_ester",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[H:4][H:5].[OH1:6][CX4:7]"
+    ">>[H:4][C:2](=[O:3])[O:6][C:7].[H:5][OH1:1]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"catalyst": "Ru phosphine"},
+    notes="CO2 + H2 + ROH -> HCO2R + H2O. Overall: formic acid forms first "
+    "and is then esterified thermally. H2 mixes freely with the fluid, which "
+    "is what the solvent is for; the base it also needs is not represented.",
+)
+
+CO2_HYDROGENATION_TO_FORMAMIDE = ReactionTemplate(
+    name="co2_hydrogenation_to_formamide",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[H:4][H:5]."
+    + _ALIPHATIC_AMINE_N
+    + ":6][CX4:7]>>[H:4][C:2](=[O:3])[N:6][C:7].[H:5][OH1:1]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "Ru phosphine"},
+    notes="CO2 + H2 + R2NH -> HCONR2 + H2O; dimethylamine gives DMF. Overall: "
+    "the amine is held as its carbamate and the formic acid step comes first. "
+    "Neither is represented.",
+)
+
+KOLBE_SCHMITT_CARBOXYLATION = ReactionTemplate(
+    name="kolbe_schmitt_carboxylation",
+    # +0 on the phenol oxygen and H0 on the ring carbon, or the charge and
+    # the hydrogen are each kept twice.
+    reaction_smarts="[O:1]=[C:2]=[O:3].[O-:4][c:5][cH1:6]"
+    ">>[OH1+0:4][c:5][cH0:6][C:2](=[O:3])[O-:1]",
+    reaction_class="electrophilic_aromatic_substitution",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~125", "pressure_bar": "~100"},
+    notes="Phenoxide + CO2 -> salicylate, on the dry sodium salt. Older than "
+    "the solvent and run as gas on solid, though past CO2's critical point. "
+    "Ortho only; the potassium salt's para product is not represented.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -4082,6 +4215,17 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         CERIMETRIC_IRON_OXIDATION,
         CERIC_HYDROQUINONE_OXIDATION,
         LUCHE_REDUCTION,
+    ),
+    "supercritical_co2": (
+        CARBONIC_ACID_FORMATION,
+        ALKYLCARBONIC_ACID_FORMATION,
+        CARBAMIC_ACID_FORMATION,
+        PEROXYCARBONIC_ACID_FORMATION,
+        EPOXIDE_CARBONATION,
+        DIALKYL_CARBONATE_FORMATION,
+        CO2_HYDROGENATION_TO_FORMATE_ESTER,
+        CO2_HYDROGENATION_TO_FORMAMIDE,
+        KOLBE_SCHMITT_CARBOXYLATION,
     ),
 }
 
@@ -4670,6 +4814,27 @@ DECOYS: tuple[Decoy, ...] = (
                        "charge-conserving, every species sanitizing. "
                        "ACETAL_FORMATION ships instead, with the carbonyl "
                        "written as a ketone or aldehyde.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="carbamic_acid_any_nh",
+            reaction_smarts="[O:1]=[C:2]=[O:3].[NX3;H1,H2:4][CX4:5]"
+                            ">>[OH1:1][C:2](=[O:3])[N:4][C:5]",
+            reaction_class="addition",
+            evidence="literature",
+            confidence=0.4,
+            notes="Not usable: the nucleophile is any N-H nitrogen on a "
+                  "saturated carbon, an amide's and a hydrazine's included.",
+        ),
+        caught_by="",
+        stage="scope",
+        counterexample="N-methylacetamide gives CC(=O)N(C)C(=O)O, carbamic "
+                       "acid on an amide nitrogen that is not nucleophilic "
+                       "enough to take CO2, and methylhydrazine is attacked "
+                       "at either nitrogen. Both sanitize, the charge "
+                       "balances and every atom is accounted for. "
+                       "CARBAMIC_ACID_FORMATION ships instead, with the "
+                       "amide and the heteroatom neighbour excluded.",
     ),
 )
 

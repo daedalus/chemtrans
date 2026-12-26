@@ -589,7 +589,7 @@ def test_the_cli_uses_the_shipped_library():
 
 def test_the_cli_sweeps_the_families_it_is_given():
     """Without `--family` the sweep is the organic set, which is 33 of the
-    239 templates the library ships; the families hold the other 206 and
+    248 templates the library ships; the families hold the other 215 and
     were unreachable from the command line entirely."""
     shelf = ["[Au]", "[N+](=O)([O-])[O-]", "[H+]", "[Cl-]"]
 
