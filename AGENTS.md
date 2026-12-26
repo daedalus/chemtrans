@@ -20,6 +20,7 @@ if a change makes it untrue, the change is wrong, not the section.
 | `specs/Retrosynthesis.tla` | Touching `synthesize`, its budget, or its visited key. |
 | `chemtrans/library.py` | Adding or changing a template, a known reaction, or a decoy. |
 | `tools/spec_coverage.py` | Asking what is formally modelled and what is not. |
+| `chemtrans/query.py` | Adding a table or a clause to the query language. |
 
 ## Hard Rules
 
@@ -178,6 +179,8 @@ if a change makes it untrue, the change is wrong, not the section.
 | `python tools/spec_coverage.py [--strict]` | What is formally modelled |
 | `chemtrans parse CCO c1ccccc1` | CLI smoke check |
 | `chemtrans explore "CC(=O)O" CCO [--json]` | Explore a shelf and print the triage report |
+| `chemtrans query "SELECT ... FROM templates" [--shelf S ...] [--json]` | One SQL-like query over the library |
+| `chemtrans repl [--shelf S ...]` | The interactive query shell |
 | `cd specs && java -cp tla2tools.jar tlc2.TLC -config X.cfg MCRetrosynthesis` | Model-check |
 
 ## Layout
@@ -197,6 +200,8 @@ chemtrans/
   catalysis.py    catalytic cycles and turnover
   chelation.py    metal coordination
   resonance.py    resonance-form canonicalization
+  query.py        the SQL-like query language over the library and a shelf
+  repl.py         the interactive shell around query.py
   cli.py          entry point
 specs/            TLA+ model of the search, model cfgs and decoy cfgs
 tools/

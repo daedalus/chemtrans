@@ -835,6 +835,69 @@ specified, literature-backed and confident, so **both score 1.0**. Triage
 orders reading; it does not know which one is chemistry. Nothing in this
 package detects a breakthrough.
 
+## Querying the library
+
+The catalogue could already answer "which reversible condensations does the
+library ship?" -- as an import, a comprehension and a sort. `chemtrans/query.py`
+takes the same question as a string, and `chemtrans repl` reads them
+interactively:
+
+```console
+$ chemtrans query "SELECT name, confidence FROM templates \
+                   WHERE reversible = true ORDER BY confidence DESC LIMIT 3"
+$ chemtrans repl --shelf "CC(=O)O" CCO
+chemtrans> SELECT reaction_class, COUNT(*) FROM templates \
+...        GROUP BY reaction_class ORDER BY count DESC LIMIT 3
+reaction_class  count
+--------------  -----
+redox           43
+reduction       19
+oxidation       19
+(3 rows of 49)
+note: Every row is a template application: a graph-level hypothesis, not
+      evidence that a reaction occurs, is selective or is safe.
+note: confidence is a number the template author chose, and ...
+chemtrans> SELECT reactants, products FROM discoveries WHERE novel = true
+```
+
+One query per line in the shell, `\` continues a line, and a line starting
+with `.` is a command: `.tables`, `.schema`, `.shelf`, `.json`, `.help`,
+`.quit`.
+
+Four tables. `templates`, `known_reactions` and `decoys` are the shipped
+data, read straight off the dataclasses -- every family included, not only
+what `default_engine()` loads. `discoveries` is **computed**: it is `explore`
+over the shelf set with `--shelf` or `.shelf`, so querying it runs the engine,
+costs what `explore` costs, and refuses an oversized enumeration with the same
+message. It is built once per shelf, and never built at all by a query that
+does not name it.
+
+```python
+from chemtrans import run_query, shell_database
+
+db = shell_database(["CC(=O)O", "CCO"])            # tables over the library
+run_query("SELECT name FROM templates WHERE family = 'ozone'", db).rows
+run_query("SELECT COUNT(*) FROM discoveries", db).rows      # runs explore
+```
+
+The language is one page: `SELECT` of columns or `COUNT(*)`, `FROM` one
+table, `WHERE` over `= != <> < <= > >=`, `LIKE`, `IN`, `IS NULL`, `AND`, `OR`,
+`NOT` and parentheses, `GROUP BY` with `COUNT(*)`, `ORDER BY`, `LIMIT` and
+`OFFSET`. **No joins, no subqueries, no writes** -- anything that is not a
+SELECT is refused at the first word rather than parsed. Two refusals are
+deliberate rather than missing: comparing a text column with a number is an
+error instead of an empty result, since an empty result would read as "no
+such row"; and `SELECT name, COUNT(*)` without `GROUP BY name` is refused
+rather than answered with some arbitrary row's name.
+
+**A table of hypotheses is still a table of hypotheses.** Every result drawn
+from `templates`, `known_reactions` or `discoveries` carries the same caveats
+the rest of the package does -- `confidence` is a number a template author
+chose, `evidence='literature'` is about the transformation class -- and
+`render_table` prints them under the rows, because tabular output reads as
+measurement when nothing says otherwise. Rows from `decoys` say the louder
+thing: those templates are curated to be **wrong**.
+
 ## Thermodynamics and kinetics
 
 Everything else in this package reasons from structure. `chemtrans/thermo.py`

@@ -4,6 +4,30 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Querying
+
+- **A SQL-like query interface, and a shell.** `chemtrans/query.py` answers
+  `SELECT name, confidence FROM templates WHERE evidence = 'literature'
+  ORDER BY confidence DESC LIMIT 5` over four tables: `templates` (every
+  family, not only what `default_engine()` loads), `known_reactions`,
+  `decoys`, and the computed `discoveries` -- `explore` over a shelf, built
+  once per shelf and never built by a query that does not name it. The
+  language has `WHERE` (comparisons, `LIKE`, `IN`, `IS NULL`, `AND`/`OR`/
+  `NOT`), `GROUP BY` with `COUNT(*)`, `ORDER BY`, `LIMIT` and `OFFSET`; no
+  joins, no subqueries, and no writes -- anything but SELECT is refused at
+  the first word. `chemtrans query "..."` runs one, `chemtrans repl` reads
+  them, and `chemtrans/repl.py` carries the `.tables`, `.schema`, `.shelf`
+  and `.json` commands.
+- **Two refusals rather than plausible answers.** Comparing a text column
+  with a number is an error, because an empty result set would read as "no
+  such row"; `SELECT name, COUNT(*)` without `GROUP BY name` is an error,
+  rather than answering with an arbitrary row's name as some engines do.
+- **A table of hypotheses says so.** Every result from a template table
+  carries the package's caveats in `QueryResult.limitations`, and
+  `render_table` prints them under the rows: tabular output reads as
+  measurement when nothing says otherwise. `decoys` rows say the louder
+  thing -- those templates are curated to be wrong.
+
 ### Coordination chemistry
 
 - **Chelate rings are constructed, not perceived.** `FastFindRings` returns a

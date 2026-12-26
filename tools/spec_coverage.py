@@ -93,6 +93,15 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
         "Table lookups and electron bookkeeping per atom. The VSEPR table is "
         "data; the lone-pair count is arithmetic over one atom's bonds.",
     ),
+    "query.py": (
+        None,
+        "A recursive-descent parser over a one-page grammar and a filter "
+        "over dicts. The property worth stating -- that a query reports no "
+        "row the underlying table does not hold -- is checked by "
+        "tests/test_query.py against the library and against explore; "
+        "nothing here has state to model.",
+    ),
+    "repl.py": (None, "A read-eval-print loop over query.py; I/O only."),
     "resonance.py": (None, "Canonicalization; covered by the idempotence property."),
     "library.py": (None, "Data and accessors."),
     "models.py": (None, "Dataclasses."),
