@@ -27,7 +27,7 @@ import pytest
 pytest.importorskip("rdkit")
 
 from chemtrans import ChemTransEngine, library
-from chemtrans.chemistry import parse_molecule
+from chemtrans.chemistry import execute_reaction, parse_molecule
 from chemtrans.discovery import explore
 
 #: beta-D-glucopyranose, and the open chain it equilibrates with.
@@ -192,6 +192,50 @@ def test_the_family_stays_out_of_the_default_engine():
     asked for by name."""
     assert {t.name for t in library.group("sugars")} & \
         {t.name for t in library.default_engine().templates} == set()
+
+
+# ==========================================================================
+# Backwards
+# ==========================================================================
+
+def test_the_glycoside_reverse_gives_back_the_sugar_and_the_alcohol():
+    """The round trip that checks a reverse: forward on the sugar and
+    methanol, back from the glycoside, require both reactants returned."""
+    template = library.template("fischer_glycosidation")
+    glycoside = predict("fischer_glycosidation",
+                        [GLUCOPYRANOSE, METHANOL])[0].products[0]
+    want = sorted(parse_molecule(s).canonical_smiles
+                  for s in (GLUCOPYRANOSE, METHANOL))
+
+    back = [sorted(m.canonical_smiles for m in s)
+            for s in execute_reaction(template.reverse_smarts, [glycoside],
+                                      max_products=50)]
+
+    assert want in back
+
+
+def test_methyl_glucoside_is_reachable_backwards():
+    """FINDINGS recorded `find_gaps` calling it reachable forwards and
+    `synthesize` returning no route. The reverse closes that."""
+    engine = ChemTransEngine([library.template("fischer_glycosidation")])
+    routes = engine.synthesize(starting_materials=[GLUCOPYRANOSE, METHANOL],
+                               target=METHYL_GLUCOSIDE, max_steps=2)
+
+    assert routes
+    assert [(s.template_name, s.rule) for s in routes[0].steps] == \
+        [("fischer_glycosidation", "reverse")]
+
+
+def test_the_glycoside_reverse_leaves_an_ester_alone():
+    """Control: the reverse wants the acetal carbon in a ring, so methyl
+    acetate is not a glycoside."""
+    template = library.template("fischer_glycosidation")
+    glycoside = predict("fischer_glycosidation",
+                        [GLUCOPYRANOSE, METHANOL])[0].products[0]
+
+    assert execute_reaction(template.reverse_smarts, [glycoside])
+    assert execute_reaction(template.reverse_smarts,
+                            [parse_molecule("COC(C)=O")]) == []
 
 
 # ==========================================================================

@@ -30,6 +30,7 @@ from chemtrans.models import ReactionTemplate
 #: template -> the forward input whose product the disconnection must undo.
 FORWARD_INPUTS = {
     "primary_alcohol_oxidation": ["CCO"],
+    "aldehyde_oxidation": ["CC=O", "O"],
     "friedel_crafts_acylation": ["c1ccccc1", "CC(=O)Cl"],
     "williamson_ether": ["CCO", "CBr"],
     "alkene_bromination": ["C=C", "BrBr"],
@@ -220,3 +221,35 @@ def test_targets_the_search_could_not_reach_before(target, starting_materials):
 
     assert routes, f"no route to {target}"
     assert routes[0].complete
+
+
+# ==========================================================================
+# aldehyde_oxidation
+# ==========================================================================
+
+def test_acetic_acid_from_ethanol_is_a_two_step_backward_route():
+    """The target FINDINGS recorded as unreachable: `aldehyde_oxidation` wrote
+    one product and had no backward rule, so the search stopped one step
+    short of acetaldehyde."""
+    engine = ChemTransEngine([library.template("primary_alcohol_oxidation"),
+                              library.template("aldehyde_oxidation")])
+    routes = engine.synthesize(starting_materials=["CCO", "O"],
+                               target="CC(=O)O", max_steps=3)
+
+    assert routes
+    assert [s.template_name for s in routes[0].steps] == \
+        ["primary_alcohol_oxidation", "aldehyde_oxidation"]
+    assert {s.rule for s in routes[0].steps} == {"disconnection"}
+
+
+def test_the_aldehyde_oxidation_disconnection_needs_a_carbon_on_the_acid():
+    """Control first: acetic acid disconnects. Formic acid carries no carbon,
+    so there is no aldehyde `aldehyde_oxidation` would have made it from."""
+    template = library.template("aldehyde_oxidation")
+    acetic = execute_reaction(template.disconnection_smarts,
+                              [parse_molecule("CC(=O)O")], max_products=50)
+    formic = execute_reaction(template.disconnection_smarts,
+                              [parse_molecule("OC=O")], max_products=50)
+
+    assert acetic
+    assert formic == []

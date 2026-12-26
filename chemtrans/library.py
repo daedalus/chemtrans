@@ -339,6 +339,12 @@ ALDEHYDE_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.5,
+    # Disconnection: a carboxylic acid on a carbon disconnects to the aldehyde
+    # that would oxidize to it, with the water the forward template consumes.
+    # Formic and carbonic acids have no carbon to carry and are not matched;
+    # nothing in the acid says it was not made by another route.
+    disconnection_smarts="[CX3;H0;$(C[#6]):1](=[O:2])[OH1:3]"
+                         ">>[CH1:1]=[O:2].[OH2:3]",
     notes="The over-oxidation `primary_alcohol_oxidation` stops short of. "
           "The oxidant is not represented, so the equation is two hydrogens "
           "short on purpose and validation reports that as a warning.",
@@ -4022,6 +4028,13 @@ FISCHER_GLYCOSIDATION = ReactionTemplate(
     reaction_smarts="[OH1:1][CH1;R:2][O;R:3].[OH1:4][CX4:5]"
                     ">>[O:4]([CX4:5])[CH1:2][O:3].[OH2:1]",
     reaction_class="substitution",
+    reversible=True,
+    # The anomeric hydroxyl's oxygen is not carried back, as in
+    # `fischer_esterification`: the water is dropped and the sugar gets a new
+    # OH. Only a glycoside with an acyclic alkyl aglycone matches, so a
+    # glycoside between two rings is `glycoside_hydrolysis` territory.
+    reverse_smarts="[CX4:5][O;H0;X2;!R:4][CH1;R:2][O;R:3]"
+                   ">>[OH1:4][CX4:5].[OH1][CH1:2][O:3]",
     evidence="literature",
     confidence=0.5,
     notes="Sugar + alcohol -> alkyl glycoside + water, acid catalysed. The "

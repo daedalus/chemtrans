@@ -111,7 +111,7 @@ would give it. The two are now separate fields:
 | `disconnection_smarts` | a planning rule: a forward route to this product | yes |
 | neither | the search does not expand it | no |
 
-Thirteen templates carry a disconnection, which is what makes acetophenone,
+Fourteen templates carry a disconnection, which is what makes acetophenone,
 biphenyl, cyclohexene, sorbitol and the rest reachable backwards at all --
 every one of them returned no route before, while the forward template made
 the target happily. A `ReactionStep` records which rule reached it in

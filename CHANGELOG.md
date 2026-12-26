@@ -15,6 +15,11 @@ Notable changes, newest first. Dates are UTC.
   Acetophenone, biphenyl, cyclohexene, 1,2-dibromoethane, isopropylbenzene,
   N-methylmethanamine and sorbitol each returned no route before and return
   one now.
+- **Two more backward rules.** `aldehyde_oxidation` gains a disconnection, so
+  acetic acid from ethanol is a two-step backward route. `fischer_glycosidation`
+  gains a reverse (`reversible`), so methyl glucoside is reachable backwards;
+  the sugar's new OH is not carried from the water, as in
+  `fischer_esterification`.
 - **`ReactionStep.rule`** records which kind of rule reached a step, and a
   route that used a disconnection says so in its warnings.
 - **The round trip** in `tests/test_disconnections.py` is the oracle: run
