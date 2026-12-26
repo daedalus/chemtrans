@@ -1505,6 +1505,155 @@ MILLER_CHLORINATION = ReactionTemplate(
 )
 
 
+# --- helium: gas-phase ions of the early universe and interstellar gas.
+#     Written for tests/test_helium.py.
+#
+# Every step here has an ion in it: helium has no neutral molecule that could
+# be written. Na2He exists above 113 GPa, but its helium bonds to nothing.
+# He2+ is real (He+ + He) and absent: RDKit allows neutral helium no bond.
+# Ionization of He, recombination with an electron and the beta decay of HT to
+# HeH+ are absent too: no electron can be written, and decay changes the element.
+# So is where 3He comes from (6Li + n -> 4He + T, then T -> 3He). What 3He does
+# in a dilution refrigerator is phase separation: chemtrans/dilution.py.
+
+HELIUM_PROTONATION = ReactionTemplate(
+    name="helium_protonation",
+    reaction_smarts="[He+0;X0:1].[#1+;X0:2]>>[He+:1][H+0:2]",
+    reaction_class="association",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"phase": "gas"},
+    notes="He + H+ -> HeH+, radiative association: a photon carries the "
+    "energy off and is not represented. Very slow; it matters in the early "
+    "universe, where little else could form a bond.",
+)
+
+HELIUM_DIHYDROGEN_CATION_EXCHANGE = ReactionTemplate(
+    name="helium_dihydrogen_cation_exchange",
+    # X1 on both keeps H3+ out. #1 and H0 on the leaving atom, or RDKit
+    # hydrogenates it to H2: see the decoy.
+    reaction_smarts="[He+0;X0:1].[#1+0;X1:2][#1+;X1:3]"
+    ">>[He+:1][H+0:3].[#1;H0;+0:2]",
+    reaction_class="proton_transfer",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"phase": "gas"},
+    notes="He + H2+ -> HeH+ + H. Endothermic from the ground state, so it "
+    "needs vibrationally excited H2+ or collision energy, neither of which "
+    "is represented. The reverse of helium_hydride_hydrogen_exchange.",
+)
+
+HELIUM_HYDRIDE_HYDROGEN_EXCHANGE = ReactionTemplate(
+    name="helium_hydride_hydrogen_exchange",
+    # HeH+ carries its hydrogen as a count, so H0 takes it off the helium and
+    # the unmapped [H] puts it back, here and in helium_hydride_h3_formation.
+    reaction_smarts="[HeH+:1].[#1+0;X0:2]>>[HeH0+0:1].[H][H+:2]",
+    reaction_class="proton_transfer",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"phase": "gas"},
+    notes="HeH+ + H -> He + H2+, the main loss of HeH+ in the early universe.",
+)
+
+HELIUM_HYDRIDE_H3_FORMATION = ReactionTemplate(
+    name="helium_hydride_h3_formation",
+    reaction_smarts="[HeH+:1].[#1+0;X1:2][#1+0;X1:3]"
+    ">>[HeH0+0:1].[H:2][H+:3][H]",
+    reaction_class="proton_transfer",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"phase": "gas"},
+    notes="HeH+ + H2 -> He + H3+. H3+ is a triangle with one shared electron "
+    "pair; RDKit refuses the ring, so it is written as an open chain.",
+)
+
+HELIUM_HYDRIDE_WATER_PROTONATION = ReactionTemplate(
+    name="helium_hydride_water_protonation",
+    reaction_smarts="[HeH+:1].[OH2+0:2]>>[HeH0+0:1].[OH3+:2]",
+    reaction_class="proton_transfer",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"phase": "gas"},
+    notes="HeH+ + H2O -> He + H3O+. HeH+ protonates whatever it meets, so it "
+    "exists only as a gas-phase ion and no solution of it does.",
+)
+
+HELIUM_HYDRIDE_AMMONIA_PROTONATION = ReactionTemplate(
+    name="helium_hydride_ammonia_protonation",
+    reaction_smarts="[HeH+:1].[NH3+0:2]>>[HeH0+0:1].[NH4+:2]",
+    reaction_class="proton_transfer",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"phase": "gas"},
+    notes="HeH+ + NH3 -> He + NH4+. Any break-up of the hot product is not "
+    "represented.",
+)
+
+HELIUM_HYDRIDE_CO2_PROTONATION = ReactionTemplate(
+    name="helium_hydride_co2_protonation",
+    reaction_smarts="[HeH+:1].[O:2]=[C:3]=[O:4]"
+    ">>[HeH0+0:1].[O:2]=[C:3]=[OH+:4]",
+    reaction_class="proton_transfer",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"phase": "gas"},
+    notes="HeH+ + CO2 -> He + HCO2+, protonated on oxygen.",
+)
+
+HELIUM_ION_N2_CHARGE_TRANSFER = ReactionTemplate(
+    name="helium_ion_n2_charge_transfer",
+    # H0 on the ion keeps HeH+ out, here and in the next three.
+    reaction_smarts="[He+;H0;X0:1].[N+0:2]#[N+0:3]"
+    ">>[He+0:1].[NH0+:2]#[N:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"phase": "gas"},
+    notes="He+ + N2 -> He + N2+. Competes with "
+    "helium_ion_n2_dissociation at a comparable rate; the ratio is not "
+    "represented.",
+)
+
+HELIUM_ION_N2_DISSOCIATION = ReactionTemplate(
+    name="helium_ion_n2_dissociation",
+    # H0 on both nitrogens, or RDKit fills them up to NH4+ and NH3.
+    reaction_smarts="[He+;H0;X0:1].[N+0:2]#[N+0:3]"
+    ">>[He+0:1].[NH0+:2].[NH0:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"phase": "gas"},
+    notes="He+ + N2 -> He + N+ + N, dissociative charge transfer.",
+)
+
+HELIUM_ISOTOPE_CHARGE_TRANSFER = ReactionTemplate(
+    name="helium_isotope_charge_transfer",
+    # !3He takes [He] as well as [4He]: a bare symbol states no isotope.
+    reaction_smarts="[3He+;H0;X0:1].[He+0;!3He;X0:2]>>[He+0:1].[He+:2]",
+    reaction_class="redox",
+    reversible=True,
+    reverse_smarts="[3He+0;X0:1].[He+;!3He;H0;X0:2]>>[He+:1].[He+0:2]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"phase": "gas"},
+    notes="3He+ + 4He -> 3He + 4He+. Close to thermoneutral, so it runs both "
+    "ways. The electron moves and the nuclei do not. The other templates of "
+    "the family take either isotope and keep its label.",
+)
+
+HELIUM_ION_CO_DISSOCIATION = ReactionTemplate(
+    name="helium_ion_co_dissociation",
+    reaction_smarts="[He+;H0;X0:1].[C-:2]#[O+:3]"
+    ">>[He+0:1].[CH0+:2].[OH0+0:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"phase": "gas"},
+    notes="He+ + CO -> He + C+ + O, what destroys CO in clouds shielded from "
+    "ultraviolet. Cosmic rays make the He+, which is not represented.",
+)
+
+
 # --- photosynthesis: Water oxidation, photophosphorylation, the Calvin cycle.
 #     Written for tests/test_photosynthesis.py.
 
@@ -2921,6 +3070,19 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         SILVER_CHLORIDE_ZINC_REDUCTION,
         MILLER_CHLORINATION,
     ),
+    "helium": (
+        HELIUM_PROTONATION,
+        HELIUM_DIHYDROGEN_CATION_EXCHANGE,
+        HELIUM_HYDRIDE_HYDROGEN_EXCHANGE,
+        HELIUM_HYDRIDE_H3_FORMATION,
+        HELIUM_HYDRIDE_WATER_PROTONATION,
+        HELIUM_HYDRIDE_AMMONIA_PROTONATION,
+        HELIUM_HYDRIDE_CO2_PROTONATION,
+        HELIUM_ION_N2_CHARGE_TRANSFER,
+        HELIUM_ION_N2_DISSOCIATION,
+        HELIUM_ISOTOPE_CHARGE_TRANSFER,
+        HELIUM_ION_CO_DISSOCIATION,
+    ),
     "photosynthesis": (
         PHOTOSYSTEM_II,
         ATP_SYNTHASE,
@@ -3315,6 +3477,23 @@ DECOYS: tuple[Decoy, ...] = (
                        "O=[NH+][O-] instead of NO2: atom_delta {'H': 1}. "
                        "Charge is conserved and every product sanitizes. "
                        "NITRIC_ACID_PARTING ships instead.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="helium_exchange_implicit_hydrogen",
+            # Should be >>[He+:1][H+0:3].[#1;H0;+0:2]
+            reaction_smarts="[He+0;X0:1].[H:2][H+:3]>>[He+:1][H+0:3].[H+0:2]",
+            reaction_class="proton_transfer",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: the released hydrogen atom is written without "
+                  "H0, so RDKit gives it a second hydrogen.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="[He] and [H][H+] give HeH+ and H2 instead of a "
+                       "hydrogen atom: atom_delta {'H': 1}. Charge is "
+                       "conserved and every product sanitizes. "
+                       "HELIUM_DIHYDROGEN_CATION_EXCHANGE ships instead.",
     ),
     Decoy(
         ReactionTemplate(

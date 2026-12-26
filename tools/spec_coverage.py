@@ -53,6 +53,7 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
         "piece of combinatorics and the most model-shaped code in the "
         "package after the search loop.",
     ),
+    "dilution.py": (None, "Closed-form arithmetic; nothing to model."),
     "thermo.py": (None, "Arithmetic over supplied constants; nothing to model."),
     "conditions.py": (
         None,

@@ -92,6 +92,35 @@ class ThermodynamicsReport:
         return asdict(self)
 
 
+@dataclass
+class DilutionReport:
+    """A mixing chamber's temperatures and the heat it absorbs there.
+
+    Idealized: see `limitations`, which are part of the result.
+    """
+    he3_flow: float                # mol/s
+    mixing_temperature: float      # K
+    incoming_temperature: float    # K
+    cooling_power: float           # W
+    warnings: list[str] = field(default_factory=list)
+    limitations: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class PhaseSplit:
+    """A 3He/4He mixture as T goes to zero, per mole of mixture."""
+    he3_fraction: float
+    concentrated: float            # mol, pure 3He
+    dilute: float                  # mol, both isotopes
+    dilute_he3_fraction: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
 @dataclass(frozen=True)
 class AtomOxidation:
     """One atom's oxidation state.
