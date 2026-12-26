@@ -24,7 +24,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate, template
+from chemtrans import ChemTransEngine, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 # --------------------------------------------------------------------------
@@ -103,25 +103,12 @@ def test_engine_cannot_tell_uphill_from_downhill():
 # Half-reactions: the charge check counts the missing electrons
 # --------------------------------------------------------------------------
 
-ANODE_WITHOUT_ELECTRONS = ReactionTemplate(
-    name="anode_half_reaction_missing_electrons",
-    # Should be 2 H2O -> O2 + 4 H+ + 4 e-
-    reaction_smarts="[OH2:1].[OH2:2]>>[O+0:1]=[O+0:2].[H+].[H+].[H+].[H+]",
-    reaction_class="oxidation",
-    evidence="hypothesis",
-    confidence=0.1,
-    notes="Not usable: the four electrons cannot be written.",
-)
+# Both are registered decoys -- 2 H2O -> O2 + 4 H+ + 4 e- and
+# 2 H2O + 2 e- -> H2 + 2 OH- with the electrons necessarily left out.
+# Imported rather than restated so the two cannot drift apart.
+ANODE_WITHOUT_ELECTRONS = template("anode_half_reaction_missing_electrons")
 
-CATHODE_WITHOUT_ELECTRONS = ReactionTemplate(
-    name="cathode_half_reaction_missing_electrons",
-    # Should be 2 H2O + 2 e- -> H2 + 2 OH-
-    reaction_smarts="[OH2:1].[OH2:2]>>[H][H].[OH-:1].[OH-:2]",
-    reaction_class="reduction",
-    evidence="hypothesis",
-    confidence=0.1,
-    notes="Not usable: the two electrons cannot be written.",
-)
+CATHODE_WITHOUT_ELECTRONS = template("cathode_half_reaction_missing_electrons")
 
 
 @pytest.mark.parametrize(

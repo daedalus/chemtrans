@@ -22,7 +22,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate
+from chemtrans import ChemTransEngine, ReactionTemplate, template
 from chemtrans.chemistry import parse_molecule
 
 
@@ -155,15 +155,7 @@ def test_reverse_templates_above_the_arity_cap_are_skipped():
 def test_unimolecular_disconnections_are_unaffected():
     """The ordinary case still behaves exactly as before: one ester, one
     disconnection, both fragments resolved."""
-    engine = ChemTransEngine([ReactionTemplate(
-        name="fischer_esterification",
-        reaction_smarts="[C:1](=[O:2])[OH:3].[OH1:4][C:5]"
-                        ">>[C:1](=[O:2])[O:4][C:5].[OH2:3]",
-        reversible=True,
-        reverse_smarts="[C:1](=[O:2])[O:3][C:4]>>[C:1](=[O:2])[OH].[OH:3][C:4]",
-        evidence="literature",
-        confidence=0.6,
-    )])
+    engine = ChemTransEngine([template("fischer_esterification")])
     routes = engine.synthesize(
         starting_materials=["CC(=O)O", "CCO"], target="CCOC(C)=O", max_steps=3
     )

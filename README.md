@@ -144,14 +144,21 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: seven templates curated to be **wrong**, each recorded with the check
-that rejects it and the input that exposes it -- three half-reactions whose
-electrons cannot be written, two reductions with no reductant, an ozonolysis
-that drops one of ozone's charges and carries the other into a carbonyl, and
-a photolysis that lets RDKit hydrogenate the oxygen atom it releases.
-`tests/test_decoys.py` asserts every one is still caught, and runs the sound
-version of the same reaction through the same check first. A decoy is never in
-`standard_templates()`.
+half: eight templates curated to be **wrong**, each recorded with the check
+that rejects it, the input that exposes it, and the stage it fails at -- three
+half-reactions whose electrons cannot be written, two reductions with no
+reductant, an ozonolysis that drops one of ozone's charges and carries the
+other into a carbonyl, a photolysis that lets RDKit hydrogenate the oxygen
+atom it releases, and an aldose-to-ketose isomerization that builds a
+five-valent carbon. `tests/test_decoys.py` asserts every one is still caught,
+and runs the sound version of the same reaction through the same check first.
+A decoy is never in `standard_templates()`.
+
+The last one fails differently from the rest, which is why it is there. The
+other seven produce a well-formed product set and are rejected by a validator;
+that one is refused by RDKit before validation runs, so `predict` returns
+nothing at all and only `diagnose` separates it from a template that matched
+nothing. Its `stage` says so, and the test asks about it through `diagnose`.
 
 A validator never seen failing is not known to work.
 
@@ -559,7 +566,7 @@ importing from `tests/` or writing your own:
 ```python
 from chemtrans import default_engine, explore, known_molecules
 
-engine = default_engine()                    # 18 templates, exercised by the suite
+engine = default_engine()                    # 20 templates, exercised by the suite
 explore(engine, ["CC(=O)O", "CCO", "CN"], max_reactants=2)
 ```
 
@@ -573,20 +580,26 @@ acetic anhydride and the butadiene dimerization to 4-vinylcyclohexene, which
 a person enumerating pairs tends to skip because reacting a molecule with
 another copy of itself does not occur to them.
 
-Recording findings also sharpens the novelty flag. Re-running the shelf
-above against the catalogue leaves 2 of 19 results marked novel, and both
-are cases a curator should look at: an imine template firing on a carboxylic
-acid, where the real reaction gives an amide, and a Markovnikov hydration of
-butadiene. That is not cleverness on the library's part -- it is what
-happens when the verified findings are catalogued and the doubtful ones are
-not.
+Recording findings also sharpens the novelty flag. Re-running the shelf above
+against the catalogue leaves 1 of 5 results marked novel, and it is a case a
+curator should look at: an imine template firing on a carboxylic acid, where
+the real reaction gives an amide. That is not cleverness on the library's part
+-- it is what happens when the verified findings are catalogued and the
+doubtful ones are not.
 
 Two deliberate omissions, both pinned as tests. `ketone_reduction_implicit_hydride`
-reduces a ketone with no reductant and invents two hydrogens; it stays in the
-test suite as a worked example of what the mass balance check catches.
+reduces a ketone with no reductant and invents two hydrogens; it stays in
+`library.DECOYS` as a worked example of what the mass balance check catches.
 `peptide_bond_formation` was byte-identical to `amide_formation` -- a peptide
 bond *is* an amide bond -- so it reported every finding twice and only the
-general template ships.
+general template ships. `tests/test_library.py` pins both.
+
+Two templates arrived the other way round, having been written in a test
+module and left there: `enolate_formation`, which the resonance tests needed
+because it emits the carbanion drawing of an anion the catalogue records as
+the alkoxide, and `aldose_ketose_isomerization`, glucose to fructose, which
+was only present as the broken version in `tests/test_diagnostics.py`. The
+broken version is now a decoy and the sound one ships.
 
 **What a known reaction is not.** These are template applications that
 balance and sanitize, curated by hand for chemical sense. They are not
