@@ -557,7 +557,7 @@ importing from `tests/` or writing your own:
 ```python
 from chemtrans import default_engine, explore, known_molecules
 
-engine = default_engine()                    # 17 templates, exercised by the suite
+engine = default_engine()                    # 18 templates, exercised by the suite
 explore(engine, ["CC(=O)O", "CCO", "CN"], max_reactants=2)
 ```
 

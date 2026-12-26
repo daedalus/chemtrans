@@ -6,6 +6,11 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`n_methylation`.** Methylation of a primary or secondary amine by a methyl
+  halide, shipped in `standard_templates()`. Amide nitrogens are excluded in
+  the SMARTS. It stops at one methyl; the real reaction over-alkylates to the
+  quaternary ammonium salt, and the biological methyl donor is SAM, not a
+  methyl halide.
 - **Reaction families.** The 34 process and biochemistry templates that lived
   in test modules -- Haber-Bosch, the contact process, Fischer-Tropsch,
   Birkeland-Eyde, the Krebs cycle, nitrogenase, electrolysis, metal catalysis

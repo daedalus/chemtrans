@@ -82,6 +82,17 @@ def test_the_self_reactions_are_in_the_catalogue():
     assert ("diels_alder", ("C=CC=C", "C=CC=C")) in recorded
 
 
+def test_n_methylation_does_not_touch_an_amide_nitrogen():
+    """Control first: a primary amine is methylated. The amide nitrogen is
+    excluded in the SMARTS, so acetamide does not fire -- selectivity by
+    construction, not a prediction the engine made."""
+    engine = ChemTransEngine([library.template("n_methylation")])
+    products = {m.canonical_smiles
+                for p in engine.predict(["CN", "CI"]) for m in p.products}
+    assert "CNC" in products                       # dimethylamine
+    assert engine.predict(["CC(=O)N", "CI"]) == []
+
+
 def test_reactions_for_selects_by_template():
     assert all(r.template_name == "diels_alder"
                for r in reactions_for("diels_alder"))
