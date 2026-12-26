@@ -35,6 +35,9 @@ OZONE = "O=[O+][O-]"
 BUT_2_ENE = "CC=CC"
 LEAD_OXIDE = "O=[Pb]"
 CARBON_MONOXIDE = "[C-]#[O+]"
+GLUCOPYRANOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
+XYLOSE = "OC[C@@H](O)[C@H](O)[C@@H](O)C=O"
+LIGNIN_DIMER = "COc1cc([C@H](O)[C@@H](CO)Oc2ccccc2OC)ccc1O"
 SILVER_AND_NITRIC_ACID = ["[Ag]", "O=[N+]([O-])[O-]", PROTON, PROTON]
 
 #: The input each decoy is caught on, as its `counterexample` describes.
@@ -53,6 +56,9 @@ TRIGGERS = {
     "silver_parting_implicit_hydrogen": SILVER_AND_NITRIC_ACID,
     "helium_exchange_implicit_hydrogen": ["[He]", "[H][H+]"],
     "glucose_isomerase_attempt": [GLUCOSE],
+    "pyranose_opening_in_two_fragments": [GLUCOPYRANOSE],
+    "furan_closure_aromatic_carbons": [XYLOSE],
+    "lignin_ketone_implicit_hydrogen": [LIGNIN_DIMER],
 }
 
 VALIDATION_DECOYS = [d for d in DECOYS if d.stage == "validation"]
@@ -127,7 +133,8 @@ def test_the_readme_counts_the_decoys_it_claims():
     from pathlib import Path
 
     words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
-             12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen"}
+             12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
+             16: "sixteen", 17: "seventeen"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)
@@ -285,6 +292,25 @@ def test_sanitization_passes_its_control():
         ["O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO"]          # D-fructose
     assert prediction.validation.checks["rdkit_parse_and_sanitize"] is True
     assert prediction.validation.valid
+
+
+@pytest.mark.parametrize(
+    "sound,reactant",
+    [
+        ("pyranose_ring_opening", GLUCOPYRANOSE),
+        ("pentose_to_furfural", XYLOSE),
+        ("lignin_beta_ether_cleavage", LIGNIN_DIMER),
+    ],
+)
+def test_the_wood_pyrolysis_controls_pass(sound, reactant):
+    """The sound version of each of the last three decoys, on the input that
+    breaks the decoy."""
+    report = validation_of(library.template(sound), [reactant])
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.checks["rdkit_parse_and_sanitize"] is True
+    assert report.atom_delta == {}
+    assert report.valid
 
 
 def test_discovery_filters_a_decoy_out_but_can_still_show_it():

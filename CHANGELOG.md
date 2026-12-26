@@ -34,6 +34,14 @@ Notable changes, newest first. Dates are UTC.
   represented; `tests/test_helium.py` covers the family. One new decoy, a
   mistake made on the way: without `H0` RDKit turns a released hydrogen atom
   into H2.
+- **`wood_pyrolysis` and `syngas` families.** Twelve templates for cellulose,
+  xylan and lignin fragments (levoglucosan, char, furfural, HMF,
+  glycolaldehyde, phenols, methanol, acetone) and eight for syngas (char
+  gasification and oxidation, methane reforming, reverse shift, methanol).
+  Reached by `library.group(...)`, not in `standard_templates()`. Yields, ash,
+  radicals and equilibrium are not represented. Three drafts that failed ship
+  as decoys: a ring opened as two fragments, a furan closed on aromatic
+  carbons, and a lignin ketone that kept its hydrogen.
 - **`rare_earths` family.** Sixteen templates: bastnasite roasting, hydroxide
   precipitation, cerium and europium separation by oxidation state, solvent
   extraction, oxalate calcination, fluorination, reduction to metal, EDTA
