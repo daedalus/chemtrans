@@ -4,6 +4,18 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Supercritical CO2
+
+- **`co2_state` and `co2_saturation_pressure`** (`chemtrans/supercritical.py`):
+  phase, density and fugacity of pure CO2 by Peng-Robinson. Flagged near the
+  critical point; a solid, and anything past 700 K or 1000 bar, is refused.
+- **A `supercritical_co2` family**, nine templates: carbonic, alkylcarbonic,
+  carbamic and peroxycarbonic acids, cyclic and dialkyl carbonates, formate
+  esters, formamides, and Kolbe-Schmitt. None knows the pressure.
+- **A third scope decoy**, `carbamic_acid_any_nh`: the carbamic acid template
+  written with `[NX3;H1,H2]` carbamates an amide nitrogen and either nitrogen
+  of a hydrazine. Nothing rejects it; the shipped template excludes both.
+
 ### Decoys for mistakes no validator can see
 
 - **A third decoy stage, `scope`.** Two wrong templates came out of exploring

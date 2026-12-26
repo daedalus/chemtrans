@@ -144,7 +144,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twenty-four templates curated to be **wrong**, each recorded with the
+half: twenty-five templates curated to be **wrong**, each recorded with the
 check that rejects it where one does, the input that exposes it, and the stage
 it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
@@ -160,11 +160,12 @@ cracking that opens a ring and writes the one molecule left as two, a sugar
 ring opened as if it were two molecules, a furan closed on carbons that keep a
 hydrogen too many, a hydroxylase whose inserted oxygen has no source, and two
 edits, an aldose-to-ketose isomerization and a lignin cleavage, that build a
-five-valent carbon -- and two whose substrate scope is wrong: a
+five-valent carbon -- and three whose substrate scope is wrong: a
 Friedel-Crafts alkylation whose electrophile is any aliphatic carbon on a
-chlorine, so an acyl chloride acylates under the alkylation's name, and an
+chlorine, so an acyl chloride acylates under the alkylation's name, an
 acetal formation whose `[C]=[O]` is any carbonyl, so a carboxylic acid is
-acetalized. `tests/test_decoys.py`
+acetalized, and a carbamic acid formation whose nucleophile is any N-H
+nitrogen, so an amide takes CO2. `tests/test_decoys.py`
 asserts
 every one is still caught, and runs the sound version of the same reaction
 through the same check first. A decoy is never in `standard_templates()`, and
@@ -176,12 +177,14 @@ those three are refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
 
-**The last two are caught by nothing, and their `caught_by` is empty to say
+**The last three are caught by nothing, and their `caught_by` is empty to say
 so.** Their products sanitize, their charge balances and every atom is
 accounted for; what is wrong is which substrates the SMARTS accepts, and no
-validator has an opinion about that. Both were found by reading what `explore`
-returned over a shelf -- the acetal one only once the per-template enumeration
-could reach a three-reactant template at all. Recording them asserts the gap
+validator has an opinion about that. The first two were found by reading what
+`explore` returned over a shelf -- the acetal one only once the per-template
+enumeration could reach a three-reactant template at all -- and the third by
+writing the carbamic acid template and trying it on an amide. Recording them
+asserts the gap
 rather than closing it: the test checks that the shipped template of the same
 transformation refuses the input each of these accepts, and still fires on the
 sound one.
@@ -709,7 +712,7 @@ $ chemtrans query "SELECT ... FROM discoveries" --shelf CCO --family all
 ```
 
 `organic` is the standard set and `all` is everything shipped. The default
-is still the organic set: `all_templates()` is 239 templates, and sweeping a
+is still the organic set: `all_templates()` is 248 templates, and sweeping a
 shelf with every one of them answers a different question from "what can the
 general-purpose set do with this?".
 
@@ -732,8 +735,9 @@ is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 The `metallurgy` family was also written for the library rather than lifted;
 see "Metallurgy" below. So were `petrochemistry`, `precious_metals`,
-`rare_earths`, `helium` and `hydrogen`; see "Petrochemistry", "Precious
-metals", "Rare earths", "Helium" and "Hydrogen".
+`rare_earths`, `helium`, `hydrogen` and `supercritical_co2`; see
+"Petrochemistry", "Precious metals", "Rare earths", "Helium", "Hydrogen" and
+"Supercritical CO2".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -802,7 +806,7 @@ which transformations the library *cannot* reach -- the question that tells a
 curator what to write next.
 
 Combining the shelf only reaches templates that consume at most
-`max_reactants` molecules, and 83 of the 239 shipped templates consume more
+`max_reactants` molecules, and 86 of the 248 shipped templates consume more
 -- up to ten. Raising `max_reactants` to reach them costs
 `len(substrates) ** arity`, which for the ten-reactant templates is over a
 million combinations for a shelf of four and is refused. So `explore` runs a
@@ -1737,6 +1741,53 @@ What stays outside the templates:
   stops the reaction. All three are `notes` at most.
 - **Hazards.** Sodium ignites the hydrogen it makes; hydrogen-air mixtures
   are explosive over a wide range. Neither is represented.
+
+## Supercritical CO2
+
+Above 304.13 K and 73.8 bar CO2 is one phase whose density, and so whose
+strength as a solvent, is set by the pressure. `chemtrans/supercritical.py` is
+the fluid; the `supercritical_co2` family is what CO2 does as a reagent in it.
+
+```python
+from chemtrans import co2_saturation_pressure, co2_state
+
+co2_state(313.15, 80).density         # 284 kg/m3
+co2_state(313.15, 200).density        # 830 kg/m3
+co2_state(313.15, 200).phase          # 'supercritical'
+co2_state(313.15, 200).fugacity_bar   # 71.5: a third of the pressure
+co2_saturation_pressure(298.15)       # 64.3 bar
+```
+
+Temperature is in K and pressure in bar, the names `Conditions` uses.
+
+    CO2 + H2O <=> H2CO3                    water under CO2 turns acid
+    CO2 + ROH <=> ROCO2H                   so does an alcohol cosolvent
+    CO2 + R2NH <=> R2NCO2H                 carbamic acid
+    CO2 + H2O2 -> HOCO3H                   the peracid from the solvent
+    CO2 + epoxide -> cyclic carbonate
+    CO2 + 2 ROH -> (RO)2CO + H2O           dimethyl carbonate
+    CO2 + H2 + ROH -> HCO2R + H2O          methyl formate
+    CO2 + H2 + R2NH -> HCONR2 + H2O        DMF
+    CO2 + ArO- -> salicylate               Kolbe-Schmitt
+
+CO2 to formic acid is in `hydrogen`, and the epoxidation that peroxycarbonic
+acid goes on to do is the organic set's `epoxidation`.
+
+- **The two halves do not talk.** No template knows the pressure. Each fires
+  the same at 1 bar as at 200, and nothing says a reaction needs the fluid to
+  be supercritical.
+- **Pure CO2.** A cosolvent, a substrate or hydrogen moves the critical point,
+  so a real mixture can be two phases where `co2_state` says one.
+- **Peng-Robinson, not the reference equation.** Measured against Span-Wagner,
+  the density is within about 10% away from the critical point and 16% beside
+  it, where the result carries a warning; the fugacity coefficient is within
+  about 5% up to 500 bar and 10% at 1000. On the saturation line below 304.13 K
+  both phases exist and the liquid is reported, so within a fraction of a bar
+  of that line the density can be the wrong phase's.
+- **Refused, not extrapolated:** a solid, anything below 216.592 K, and
+  anything above 700 K or 1000 bar.
+- **Density is not solubility.** Nothing says what dissolves, and the
+  polycarbonate that competes with the cyclic carbonate has no graph to write.
 
 ## Precious metals
 

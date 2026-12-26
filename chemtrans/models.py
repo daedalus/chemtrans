@@ -121,6 +121,28 @@ class PhaseSplit:
         return asdict(self)
 
 
+@dataclass
+class CO2State:
+    """Pure CO2 at one temperature and pressure.
+
+    From an approximate equation of state: see `limitations`, which are part
+    of the result.
+    """
+    temperature_k: float
+    pressure_bar: float
+    phase: str                     # "gas", "liquid" or "supercritical"
+    density: float                 # kg/m3
+    concentration: float           # mol/L
+    compressibility: float
+    fugacity_coefficient: float
+    fugacity_bar: float
+    warnings: list[str] = field(default_factory=list)
+    limitations: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
 @dataclass(frozen=True)
 class AtomOxidation:
     """One atom's oxidation state.

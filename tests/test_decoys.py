@@ -50,6 +50,8 @@ BENZENE = "c1ccccc1"
 ACETYL_CHLORIDE = "CC(=O)Cl"
 ACETIC_ACID = "CC(=O)O"
 ETHANOL = "CCO"
+CO2 = "O=C=O"
+DIMETHYLAMINE = "CNC"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -78,6 +80,7 @@ TRIGGERS = {
     # The scope decoys: the input each wrongly accepts.
     "friedel_crafts_alkylation_any_chloride": [BENZENE, ACETYL_CHLORIDE],
     "acetal_formation_any_carbonyl": [ACETIC_ACID, ETHANOL, ETHANOL],
+    "carbamic_acid_any_nh": [CO2, N_METHYLACETAMIDE],
 }
 
 VALIDATION_DECOYS = [d for d in DECOYS if d.stage == "validation"]
@@ -93,6 +96,8 @@ SHIPPED_INSTEAD = {
         ("friedel_crafts_alkylation", [BENZENE, "CCl"]),
     "acetal_formation_any_carbonyl":
         ("acetal_formation", [ACETALDEHYDE, "CO", "CO"]),
+    "carbamic_acid_any_nh":
+        ("carbamic_acid_formation", [CO2, DIMETHYLAMINE]),
 }
 
 
@@ -201,7 +206,8 @@ def test_the_readme_counts_the_decoys_it_claims():
              12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
              16: "sixteen", 17: "seventeen", 18: "eighteen",
              19: "nineteen", 20: "twenty", 21: "twenty-one",
-             22: "twenty-two", 23: "twenty-three", 24: "twenty-four"}
+             22: "twenty-two", 23: "twenty-three", 24: "twenty-four",
+             25: "twenty-five"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)

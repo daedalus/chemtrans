@@ -67,6 +67,7 @@ from .library import (
 )
 from .models import (
     AtomOxidation,
+    CO2State,
     DilutionReport,
     Kinetics,
     Molecule,
@@ -118,6 +119,7 @@ from .resonance import (
     same_resonance_system,
     unify,
 )
+from .supercritical import co2_saturation_pressure, co2_state
 from .thermo import (
     arrhenius_rate,
     cell_potential,
@@ -156,6 +158,7 @@ __all__ = [
     "VSEPR_SHAPES",
     "AtomOxidation",
     "BondCharacter",
+    "CO2State",
     "ChemTransEngine",
     "Conditions",
     "ConditionsIncomplete",
@@ -201,6 +204,8 @@ __all__ = [
     "check_reported",
     "chelate_rings",
     "classify_bonds",
+    "co2_saturation_pressure",
+    "co2_state",
     "coordination_number",
     "decoy",
     "decoy_templates",
