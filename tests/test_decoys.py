@@ -35,6 +35,7 @@ OZONE = "O=[O+][O-]"
 BUT_2_ENE = "CC=CC"
 LEAD_OXIDE = "O=[Pb]"
 CARBON_MONOXIDE = "[C-]#[O+]"
+SILVER_AND_NITRIC_ACID = ["[Ag]", "O=[N+]([O-])[O-]", PROTON, PROTON]
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -49,6 +50,7 @@ TRIGGERS = {
     "ozone_photolysis_implicit_hydrogen": [OZONE],
     "ozonolysis_charges_dropped": [BUT_2_ENE, OZONE],
     "lead_smelting_implicit_hydrogen": [LEAD_OXIDE, CARBON_MONOXIDE],
+    "silver_parting_implicit_hydrogen": SILVER_AND_NITRIC_ACID,
     "glucose_isomerase_attempt": [GLUCOSE],
 }
 
@@ -246,6 +248,16 @@ def test_the_lead_smelting_control_passes_its_check():
     on_zinc = validation_of(library.template("lead_smelting_implicit_hydrogen"),
                             ["O=[Zn]", CARBON_MONOXIDE])
     assert on_zinc.valid
+
+
+def test_the_silver_parting_control_passes_its_check():
+    """`nitric_acid_parting` is the same reaction with [NH0] on the nitrogen
+    of NO2, so the radical stays a radical."""
+    report = validation_of(library.template("nitric_acid_parting"), SILVER_AND_NITRIC_ACID)
+
+    assert report.checks["no_atoms_created"] is True
+    assert report.atom_delta == {}
+    assert report.valid
 
 
 def test_sanitization_passes_its_control():
