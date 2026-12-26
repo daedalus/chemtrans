@@ -1,5 +1,11 @@
 from .discovery import Discovery, explore, find_gaps, summarize
 from .engine import ChemTransEngine
+from .yields import (
+    EquilibriumComposition, LimitingReagent, NoPressureDependence,
+    ReportedYield, check_reported, equilibrium_composition,
+    equilibrium_yield, limiting_reagent, percent_yield, pressure_effect,
+    theoretical_yield,
+)
 from .conditions import (
     Conditions, ConditionsIncomplete, from_legacy, one_pot, outlook,
     template_conditions,
@@ -47,6 +53,10 @@ __all__ = [
     "unify", "analyze_chelation", "chelate_rings", "denticity",
     "is_chelated", "CycleStep", "analyze_cycle", "turn_over",
     "turnover_number", "Conditions", "ConditionsIncomplete", "from_legacy",
-    "one_pot", "outlook", "template_conditions",
+    "one_pot", "outlook", "template_conditions", "EquilibriumComposition",
+    "LimitingReagent", "NoPressureDependence", "ReportedYield",
+    "check_reported", "equilibrium_composition", "equilibrium_yield",
+    "limiting_reagent", "percent_yield", "pressure_effect",
+    "theoretical_yield",
 ]
 __version__ = "0.1.0"

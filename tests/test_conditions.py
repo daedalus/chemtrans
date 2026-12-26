@@ -159,12 +159,15 @@ def test_a_range_is_evaluated_at_its_midpoint_and_says_so():
     assert any("midpoint" in w for w in report.warnings)
 
 
-def test_pressure_is_recorded_and_not_applied():
-    """Recording 200 bar does not make the constant a 200 bar constant, and
-    an ideal-gas yield at that pressure would be confidently wrong."""
+def test_pressure_is_not_applied_here_and_says_where_it_is():
+    """dG and K stay standard-state. Pressure genuinely does move a
+    gas-phase equilibrium, so the warning points at the function that
+    applies it rather than implying it cannot be applied."""
     report = outlook(HABER_REACTANTS, HABER_PRODUCTS,
                      Conditions(temperature_k=723.15, pressure_bar=200))
-    assert any("recorded but not applied" in w for w in report.warnings)
+    assert any("equilibrium_composition" in w for w in report.warnings)
+    assert any("200 bar exactly for ideal gases" in w
+               for w in report.warnings)
     unpressurised = outlook(HABER_REACTANTS, HABER_PRODUCTS,
                             Conditions(temperature_k=723.15))
     assert report.equilibrium_constant == unpressurised.equilibrium_constant

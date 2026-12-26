@@ -191,6 +191,83 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## Yields and pressure
+
+`Conditions` could record 200 bar and then said so in a warning, on the
+grounds that an ideal-gas yield at that pressure would be confidently
+wrong. That was right about fugacity and wrong to stop there. The pressure
+dependence of a gas-phase equilibrium is not a correction -- it is exact
+for ideal gases and follows from the stoichiometry alone:
+
+    Kp = Kx * P**dn          so          Kx = Kp * P**-dn
+
+`Kp` depends on temperature only. When a reaction changes the number of
+moles of gas, pressure moves the mole-fraction equilibrium, and by how
+much is arithmetic. Ammonia synthesis goes from four moles of gas to two,
+so `dn = -2` and `Kx` rises with the square of the pressure:
+
+```python
+from chemtrans.yields import pressure_effect
+
+for bar, eq in pressure_effect(HABER_R, HABER_P, temperature=723.15,
+                               pressures=(1, 100, 200, 400)).items():
+    print(bar, eq.mole_fractions["N"])
+
+#   1 bar -> 0.4%     200 bar -> 36.4%
+# 100 bar -> 25.2%    400 bar -> 48.2%
+```
+
+Those figures reproduce the published equilibrium curves -- about 46% at
+673 K, 36% at 723 K, 28% at 773 K, all at 200 bar -- with no fitting. That
+was the check worth doing before shipping any of it.
+
+A reaction that changes no moles of gas cannot respond to pressure at all.
+`pressure_effect` **refuses** for such a reaction rather than returning a
+table of identical rows, which would imply pressure had been weighed and
+found unimportant for some subtler reason.
+
+### Three numbers called "yield"
+
+Only one of them is predicted here.
+
+| | from | exactness |
+|---|---|---|
+| `theoretical_yield` | stoichiometry, limiting reagent | arithmetic |
+| `equilibrium_yield` | thermodynamics at T and P | exact for ideal gases |
+| `ReportedYield` | somebody's experiment | curated, **never inferred** |
+
+`ReportedYield` requires a `source`. Nothing in this package infers a
+yield, so an unattributed percentage is a rumour rather than data, and the
+type will not hold one.
+
+The three are related by an inequality worth checking: a closed system
+cannot beat its own equilibrium. `check_reported` compares a reported
+figure with what equilibrium allows at its stated conditions and, when it
+is higher, names **both** explanations without choosing:
+
+```python
+industrial = ReportedYield(percent=97.0, source="industrial, with recycle",
+                           temperature_k=723.15, pressure_bar=200)
+check_reported(industrial, HABER_R, HABER_P, "N")
+# reported 97% vs 53.4% equilibrium: either the figure or the stated
+# conditions are wrong, or product was removed as it formed and the feed
+# recycled -- which is what an ammonia plant does. This cannot tell those
+# apart.
+```
+
+**Four things it does not do.**
+
+- **No fugacity.** Above about 10 bar the corrections stop being
+  negligible, and the number is flagged as an ideal-gas equilibrium whose
+  deviation this package cannot quantify.
+- **No condensed phases.** Every species is taken to be an ideal gas; a
+  liquid or solid would need an activity this cannot supply.
+- **A single equilibrium is not a process.** Removing product as it forms
+  or recycling unreacted feed takes a real plant past the single-pass
+  figure, which is why the 97% above is not a contradiction.
+- **No kinetics.** This says where the equilibrium sits, never how long it
+  takes to get there or whether it gets there at all.
+
 ## Reaction conditions
 
 `ReactionTemplate.conditions` was a free-form dict and became a junk
@@ -254,11 +331,11 @@ temperature and pH only.
   correct answer rather than a gap to fill.
 - **Recording conditions is not evidence.** Writing "toluene, 110 C, 12 h"
   on a template is a citation, not a demonstration that it works.
-- **Pressure is recorded and not applied.** The constant stays the
-  standard-state one; use `le_chatelier` for the direction a squeeze
-  pushes, which is rigorous, rather than an ideal-gas yield at 200 bar,
-  which would not be. Solvent, atmosphere and time are likewise recorded
-  and never used in any calculation.
+- **Pressure is recorded, and applied elsewhere.** `outlook` reports
+  standard-state numbers and points at `equilibrium_composition`, which
+  applies the pressure exactly for ideal gases -- see "Yields and
+  pressure" below. Solvent, atmosphere and time are recorded and never
+  used in any calculation.
 - **Passing the one-pot check is not compatibility.** The usual reason a
   sequence cannot be run in one pot is reagent incompatibility, which this
   knows nothing about.

@@ -285,10 +285,11 @@ def outlook(reactants, products, conditions: Conditions) -> ConditionsOutlook:
             f"and yield is recovered by pressure or by recycling.")
     if conditions.pressure_span and conditions.pressure_span[0] > 2.0:
         warnings.append(
-            "Elevated pressure is recorded but not applied: the constant "
-            "here is the standard-state one. Use le_chatelier for the "
-            "direction a squeeze pushes, which is rigorous, rather than "
-            "an ideal-gas yield at this pressure, which would not be.")
+            f"Elevated pressure is recorded and not applied here: dG and "
+            f"the constant above are standard-state. For a gas-phase "
+            f"reaction that changes the number of moles of gas, pass these "
+            f"conditions to yields.equilibrium_composition, which applies "
+            f"{conditions.pressure_span[0]:g} bar exactly for ideal gases.")
 
     return ConditionsOutlook(
         temperature_k=temperature, delta_g=here.delta_g,
