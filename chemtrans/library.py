@@ -164,7 +164,9 @@ ACETAL_FORMATION = ReactionTemplate(
     reaction_class="protection",
     evidence="literature",
     confidence=0.5,
-    notes="Both alcohol equivalents must be supplied; the hemiacetal is skipped.",
+    notes="Both alcohol equivalents must be supplied; the hemiacetal is "
+          "skipped. An acid in an alcohol position gives an acylal, which in "
+          "practice comes from the anhydride, not the acid.",
 )
 
 ALKENE_HYDROGENATION = ReactionTemplate(
@@ -397,7 +399,8 @@ FRIEDEL_CRAFTS_ALKYLATION = ReactionTemplate(
     evidence="literature",
     confidence=0.4,
     notes="Carbocation rearrangement and polyalkylation -- the two reasons "
-          "acylation is preferred -- are not represented.",
+          "acylation is preferred -- are not represented. An acyl chloride "
+          "belongs to friedel_crafts_acylation and is excluded here.",
 )
 
 AROMATIC_BROMINATION = ReactionTemplate(
@@ -4181,12 +4184,23 @@ class Decoy:
     recorded as broken, or a validator that has stopped working; both are
     failures and the test suite reports them as such.
 
-    `stage` says where the defect surfaces, and the two cases need asking
+    `stage` says where the defect surfaces, and the three cases need asking
     about differently. A decoy caught at `validation` produces a product
     set, so `predict` returns a prediction whose report names the failed
     check. One caught at `product_sanitization` never gets that far: RDKit
     refuses the product, `predict` returns nothing at all, and only
     `diagnose` distinguishes that from a template which matched nothing.
+
+    A decoy at `scope` is caught by **nothing**, and carries an empty
+    `caught_by` to say so. Its products sanitize, its charge balances and
+    every atom is accounted for; what is wrong is which substrates the
+    SMARTS accepts, and no validator has an opinion about that. Recording
+    one asserts the gap rather than closing it: `tests/test_decoys.py`
+    checks that the shipped template of the same transformation refuses the
+    input this version accepts, and that it still fires on the sound one.
+    Both were found by reading what `explore` returned, which is the only
+    way either could have been found -- a conservation law cannot reject a
+    finding that obeys it and is still wrong.
     """
     template: ReactionTemplate
     caught_by: str
@@ -4609,6 +4623,53 @@ DECOYS: tuple[Decoy, ...] = (
         "is the right molecule and sanitizes, which is what makes this worth "
         "recording -- a hydroxylation reads as sound until the oxygen is "
         "counted.",
+    ),
+    # The two below are a third kind, and the reason `caught_by` is allowed
+    # to be empty: nothing in validation rejects them. Both were found by
+    # running `explore` over a shelf and reading what came back, which is
+    # the only way either could have been found.
+    Decoy(
+        ReactionTemplate(
+            name="friedel_crafts_alkylation_any_chloride",
+            reaction_smarts="[cH:1].[C:2][Cl:3]>>[c:1][C:2].[Cl:3]",
+            reaction_class="electrophilic_aromatic_substitution",
+            evidence="literature",
+            confidence=0.4,
+            notes="Not usable: the electrophile is any aliphatic carbon on a "
+                  "chlorine, an acyl chloride's carbonyl carbon included.",
+        ),
+        caught_by="",
+        stage="scope",
+        counterexample="Benzene with acetyl chloride gives acetophenone and "
+                       "HCl: the acylation's own product, under the "
+                       "alkylation's name and its lower confidence, so "
+                       "`explore` reported one finding twice with "
+                       "contradictory atom accounting. Every check passes -- "
+                       "the products sanitize, the charge balances, every "
+                       "atom is accounted for. FRIEDEL_CRAFTS_ALKYLATION "
+                       "ships instead, with the carbonyl carbon excluded.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="acetal_formation_any_carbonyl",
+            reaction_smarts="[C:1]=[O:2].[OH1:3][C:4].[OH1:5][C:6]"
+                            ">>[C:1]([O:3][C:4])[O:5][C:6].[OH2:2]",
+            reaction_class="protection",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: `[C]=[O]` is any carbonyl, a carboxyl "
+                  "included, so an acid is acetalized.",
+        ),
+        caught_by="",
+        stage="scope",
+        counterexample="Acetic acid with two ethanols gives CCOC(C)(O)OCC, "
+                       "and with itself a diacylated orthoester. The aldol's "
+                       "defect in the template nothing could reach: at arity "
+                       "three it was invisible to `explore` until the "
+                       "per-template enumeration landed. Balanced, "
+                       "charge-conserving, every species sanitizing. "
+                       "ACETAL_FORMATION ships instead, with the carbonyl "
+                       "written as a ketone or aldehyde.",
     ),
 )
 

@@ -4,6 +4,25 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Decoys for mistakes no validator can see
+
+- **A third decoy stage, `scope`.** Two wrong templates came out of exploring
+  shelves -- `friedel_crafts_alkylation` accepting any aliphatic C-Cl, so an
+  acyl chloride acylated under the alkylation's name, and
+  `acetal_formation` accepting any carbonyl, so an acid was acetalized --
+  and neither could be recorded. `Decoy.caught_by` names a
+  `ValidationReport` check that must come back False, and nothing rejects
+  either of these: the products sanitize, the charge balances, every atom is
+  accounted for. They now ship as decoys with an empty `caught_by`, which is
+  the registry saying a mistake exists that no validator sees.
+  `tests/test_decoys.py` asserts the defect three ways: the decoy fires and
+  validation is *content*, the shipped template refuses the same input, and
+  the shipped template still fires on the sound one.
+- `acetal_formation` and `friedel_crafts_alkylation` say in `notes` what
+  their fixed patterns now exclude, and the notes ride on every prediction as
+  warnings. The acylal an acid in an alcohol position still produces is named
+  there too, since that breadth was kept.
+
 ### Discovery reaches the whole library
 
 - **A second enumeration, per template.** Combining a shelf only ever reached
