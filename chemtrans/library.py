@@ -3383,6 +3383,254 @@ LUCHE_REDUCTION = ReactionTemplate(
 )
 
 
+# --- hydrogen: where H2 comes from besides reforming, how it is carried,
+#     and what it gives its electrons to.
+#     Written for tests/test_hydrogen.py.
+#
+# The reforming routes are elsewhere -- `steam_methane_reforming` in
+# `fertilizer`, `carbon_steam_gasification` and `methane_partial_oxidation` in
+# `syngas`, `water_electrolysis` in `electrolysis`, `brine_electrolysis` in
+# `chlor_alkali` -- and are not repeated here. What this family adds is the
+# carrier: a store charged with hydrogen, kept, and discharged on demand.
+#
+# Hydrogen's oxidation state is the thread through it. Bonded to a metal or to
+# boron it is the hydride, H(-1); bonded to oxygen or nitrogen it is H(+1); as
+# H2 it is H(0). So a store releases its gas either by oxidation (the metal
+# hydride giving up its hydride) or by letting a hydridic and a protic hydrogen
+# meet, and `oxidation.py` tells the two apart without being told which is
+# which. See `tests/test_hydrogen.py`.
+#
+# H2 is written `[H][H]` throughout: the hydrogens have to be graph nodes to
+# be mapped. Where a product's hydrogens are implicit -- MgH2, methane,
+# water -- they cannot be mapped across and the H2 is created unmapped, as in
+# `ammonia_decomposition`.
+
+METHANE_PYROLYSIS = ReactionTemplate(
+    name="methane_pyrolysis",
+    reaction_smarts="[CH4:1]>>[C;X0;H0:1].[H][H].[H][H]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": ">1000"},
+    notes="CH4 -> C + 2 H2. Hydrogen with the carbon taken as a solid rather "
+    "than as CO2, which is why it is pursued. The carbon is one bare atom "
+    "here and in practice is a fouling deposit on the reactor; the exact "
+    "reverse, C + 2 H2 -> CH4, is `carbon_hydrogasification` in `syngas`.",
+)
+
+SODIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="sodium_water_hydrogen",
+    reaction_smarts="[Na+0;X0:1].[Na+0;X0:2].[OH2:3].[OH2:4]"
+    ">>[Na+:1].[Na+:2].[OH1-:3].[OH1-:4].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Na + 2 H2O -> 2 NaOH + H2. A demonstration, not a source: the "
+    "sodium costs more energy to win than the hydrogen carries. The reaction "
+    "ignites the gas it makes, which is not represented, and the template "
+    "fires on sodium alone -- the rest of group 1 is not written in.",
+)
+
+ALUMINIUM_CAUSTIC_HYDROLYSIS = ReactionTemplate(
+    name="aluminium_caustic_hydrolysis",
+    # Six waters, two hydroxides: the hydroxide is a catalyst on paper but is
+    # written as a reactant because the aluminate keeps it.
+    reaction_smarts="[Al+0;X0:1].[Al+0;X0:2].[OH1-:3].[OH1-:4]"
+    ".[OH2:5].[OH2:6].[OH2:7].[OH2:8].[OH2:9].[OH2:10]"
+    ">>[Al-:1]([OH1+0:3])([OH1+0:5])([OH1+0:6])[OH1+0:7]"
+    ".[Al-:2]([OH1+0:4])([OH1+0:8])([OH1+0:9])[OH1+0:10]"
+    ".[H][H].[H][H].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous NaOH"},
+    notes="2 Al + 2 OH- + 6 H2O -> 2 [Al(OH)4]- + 3 H2. Hydrogen on demand "
+    "from a solid that is safe to carry. The oxide skin that otherwise stops "
+    "it, and that the caustic strips, is not represented.",
+)
+
+MAGNESIUM_HYDRIDE_FORMATION = ReactionTemplate(
+    name="magnesium_hydride_formation",
+    reaction_smarts="[Mg+0;X0:1].[H:2][H:3]>>[H:2][Mg:1][H:3]",
+    reaction_class="synthesis",
+    reversible=True,
+    # The store read the other way. MgH2's hydrogens are implicit, so they
+    # cannot be mapped back and the H2 is created unmapped.
+    reverse_smarts="[MgH2:1]>>[Mg+0;H0:1].[H][H]",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "~300-400", "pressure_atm": "~10-100"},
+    notes="Mg + H2 -> MgH2, charging the store. 7.6% hydrogen by mass, the "
+    "reason it is studied; the slow kinetics and the catalysts used against "
+    "them are the reason it is not used, and are not represented.",
+)
+
+MAGNESIUM_HYDRIDE_RELEASE = ReactionTemplate(
+    name="magnesium_hydride_release",
+    reaction_smarts="[MgH2:1]>>[Mg+0;H0:1].[H][H]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "~300"},
+    notes="MgH2 -> Mg + H2, discharging it. The same equilibrium as "
+    "`magnesium_hydride_formation` read right to left, shipped forwards "
+    "because `predict` runs forwards. About 75 kJ/mol of heat has to be put "
+    "in, which is what makes the store hard to use and is not represented.",
+)
+
+CALCIUM_HYDRIDE_HYDROLYSIS = ReactionTemplate(
+    name="calcium_hydride_hydrolysis",
+    # CaH2's hydrogens are implicit and the released H2 is created unmapped,
+    # so the template cannot say which hydrogen came from where. The
+    # bookkeeping still does: see tests/test_hydrogen.py.
+    reaction_smarts="[CaH2:1].[OH2:2].[OH2:3]"
+    ">>[OH1:2][Ca:1][OH1:3].[H][H].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="CaH2 + 2 H2O -> Ca(OH)2 + 2 H2. Each H2 is one hydride and one "
+    "proton, so half the gas comes from the water. Sold as a drying agent "
+    "and used to fill balloons; irreversible, so it is a one-shot store.",
+)
+
+BOROHYDRIDE_HYDROLYSIS = ReactionTemplate(
+    name="borohydride_hydrolysis",
+    reaction_smarts="[BH4-:1].[OH2:2].[OH2:3]"
+    ">>[O:2]=[B-1:1]=[O:3].[H][H].[H][H].[H][H].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "Ru or Co", "medium": "aqueous, stabilized by base"},
+    notes="BH4- + 2 H2O -> BO2- + 4 H2. Again half the gas is the water's. "
+    "The metaborate is written bare; in water it is hydrated and the real "
+    "product is a borate mixture. Regenerating BH4- from it is the step that "
+    "keeps this off vehicles, and is not represented.",
+)
+
+AMMONIA_BORANE_DEHYDROGENATION = ReactionTemplate(
+    name="ammonia_borane_dehydrogenation",
+    # The zwitterion is how RDKit will take it: H3N+-B-H3. Aminoborane needs
+    # the same charge separation, N having four bonds.
+    reaction_smarts="[NH3+:1][BH3-:2]>>[NH2+:1]=[BH2-:2].[H][H]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~100"},
+    notes="NH3BH3 -> NH2BH2 + H2, the first of three releases; 19.6% hydrogen "
+    "by mass counting all three. The protic N-H and the hydridic B-H leave "
+    "together, which is the accepted mechanism and what the oxidation states "
+    "show. The aminoborane in fact oligomerizes rather than standing alone, "
+    "and the borazine and polymer that follow are not represented.",
+)
+
+TOLUENE_HYDROGENATION = ReactionTemplate(
+    name="toluene_hydrogenation",
+    # A substituted ring: the aromatic carbon with no hydrogen is what keeps
+    # this off benzene, whose hydrogenation is not a carrier. Unsubstituted
+    # cyclohexane to benzene is `naphthene_dehydrogenation` in
+    # `petrochemistry`, written for the reformer rather than for a store.
+    reaction_smarts="[cH0:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1"
+    ".[H:7][H:8].[H:9][H:10].[H:11][H:12]"
+    ">>[CH1:1]1[CH2:2][CH2:3][CH2:4][CH2:5][CH2:6]1",
+    reaction_class="reduction",
+    reversible=True,
+    reverse_smarts="[CH1:1]1[CH2:2][CH2:3][CH2:4][CH2:5][CH2:6]1"
+    ">>[c:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1.[H][H].[H][H].[H][H]",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"catalyst": "Ni or Ru", "pressure_atm": "~10-50"},
+    notes="Toluene + 3 H2 -> methylcyclohexane, charging a liquid organic "
+    "carrier that ships in an oil tanker. 6.2% hydrogen by mass. The twelve "
+    "mapped hydrogens go onto the ring; which carbon each lands on is a "
+    "mapping choice, and no stereochemistry is set.",
+)
+
+METHYLCYCLOHEXANE_DEHYDROGENATION = ReactionTemplate(
+    name="methylcyclohexane_dehydrogenation",
+    reaction_smarts="[CH1:1]1[CH2:2][CH2:3][CH2:4][CH2:5][CH2:6]1"
+    ">>[c:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1.[H][H].[H][H].[H][H]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"catalyst": "Pt/Al2O3", "temperature_C": "~300-400"},
+    notes="Methylcyclohexane -> toluene + 3 H2, discharging the carrier where "
+    "the hydrogen is wanted. Endothermic, about 205 kJ/mol, so the heat to "
+    "run it comes off the hydrogen it releases; that cost is not represented.",
+)
+
+CO2_HYDROGENATION_TO_FORMIC_ACID = ReactionTemplate(
+    name="co2_hydrogenation_to_formic_acid",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[H:4][H:5]>>[OH1:1][CH1:2]=[O:3]",
+    reaction_class="reduction",
+    reversible=True,
+    reverse_smarts="[OH1:1][CH1:2]=[O:3]>>[O:1]=[C:2]=[O:3].[H][H]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "Ru or Ir", "medium": "aqueous base"},
+    notes="CO2 + H2 -> HCOOH. The thermodynamics only work with the acid "
+    "taken off as formate by a base, which is in the conditions and not in "
+    "the template. 4.4% hydrogen by mass, and liquid at room temperature.",
+)
+
+FORMIC_ACID_DEHYDROGENATION = ReactionTemplate(
+    name="formic_acid_dehydrogenation",
+    reaction_smarts="[OH1:1][CH1:2]=[O:3]>>[O:1]=[C:2]=[O:3].[H][H]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"catalyst": "Ru, Ir or Pd"},
+    notes="HCOOH -> CO2 + H2, the carrier discharged. Dehydration to CO + "
+    "H2O competes and poisons a fuel cell with the CO; which of the two runs "
+    "is the catalyst's doing, and neither the competition nor the catalyst "
+    "is represented.",
+)
+
+HYDROGEN_OXIDATION = ReactionTemplate(
+    name="hydrogen_oxidation",
+    reaction_smarts="[H:1][H:2].[H:3][H:4].[O:5]=[O:6]"
+    ">>[H:1][O:5][H:2].[H:3][O:6][H:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.9,
+    notes="2 H2 + O2 -> 2 H2O, where the hydrogen is finally spent. The same "
+    "equation covers the flame and the fuel cell: -242 kJ/mol either way, and "
+    "nothing here says which, or at what efficiency, or that a cell needs "
+    "platinum and a membrane. Which oxygen each pair of hydrogens joins is a "
+    "mapping choice.",
+)
+
+IRON_OXIDE_HYDROGEN_REDUCTION = ReactionTemplate(
+    name="iron_oxide_hydrogen_reduction",
+    reaction_smarts="[O:1]=[Fe:2][O:3][Fe:4]=[O:5]"
+    ".[H:6][H:7].[H:8][H:9].[H:10][H:11]"
+    ">>[FeH0:2].[FeH0:4].[H:6][O:1][H:7].[H:8][O:3][H:9].[H:10][O:5][H:11]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "~800-1000"},
+    notes="Fe2O3 + 3 H2 -> 2 Fe + 3 H2O. Direct reduction with hydrogen in "
+    "place of carbon monoxide, which makes the waste water instead of CO2; "
+    "`iron_ore_reduction` in `metallurgy` is the CO route. Endothermic where "
+    "the CO route is not, the steps through Fe3O4 and FeO are collapsed, and "
+    "the sponge iron this gives is not the carbon-bearing pig iron.",
+)
+
+CO2_METHANATION = ReactionTemplate(
+    name="co2_methanation",
+    reaction_smarts="[O:1]=[C:2]=[O:3]"
+    ".[H:4][H:5].[H:6][H:7].[H:8][H:9].[H:10][H:11]"
+    ">>[C:2]([H:4])([H:5])([H:6])[H:7].[H:8][O:1][H:9].[H:10][O:3][H:11]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"catalyst": "Ni", "temperature_C": "~300-400"},
+    notes="CO2 + 4 H2 -> CH4 + 2 H2O, the Sabatier reaction: hydrogen put "
+    "into a gas the existing pipes can carry. Eight electrons, the most of "
+    "any step here. `fischer_tropsch_n1` is the same product from CO, and "
+    "`methanol_synthesis` in `syngas` the same feed stopped one step short.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -3596,6 +3844,23 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         METHOXYARENE_DEMETHOXYLATION,
         ACETIC_ACID_KETONIZATION,
         ALDEHYDE_DECARBONYLATION,
+    ),
+    "hydrogen": (
+        METHANE_PYROLYSIS,
+        SODIUM_WATER_HYDROGEN,
+        ALUMINIUM_CAUSTIC_HYDROLYSIS,
+        MAGNESIUM_HYDRIDE_FORMATION,
+        MAGNESIUM_HYDRIDE_RELEASE,
+        CALCIUM_HYDRIDE_HYDROLYSIS,
+        BOROHYDRIDE_HYDROLYSIS,
+        AMMONIA_BORANE_DEHYDROGENATION,
+        TOLUENE_HYDROGENATION,
+        METHYLCYCLOHEXANE_DEHYDROGENATION,
+        CO2_HYDROGENATION_TO_FORMIC_ACID,
+        FORMIC_ACID_DEHYDROGENATION,
+        HYDROGEN_OXIDATION,
+        IRON_OXIDE_HYDROGEN_REDUCTION,
+        CO2_METHANATION,
     ),
     "syngas": (
         CARBON_STEAM_GASIFICATION,

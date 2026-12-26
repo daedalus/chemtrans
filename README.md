@@ -699,8 +699,8 @@ is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 The `metallurgy` family was also written for the library rather than lifted;
 see "Metallurgy" below. So were `petrochemistry`, `precious_metals`,
-`rare_earths` and `helium`; see "Petrochemistry", "Precious metals", "Rare
-earths" and "Helium".
+`rare_earths`, `helium` and `hydrogen`; see "Petrochemistry", "Precious
+metals", "Rare earths", "Helium" and "Hydrogen".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1528,6 +1528,57 @@ What stays outside the templates:
 - **f electrons.** Magnetism, colour and luminescence, which most rare earths
   are bought for, have no representation; nor do alloys such as Nd2Fe14B.
 - **Hazards.** HF, and the thorium in monazite, are in `notes` at most.
+
+## Hydrogen
+
+`tests/test_hydrogen.py` covers the `hydrogen` family, fifteen templates for
+hydrogen made without a reformer, carried, and spent:
+
+    CH4 -> C + 2 H2                            methane pyrolysis
+    2 Na + 2 H2O -> 2 NaOH + H2
+    2 Al + 2 OH- + 6 H2O -> 2 [Al(OH)4]- + 3 H2
+    Mg + H2 -> MgH2                            the store charged
+    MgH2 -> Mg + H2                            and discharged
+    CaH2 + 2 H2O -> Ca(OH)2 + 2 H2             half the gas is the water's
+    BH4- + 2 H2O -> BO2- + 4 H2
+    NH3BH3 -> NH2BH2 + H2                      protic H meets hydridic H
+    toluene + 3 H2 -> methylcyclohexane        liquid organic carrier
+    methylcyclohexane -> toluene + 3 H2
+    CO2 + H2 -> HCOOH                          and back again
+    HCOOH -> CO2 + H2
+    2 H2 + O2 -> 2 H2O                         flame or fuel cell
+    Fe2O3 + 3 H2 -> 2 Fe + 3 H2O               direct reduction
+    CO2 + 4 H2 -> CH4 + 2 H2O                  Sabatier
+
+The reforming routes are not repeated here: `fertilizer` has steam methane
+reforming, `syngas` the gasification and partial oxidation routes,
+`electrolysis` and `chlor_alkali` the two cells.
+
+What the family is really about is hydrogen's own oxidation state, which
+`oxidation.py` works out from the definition rather than from the rule that
+hydrogen is +1. Bonded to a metal or to boron it is H(-1), bonded to oxygen
+or nitrogen H(+1), and as H2 it is H(0). So a store discharges one of two
+ways, and the bookkeeping tells them apart unprompted: `magnesium_hydride_release`
+oxidizes its hydride and hands the electrons back to the magnesium, while the
+two hydrolyses are a comproportionation, hydride meeting proton with no
+outside oxidant, which is why half their gas comes from the water.
+
+What stays outside the templates:
+
+- **What a cycle costs.** Nothing carries an energy. Discharging
+  methylcyclohexane takes about 205 kJ/mol and MgH2 about 75, paid out of the
+  hydrogen released; a store that is not worth running reads like one that is.
+- **Gravimetric capacity.** Ammonia borane holds the most hydrogen by mass of
+  any carrier here and has the lowest `confidence` of the three cycles.
+  `confidence` is a number a curator chose and tracks nothing physical.
+- **Whether a store recharges.** Calcium hydride and borohydride are spent
+  once their gas is out. Only the `reversible` flag marks the difference, and
+  it is a curator's flag.
+- **The real products.** Aminoborane oligomerizes rather than standing alone,
+  metaborate is hydrated, and the aluminium's oxide skin is what otherwise
+  stops the reaction. All three are `notes` at most.
+- **Hazards.** Sodium ignites the hydrogen it makes; hydrogen-air mixtures
+  are explosive over a wide range. Neither is represented.
 
 ## Precious metals
 
