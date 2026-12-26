@@ -26,6 +26,8 @@ N2 = "N#N"
 PROTON = "[H+]"
 WATER = "O"
 ACETONE = "CC(C)=O"
+OZONE = "O=[O+][O-]"
+BUT_2_ENE = "CC=CC"
 
 #: The input each decoy is caught on, as its `counterexample` describes.
 TRIGGERS = {
@@ -34,6 +36,8 @@ TRIGGERS = {
     "anode_half_reaction_missing_electrons": [WATER, WATER],
     "cathode_half_reaction_missing_electrons": [WATER, WATER],
     "nitrogenase_missing_electrons": [N2] + [PROTON] * 8,
+    "ozone_photolysis_implicit_hydrogen": [OZONE],
+    "ozonolysis_charges_dropped": [BUT_2_ENE, OZONE],
 }
 
 
@@ -121,6 +125,24 @@ def test_the_mass_balance_check_passes_its_control():
     assert report.checks["no_atoms_created"] is True
     assert report.atom_delta == {}
     assert report.valid
+
+
+def test_the_ozone_controls_pass_their_checks():
+    """The sound versions of the two ozone decoys. `ozone_photolysis` is the
+    same dissociation with [OH0:] on the oxygen atom, and the two-step route
+    via the ozonide is what `ozonolysis_charges_dropped` should have been:
+    the first step alone keeps every atom and every charge the decoy loses.
+    """
+    photolysis = validation_of(library.template("ozone_photolysis"), [OZONE])
+    assert photolysis.checks["no_atoms_created"] is True
+    assert photolysis.atom_delta == {}
+    assert photolysis.valid
+
+    ozonide = validation_of(library.template("ozonide_formation"),
+                            [BUT_2_ENE, OZONE])
+    assert ozonide.checks["charge_conserved"] is True
+    assert ozonide.net_charge == 0
+    assert ozonide.valid
 
 
 def test_discovery_filters_a_decoy_out_but_can_still_show_it():
