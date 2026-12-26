@@ -54,6 +54,17 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
         "package after the search loop.",
     ),
     "thermo.py": (None, "Arithmetic over supplied constants; nothing to model."),
+    "conditions.py": (
+        None,
+        "Typed fields and unit conversion. The invariant worth stating is "
+        "'absent means unknown, never ambient', which is a parsing rule, not "
+        "a state machine; the module's own tests pin it.",
+    ),
+    "yields.py": (
+        None,
+        "Closed-form equilibrium arithmetic (Kx = Kp * P**-dn). Checked "
+        "against published equilibrium curves, which a model cannot do.",
+    ),
     "catalysis.py": (
         None,
         "GAP. turn_over iterates a cycle over a molecule pool, which is a "
