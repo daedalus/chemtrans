@@ -27,6 +27,13 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`photosynthesis` family.** Thirteen templates: water oxidation by a
+  quinone, ATP synthase, RuBisCO's carboxylation and oxygenation, and the rest
+  of the Calvin cycle. Three turns regenerate RuBP with its stereochemistry
+  and leave one glyceraldehyde 3-phosphate. Reached by
+  `library.group("photosynthesis")`, not in `standard_templates()`. The
+  photon, the proton gradient and the electron transport from quinol to NADPH
+  are not represented; `tests/test_photosynthesis.py` pins the gaps.
 - **`active_ester_aminolysis`.** An N-hydroxy ester plus an amine, with the
   activation written out instead of assumed, and reversible for
   retrosynthesis. Four applications over spermine assemble 3,4,3-LI(1,2-HOPO),
