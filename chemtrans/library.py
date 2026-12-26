@@ -3948,6 +3948,93 @@ KOLBE_SCHMITT_CARBOXYLATION = ReactionTemplate(
 )
 
 
+# --- sugars: what a free sugar does at the anomeric centre and at the
+#     open-chain carbonyl. Written for tests/test_sugars.py.
+#
+# Carbohydrate chemistry is already scattered across four places and none of
+# it is repeated here: the ring opens in `wood_pyrolysis`
+# (`pyranose_ring_opening`), a glycoside between two rings hydrolyses there
+# too (`glycoside_hydrolysis`), the aldose-ketose shift is in the organic set,
+# the Schiff base and the Amadori product are `maillard`, and the Calvin cycle
+# is `photosynthesis`. An open-chain aldose oxidizing to the aldonic acid is
+# the organic set's `aldehyde_oxidation` and is not written again.
+#
+# What no template could do before: close a glycoside onto an alcohol or an
+# amine, reduce the aldose to its alditol, or lengthen the chain.
+#
+# **Anomers are not represented anywhere in this family.** `RunReactants` does
+# not match on stereochemistry, so a template cannot ask for alpha or beta,
+# and each of these copies whatever configuration the substrate was written
+# with. Mutarotation is therefore absent rather than approximated: a template
+# that claimed to interconvert anomers would fire on either one and return the
+# other unchanged in every respect a graph can see.
+
+FISCHER_GLYCOSIDATION = ReactionTemplate(
+    name="fischer_glycosidation",
+    # The anomeric carbon is the ring CH between the ring oxygen and the free
+    # OH. Any cyclic lactol matches, not only a sugar -- the same breadth
+    # `pyranose_ring_opening` declares.
+    reaction_smarts="[OH1:1][CH1;R:2][O;R:3].[OH1:4][CX4:5]"
+                    ">>[O:4]([CX4:5])[CH1:2][O:3].[OH2:1]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.5,
+    notes="Sugar + alcohol -> alkyl glycoside + water, acid catalysed. The "
+          "anomeric configuration is copied from the substrate: the real "
+          "reaction returns both anomers and the furanoside as well, and "
+          "nothing here says which. `glycoside_hydrolysis` in wood_pyrolysis "
+          "is the reverse between two rings; this is the alkyl case.",
+)
+
+GLYCOSYLAMINE_FORMATION = ReactionTemplate(
+    name="glycosylamine_formation",
+    # Primary amines only. A secondary amine gives an N,N-glycoside that this
+    # does not write.
+    reaction_smarts="[OH1:1][CH1;R:2][O;R:3].[NX3;H2:4][CX4:5]"
+                    ">>[N:4]([C:5])[CH1:2][O:3].[OH2:1]",
+    reaction_class="substitution",
+    evidence="literature",
+    confidence=0.5,
+    notes="Sugar + primary amine -> N-glycoside + water. This is the step "
+          "`maillard_schiff_base` skips: that template condenses the "
+          "open-chain aldehyde straight to the imine, and says so. What "
+          "happens next -- the Amadori rearrangement -- is in `maillard`.",
+)
+
+ALDOSE_REDUCTION_TO_ALDITOL = ReactionTemplate(
+    name="aldose_reduction_to_alditol",
+    # H2 written out: a hydride from nowhere is the defect three decoys in
+    # this file record. The alpha carbon is [CH1], so the substrate is an
+    # aldose from glyceraldehyde up; glycolaldehyde's CH2 does not match.
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH1:4].[H:5][H:6]"
+                    ">>[CH1:1]([H:5])([OH0:2][H:6])[CH1:3][OH1:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.5,
+    notes="Open-chain aldose + H2 -> alditol, over nickel. Runs on the open "
+          "form, which `pyranose_ring_opening` supplies and which is a few "
+          "tenths of a percent of the sugar in water -- that equilibrium is "
+          "not represented. The catalyst is absent, and so is the "
+          "borohydride route.",
+)
+
+KILIANI_CYANOHYDRIN = ReactionTemplate(
+    name="kiliani_cyanohydrin",
+    # HCN as the neutral molecule, so the proton it gives the new hydroxyl is
+    # in the equation. The cyanide anion does not match, and would leave a
+    # charge the product cannot carry.
+    reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH1:4].[CH1:5]#[N:6]"
+                    ">>[CH1:1]([OH1:2])([C:5]#[N:6])[CH1:3][OH1:4]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.5,
+    notes="Kiliani-Fischer, first step only: the aldose gains one carbon as "
+          "a cyanohydrin. The new centre is written unspecified because the "
+          "reaction gives both epimers, and the hydrolysis and reduction "
+          "that finish the synthesis are not here.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -4227,6 +4314,12 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         CO2_HYDROGENATION_TO_FORMAMIDE,
         KOLBE_SCHMITT_CARBOXYLATION,
     ),
+    "sugars": (
+        FISCHER_GLYCOSIDATION,
+        GLYCOSYLAMINE_FORMATION,
+        ALDOSE_REDUCTION_TO_ALDITOL,
+        KILIANI_CYANOHYDRIN,
+    ),
 }
 
 
@@ -4345,6 +4438,15 @@ class Decoy:
     Both were found by reading what `explore` returned, which is the only
     way either could have been found -- a conservation law cannot reject a
     finding that obeys it and is still wrong.
+
+    A decoy at `product_connectivity` is also caught by nothing, and is a
+    different mistake: the substrate is the right one and the graph written
+    for it is wrong. Conservation is blind to this by construction -- moving
+    a bond keeps every atom and every charge -- so a template that cleaves
+    the chain it was meant to reduce passes all four checks and returns two
+    radicals. What discriminates is the shipped template of the same
+    transformation, on the same input, returning the intact molecule;
+    `tests/test_decoys.py` asserts the fragment counts differ.
     """
     template: ReactionTemplate
     caught_by: str
@@ -4835,6 +4937,31 @@ DECOYS: tuple[Decoy, ...] = (
                        "balances and every atom is accounted for. "
                        "CARBAMIC_ACID_FORMATION ships instead, with the "
                        "amide and the heteroatom neighbour excluded.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="aldose_reduction_fragmenting",
+            reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH1:4].[H:5][H:6]"
+                            ">>[CH1:1]([H:5])[O:2][H:6].[CH1:3][OH1:4]",
+            reaction_class="reduction",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the dot in the product puts C1 and C2 in "
+                  "separate molecules, so the reduction cleaves the chain it "
+                  "was written to reduce.",
+        ),
+        caught_by="",
+        stage="product_connectivity",
+        counterexample="Open-chain glucose with H2 gives [CH2]O and "
+                       "O[CH][C@@H](O)[C@H](O)[C@H](O)CO -- the C1-C2 bond "
+                       "broken and two radicals where sorbitol belongs. Every "
+                       "check passes: both fragments sanitize, the charge "
+                       "balances, the atom delta is empty, because a "
+                       "fragmentation moves no atoms. Written while adding "
+                       "the sugars family and caught by reading the product, "
+                       "not by the suite. ALDOSE_REDUCTION_TO_ALDITOL ships "
+                       "instead, with the hydroxyl on C1 rather than beside "
+                       "it.",
     ),
 )
 

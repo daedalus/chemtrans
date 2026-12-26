@@ -14,10 +14,11 @@ defect** (looked like one, was not).
 
 Three of the bugs below are one pattern: a general template accepting a
 substrate class a specific template owns, producing the right product under
-the wrong name and often a higher confidence. Every conservation check passes
-on all three. They were found by reading what `explore` returned and by no
-other means, which is the case for keeping a ledger rather than trusting that
-the suite would have caught them.
+the wrong name and often a higher confidence. A fourth is its neighbour --
+the right substrate, the wrong graph. Every conservation check passes on all
+four. All four were found by reading what a run returned and by no other
+means, which is the case for keeping a ledger rather than trusting that the
+suite would have caught them.
 
 ## Baselines
 
@@ -25,19 +26,51 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 248 | 2026-12-26, `f80365f` |
-| Families (`library.groups()`) | 31 | 2026-12-26, `f80365f` |
+| Templates shipped | 252 | 2026-12-26, `sugars` |
+| Families (`library.groups()`) | 32 | 2026-12-26, `sugars` |
 | `default_engine()` (organic set) | 33 | 2026-12-26, `f80365f` |
 | `KNOWN_REACTIONS` | 42 | 2026-12-26, `f80365f` |
-| `DECOYS` | 25 — 19 validation, 3 sanitization, 3 scope | 2026-12-26, `f80365f` |
+| `DECOYS` | 26 — 19 validation, 3 sanitization, 3 scope, 1 connectivity | 2026-12-26, `sugars` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 14 findings, 6 templates | 2026-12-26, `f80365f` |
 | All templates, same shelf | 19 findings, 11 templates | 2026-12-26, `f80365f` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
 | All templates over `O=C=O CCO CO CN O OCCO` | 23 findings, 10 templates | 2026-12-26, `f80365f` |
 | Template collisions on that CO2 shelf | 6, one pair | 2026-12-26, `f80365f` |
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
+| Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
+| All templates over the sugar shelf | 89 findings, 13 templates, 1 collision | 2026-12-26, `sugars` |
 
 ## Runs
+
+### 2026-12-26 — the sugars family, and all 252 templates over a sugar shelf
+
+Shelf: beta-D-glucopyranose, open-chain D-glucose, methanol, methylamine, H2,
+HCN. The family alone gives 14 findings over all four of its templates; the
+whole library gives 89 over 13.
+
+- **A fragmenting reduction passed every check.** Written on the way to
+  `aldose_reduction_to_alditol`: the product-side dot fell between C1 and C2,
+  so the reduction cleaved the chain it was meant to reduce and returned
+  `[CH2]O` and a five-carbon radical. `rdkit_parse_and_sanitize`,
+  `charge_conserved`, `atoms_conserved` and `no_atoms_created` all returned
+  True, the atom delta was empty, there were no warnings — a fragmentation
+  moves no atoms. Caught by reading the product. **Recorded** as the first
+  `product_connectivity` decoy, a fourth stage: the three that existed
+  describe a failed check, a product RDKit refuses, and a wrong substrate
+  class, and none of them is this.
+- **`imine_formation` and `maillard_schiff_base` collide on glucose +
+  methylamine**, giving the same Schiff base from the same two molecules.
+  Looked at, and **not a defect**: unlike the CO2 pair below, neither is
+  wrong. The imine is the general name for the same first step and the
+  Maillard template is the specific one, which is what README already says
+  about the pair. A collision is a prompt to look, not a verdict.
+- No collision inside the family, and the four templates do not overlap each
+  other or the carbohydrate chemistry already in `wood_pyrolysis`,
+  `maillard`, `photosynthesis` and the standard set.
+- The sugar shelf is the richest tried so far: 89 findings against 23 for the
+  CO2 shelf and 19 for the organic one, because a hexose carries six hydroxyls
+  and an aldehyde, and most of the library's organic templates want one of
+  those.
 
 ### 2026-12-26 — all 248 templates over a CO2 shelf
 
@@ -115,12 +148,19 @@ there to show.
 
 ## Standing gaps these runs did not close
 
-- **No validator can see a scope mistake.** Charge, mass and sanitization are
-  necessary and not sufficient; all three bugs above obey them. The `scope`
-  decoy stage records such a mistake but does not detect one.
+- **No validator can see a scope or a connectivity mistake.** Charge, mass and
+  sanitization are necessary and not sufficient; all four bugs above obey
+  them. The `scope` and `product_connectivity` decoy stages record such a
+  mistake but do not detect one. A fragment-count check would close the
+  second: nothing in the package asserts that a template's product count is
+  what its SMARTS intends, and the fragmenting reduction would have failed
+  such a check the moment it was written.
 - **Nothing sweeps for collisions.** Two templates returning identical
   products from identical reactants is the signal that found two of the three
-  bugs, and it is read by hand each time. A sweep over all 248 templates would
-  find the siblings of these without anyone reading a SMARTS.
+  bugs, and it is read by hand each time. A sweep over all 252 templates would
+  find the siblings of these without anyone reading a SMARTS. Two of the four
+  shelves tried have a collision on them, and one of those two was not a
+  defect, so such a sweep reports candidates for a curator rather than
+  failures.
 - **`confidence` is not calibrated.** The CO2 collision above is ranked by it:
   0.5 for the wrong name, 0.4 for the right one. It is a curator's number.
