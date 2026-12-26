@@ -16,6 +16,17 @@ Notable changes, newest first. Dates are UTC.
   the reactants' charge rather than zero. Kept out of the default engine:
   half of them fire on bare ions. Two new decoys came out of writing it -- a
   combustion short an O2, and a deprotonation with no base.
+- **`ozone` family.** Seven templates: the Chapman cycle (O + O2 -> O3, its
+  photolysis, and the recombination that closes it), the NOx pair that
+  destroys ozone catalytically, and ozonolysis in two steps -- the
+  1,2,4-trioxolane, then reductive cleavage with Me2S to the two carbonyls.
+  Reached by `library.group("ozone")`, not in `standard_templates()`. The
+  photon, the third body M, the Criegee intermediates and the catalytic
+  turnover are all outside a graph edit; `tests/test_ozone.py` pins each gap.
+  Two new decoys come with it, both mistakes made on the way: an ozonolysis
+  that drops one of ozone's charges and carries the other into a carbonyl
+  (caught on charge), and a photolysis whose oxygen atom RDKit hydrogenates
+  into water (caught on mass balance).
 - **`n_methylation`.** Methylation of a primary or secondary amine by a methyl
   halide, shipped in `standard_templates()`. Amide nitrogens are excluded in
   the SMARTS. It stops at one methyl; the real reaction over-alkylates to the
