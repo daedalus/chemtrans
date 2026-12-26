@@ -2350,6 +2350,217 @@ CARBOXYLIC_ACID_REDUCTION = ReactionTemplate(
 )
 
 
+# --- petrochemistry: A refinery, from crude fractions to blendstock.
+#     Written for tests/test_petrochemistry.py.
+
+# Chain length is the recurring limitation. A refinery feed is a mixture over
+# a carbon-number range; a SMARTS matches one motif. Where a template is
+# written out atom by atom (dehydrocyclization, alkane_isomerization) it fires
+# on that chain length and no other, and the note says which.
+#
+# `;!R` on the cracking templates is load-bearing: without it the pattern
+# matches a cycloalkane, the engine breaks a ring bond, and the two products
+# written are one molecule -- see the catalytic_cracking_ring_blind decoy.
+
+STEAM_CRACKING = ReactionTemplate(
+    name="steam_cracking",
+    # The H2 is created unmapped, as in water_gas_shift: ethane's hydrogens
+    # are implicit and cannot be carried across.
+    reaction_smarts="[CH3:1][CH3:2]>>[CH2:1]=[CH2:2].[H][H]",
+    reaction_class="dehydrogenation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~850", "diluent": "steam",
+                "residence_time_s": "<1"},
+    notes="Ethane to ethene, the ethylene plant's main reaction. Thermal and "
+          "radical; the template is the net graph edit only. The coke that "
+          "closes a furnace down, and the naphtha feed that gives a product "
+          "slate rather than one product, are not represented.",
+)
+
+PARAFFIN_DEHYDROGENATION = ReactionTemplate(
+    name="paraffin_dehydrogenation",
+    reaction_smarts="[CH3:1][CH2;!R:2]>>[CH2:1]=[CH1:2].[H][H]",
+    reaction_class="dehydrogenation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "Pt-Sn or Cr2O3", "temperature_C": "~600"},
+    notes="Propane to propene and the rest of the on-purpose olefin route. "
+          "Equilibrium-limited and endothermic, neither of which is here. "
+          "Fires at any terminal methyl, so a long chain gives the "
+          "1-alkene only.",
+)
+
+CATALYTIC_CRACKING = ReactionTemplate(
+    name="catalytic_cracking",
+    # Beta scission: the bond breaks and one hydrogen moves, so an alkene and
+    # a shorter alkane come out. Writing two alkanes instead creates hydrogen.
+    reaction_smarts="[CH2;!R:1][CH2;!R:2][CH2;!R:3]"
+                    ">>[CH1:1]=[CH2:2].[CH3:3]",
+    reaction_class="cracking",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "zeolite Y", "reactor": "fluidized riser",
+                "temperature_C": "~520"},
+    notes="Gas oil to gasoline: one C-C scission per application, every "
+          "internal position at once. The carbenium-ion mechanism, the "
+          "catalyst's acid sites and its coking and regeneration are absent, "
+          "and nothing ranks the cuts by the gasoline they would make.",
+)
+
+HYDROCRACKING = ReactionTemplate(
+    name="hydrocracking",
+    reaction_smarts="[CH2;!R:1][CH2;!R:2].[H:3][H:4]"
+                    ">>[CH2:1][H:3].[CH2:2][H:4]",
+    reaction_class="cracking",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "bifunctional, metal on acidic support",
+                "pressure_bar": "100-200"},
+    notes="The same scission with hydrogen added, so both fragments leave "
+          "saturated and no olefin is made. Written as the net edit; the "
+          "isomerization that accompanies it on a real catalyst is a separate "
+          "template here.",
+)
+
+NAPHTHENE_DEHYDROGENATION = ReactionTemplate(
+    name="naphthene_dehydrogenation",
+    reaction_smarts="[CH2:1]1[CH2:2][CH2:3][CH2:4][CH2:5][CH2:6]1"
+                    ">>[cH:1]1[cH:2][cH:3][cH:4][cH:5][cH:6]1"
+                    ".[H][H].[H][H].[H][H]",
+    reaction_class="aromatization",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"catalyst": "Pt on alumina", "temperature_C": "~500"},
+    notes="Cyclohexane to benzene, the fastest reaction in a reformer and "
+          "where its hydrogen comes from. An unsubstituted six-ring only: a "
+          "methylcyclohexane does not match, though in practice it "
+          "aromatizes the same way.",
+)
+
+DEHYDROCYCLIZATION = ReactionTemplate(
+    name="dehydrocyclization",
+    reaction_smarts="[CH3:1][CH2:2][CH2:3][CH2:4][CH2:5][CH2:6][CH3:7]"
+                    ">>[CH3:1][c:2]1[cH:3][cH:4][cH:5][cH:6][cH:7]1"
+                    ".[H][H].[H][H].[H][H].[H][H]",
+    reaction_class="aromatization",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "Pt on chlorided alumina", "temperature_C": "~500"},
+    notes="n-Heptane to toluene: ring closure and aromatization in one edit, "
+          "which is how an octane number is bought. Heptane exactly -- hexane "
+          "and octane do not match -- and the ring it closes is written in, "
+          "not chosen.",
+)
+
+ALKANE_ISOMERIZATION = ReactionTemplate(
+    name="alkane_isomerization",
+    reaction_smarts="[CH3:1][CH2:2][CH2:3][CH3:4]>>[CH3:1][CH:2]([CH3:3])[CH3:4]",
+    reaction_class="isomerization",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"catalyst": "Pt on chlorided alumina", "temperature_C": "~150"},
+    notes="n-Butane to isobutane, the feed for alkylation. An equilibrium "
+          "that favours the branched isomer at low temperature; nothing here "
+          "says so, and the reverse is not supplied. n-Butane exactly.",
+)
+
+REFINERY_ALKYLATION = ReactionTemplate(
+    name="refinery_alkylation",
+    reaction_smarts="[CH3:1][CH:2]([CH3:3])[CH3:4].[CH2:5]=[C:6]([CH3:7])[CH3:8]"
+                    ">>[CH3:1][C:2]([CH3:3])([CH3:4])[CH2:5][CH:6]([CH3:7])[CH3:8]",
+    reaction_class="alkylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "HF or H2SO4", "temperature_C": "~10"},
+    notes="Isobutane + isobutene -> 2,2,4-trimethylpentane, the reference "
+          "fuel octane 100 is defined by. The acid is a hazard the template "
+          "does not express, and the other trimethylpentanes a real unit "
+          "makes are not produced: only this regiochemistry is written.",
+)
+
+OLEFIN_DIMERIZATION = ReactionTemplate(
+    name="olefin_dimerization",
+    reaction_smarts="[CH2:1]=[CH2:2].[CH2:3]=[CH2:4]>>[CH2:1]=[CH:2][CH2:3][CH3:4]",
+    reaction_class="oligomerization",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"catalyst": "nickel or titanium complex"},
+    notes="Two ethene to 1-butene: the first step of oligomerization, and "
+          "one of the two molecules reacts with a copy of itself. Stops at "
+          "the dimer; a growing chain and the alpha-olefin distribution it "
+          "gives are out of reach, and the 2-butenes that isomerize out of "
+          "the product are not here.",
+)
+
+MTBE_ETHERIFICATION = ReactionTemplate(
+    name="mtbe_etherification",
+    reaction_smarts="[CH2:1]=[C:2]([CH3:3])[CH3:4].[CH3:5][OH:6]"
+                    ">>[CH3:1][C:2]([CH3:3])([CH3:4])[O:6][CH3:5]",
+    reaction_class="etherification",
+    reversible=True,
+    # Arity 1: the ether disconnects back to isobutene and methanol, which is
+    # the cracking an MTBE unit runs when isobutene is what is wanted.
+    reverse_smarts="[CH3:1][C:2]([CH3:3])([CH3:4])[O:6][CH3:5]"
+                   ">>[CH2:1]=[C:2]([CH3:3])[CH3:4].[CH3:5][OH:6]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "acidic ion-exchange resin", "temperature_C": "~60"},
+    notes="Isobutene + methanol -> MTBE, the oxygenate blended for octane "
+          "until groundwater contamination ended that in much of the world. "
+          "Markovnikov addition of the alcohol; the acid-resin equilibrium "
+          "and the water that kills the resin are not represented.",
+)
+
+THIOL_HYDRODESULFURIZATION = ReactionTemplate(
+    name="thiol_hydrodesulfurization",
+    reaction_smarts="[C:1][SH:2].[H:3][H:4]>>[C:1][H:3].[H:4][S:2][H]",
+    reaction_class="hydrogenolysis",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"catalyst": "CoMo or NiMo sulfide", "pressure_bar": "30-100"},
+    notes="A mercaptan to the alkane and H2S, the easy end of hydrotreating. "
+          "The product's second hydrogen is implicit, so only one of the "
+          "two hydride hydrogens is carried across by the mapping. H2S is "
+          "acutely toxic; nothing here says so.",
+)
+
+THIOPHENE_HYDRODESULFURIZATION = ReactionTemplate(
+    name="thiophene_hydrodesulfurization",
+    # The four H2 are unmapped reactants: they are needed for the
+    # stoichiometry, and the hydrogens they supply end up implicit.
+    reaction_smarts="[cH:1]1[cH:2][cH:3][cH:4][s:5]1"
+                    ".[H][H].[H][H].[H][H].[H][H]"
+                    ">>[CH3:1][CH2:2][CH2:3][CH3:4].[SH2:5]",
+    reaction_class="hydrogenolysis",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "CoMo sulfide", "temperature_C": "~340",
+                "pressure_bar": "30-100"},
+    notes="Thiophene + 4 H2 -> butane + H2S: the hard end, and what a "
+          "10 ppm sulfur limit is fought over. Unsubstituted thiophene only; "
+          "the substituted dibenzothiophenes that are the real problem do "
+          "not match, and the hydrogenation and desulfurization routes "
+          "through them are not distinguished.",
+)
+
+CLAUS_PROCESS = ReactionTemplate(
+    name="claus_process",
+    # [SH0:] on the released sulfur: a mapped S with no hydrogen count takes
+    # implicit hydrogens and the product is H2S again, not sulfur.
+    reaction_smarts="[SH2:1].[SH2:2].[O:3]=[S:4]=[O:5]"
+                    ">>[SH0:1].[SH0:2].[SH0:4].[OH2:3].[OH2:5]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"catalyst": "alumina", "temperature_C": "~300"},
+    notes="2 H2S + SO2 -> 3 S + 2 H2O, where the sulfur taken out upstream "
+          "goes. The thermal stage that burns a third of the H2S to SO2 "
+          "comes first and is not here; nor is S8, the sulfur being one atom "
+          "per molecule as elsewhere in the library.",
+)
+
+
 # --- fertilizer: ammonia feed gas, the Ostwald step, and the N and P salts.
 #     Written for tests/test_fertilizer.py.
 #
@@ -3168,6 +3379,21 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "discovery": (
         DEHYDRATION,
     ),
+    "petrochemistry": (
+        STEAM_CRACKING,
+        PARAFFIN_DEHYDROGENATION,
+        CATALYTIC_CRACKING,
+        HYDROCRACKING,
+        NAPHTHENE_DEHYDROGENATION,
+        DEHYDROCYCLIZATION,
+        ALKANE_ISOMERIZATION,
+        REFINERY_ALKYLATION,
+        OLEFIN_DIMERIZATION,
+        MTBE_ETHERIFICATION,
+        THIOL_HYDRODESULFURIZATION,
+        THIOPHENE_HYDRODESULFURIZATION,
+        CLAUS_PROCESS,
+    ),
     "basic_chemistry": (
         METHANE_COMBUSTION,
         SILVER_CHLORIDE_PRECIPITATION,
@@ -3608,6 +3834,28 @@ DECOYS: tuple[Decoy, ...] = (
                        "validation runs, so `predict` returns "
                        "nothing and `diagnose` is what shows it.",
         stage="product_sanitization",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="catalytic_cracking_ring_blind",
+            # Should be [CH2;!R:1][CH2;!R:2][CH2;!R:3]. Beta scission of a
+            # chain gives two molecules; the same edit inside a ring opens it
+            # and gives one, so the second product duplicates its atoms.
+            reaction_smarts="[CH2:1][CH2:2][CH2:3]>>[CH1:1]=[CH2:2].[CH3:3]",
+            reaction_class="cracking",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: the pattern matches a cycloalkane, where "
+                  "breaking one bond leaves a single molecule. "
+                  "CATALYTIC_CRACKING ships instead, with ;!R on all three "
+                  "carbons.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="Cyclohexane C1CCCCC1 matches and gives 1-pentene "
+                       "plus butane: atom_delta {'C': 3, 'H': 8}, a whole "
+                       "extra fragment. On hexane the same template is "
+                       "sound, so testing an acyclic feed does not clear "
+                       "it -- and a gas oil contains both.",
     ),
     Decoy(
         ReactionTemplate(

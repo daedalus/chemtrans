@@ -144,7 +144,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: nineteen templates curated to be **wrong**, each recorded with the check
+half: twenty templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
 reductant, an amide activation run forwards, a combustion short an O2 whose
@@ -153,8 +153,9 @@ of ozone's charges and carries the other into a carbonyl, a photolysis that
 lets RDKit hydrogenate the oxygen atom it releases, a lead smelting that does
 the same to the metal, a silver parting that does it to NO2, a Grignard that
 invents the proton of its own workup, a conjugate addition that drops the
-nucleophile's charge, a displacement that balances neither side, a sugar ring
-opened as if it were two molecules, a furan closed on carbons that keep a
+nucleophile's charge, a displacement that balances neither side, a catalytic
+cracking that opens a ring and writes the one molecule left as two, a sugar
+ring opened as if it were two molecules, a furan closed on carbons that keep a
 hydrogen too many, and two edits, an aldose-to-ketose isomerization and a
 lignin cleavage, that build a five-valent carbon. `tests/test_decoys.py`
 asserts
@@ -163,7 +164,7 @@ through the same check first. A decoy is never in `standard_templates()`, and
 the two counts in this paragraph are checked against the registry.
 
 The furan and the two five-valent carbons fail differently from the rest. The
-other sixteen produce a well-formed product set and are rejected by a validator;
+other seventeen produce a well-formed product set and are rejected by a validator;
 those three are refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
@@ -696,8 +697,8 @@ reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
 is a SMARTS restriction a curator wrote, not selectivity the engine derived.
 
 The `metallurgy` family was also written for the library rather than lifted;
-see "Metallurgy" below. So were `precious_metals` and `rare_earths`; see
-"Precious metals" and "Rare earths".
+see "Metallurgy" below. So were `petrochemistry`, `precious_metals` and
+`rare_earths`; see "Petrochemistry", "Precious metals" and "Rare earths".
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1447,6 +1448,48 @@ What stays outside the templates:
 RDKit gives released lead and aluminium implicit hydrogens and leaves iron,
 zinc and copper alone, so a template tested on zinc can still turn lead into
 PbH2. That is the `lead_smelting_implicit_hydrogen` decoy.
+
+## Petrochemistry
+
+`tests/test_petrochemistry.py` covers the `petrochemistry` family, a refinery
+from crude fractions to blendstock:
+
+    C2H6 -> C2H4 + H2                    steam cracking
+    C3H8 -> C3H6 + H2                    paraffin dehydrogenation
+    C6H14 -> C3H6 + C3H8                 catalytic cracking (beta scission)
+    C4H10 + H2 -> 2 C2H6                 hydrocracking
+    C6H12 -> C6H6 + 3 H2                 naphthene dehydrogenation
+    C7H16 -> C7H8 + 4 H2                 dehydrocyclization
+    n-C4H10 -> i-C4H10                   isomerization
+    i-C4H10 + i-C4H8 -> C8H18            alkylation
+    2 C2H4 -> 1-C4H8                     olefin dimerization
+    i-C4H8 + CH3OH <-> MTBE              etherification, both directions
+    RSH + H2 -> RH + H2S                 hydrodesulfurization, the easy end
+    C4H4S + 4 H2 -> C4H10 + H2S          thiophene HDS, the hard end
+    2 H2S + SO2 -> 3 S + 2 H2O           Claus
+
+What stays outside the templates:
+
+- **The mixture.** A refinery feed is a carbon-number range; a SMARTS is one
+  motif. Six of these are written out atom by atom and fire on that chain
+  length only -- heptane dehydrocyclizes, hexane and octane do not match,
+  though in practice they reform the same way. No cut, boiling range or
+  product slate is expressible.
+- **Selectivity.** The two cracking templates are the opposite failure: they
+  fire at every internal position at once, so n-heptane gives three cuts and
+  nothing ranks them. Alkylation writes one of the trimethylpentanes a real
+  unit makes.
+- **Conditions.** A reformer and an alkylation unit differ by 400 C; the
+  templates do not. Equilibrium limits, the acid sites, coking and
+  regeneration are absent, and no octane number is computed or claimed.
+- **Hazards.** HF alkylation and H2S carry the same generic caveat as an
+  esterification.
+
+`[CH2:1][CH2:2][CH2:3]` matches a cycloalkane as readily as a chain, and
+breaking one ring bond leaves a single molecule, so the two products written
+duplicate its atoms -- cyclohexane comes back as 1-pentene plus butane. The
+shipped templates carry `;!R`; the version without it is the
+`catalytic_cracking_ring_blind` decoy.
 
 ## Rare earths
 

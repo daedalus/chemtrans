@@ -39,6 +39,8 @@ ACROLEIN = "C=CC=O"
 CYANIDE = "[C-]#N"
 LEAD_OXIDE = "O=[Pb]"
 CARBON_MONOXIDE = "[C-]#[O+]"
+CYCLOHEXANE = "C1CCCCC1"
+HEXANE = "CCCCCC"
 GLUCOPYRANOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
 XYLOSE = "OC[C@@H](O)[C@H](O)[C@@H](O)C=O"
 LIGNIN_DIMER = "COc1cc([C@H](O)[C@@H](CO)Oc2ccccc2OC)ccc1O"
@@ -62,6 +64,7 @@ TRIGGERS = {
     "grignard_addition_without_workup": [ACETALDEHYDE, GRIGNARD],
     "michael_addition_losing_the_charge": [ACROLEIN, CYANIDE],
     "displacement_without_electron_balance": ["[Al]", "[Fe+3]"],
+    "catalytic_cracking_ring_blind": [CYCLOHEXANE],
     "pyranose_opening_in_two_fragments": [GLUCOPYRANOSE],
     "furan_closure_aromatic_carbons": [XYLOSE],
     "lignin_ketone_implicit_hydrogen": [LIGNIN_DIMER],
@@ -141,7 +144,7 @@ def test_the_readme_counts_the_decoys_it_claims():
     words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
              12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen",
              16: "sixteen", 17: "seventeen", 18: "eighteen",
-             19: "nineteen"}
+             19: "nineteen", 20: "twenty"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)
@@ -275,6 +278,25 @@ def test_the_lead_smelting_control_passes_its_check():
     on_zinc = validation_of(library.template("lead_smelting_implicit_hydrogen"),
                             ["O=[Zn]", CARBON_MONOXIDE])
     assert on_zinc.valid
+
+
+def test_the_cracking_control_passes_its_check():
+    """`catalytic_cracking` is the same beta scission with ;!R on all three
+    carbons, so a ring never matches. Run on hexane it balances, and the
+    decoy run on hexane balances too: the defect is the ring, not the edit,
+    so a test on an acyclic feed would have missed it."""
+    cracking = validation_of(library.template("catalytic_cracking"), [HEXANE])
+    assert cracking.checks["no_atoms_created"] is True
+    assert cracking.atom_delta == {}
+    assert cracking.valid
+
+    on_a_chain = validation_of(
+        library.template("catalytic_cracking_ring_blind"), [HEXANE])
+    assert on_a_chain.valid
+
+    # And the sound template simply does not fire on the ring.
+    assert ChemTransEngine(
+        [library.template("catalytic_cracking")]).predict([CYCLOHEXANE]) == []
 
 
 def test_the_silver_parting_control_passes_its_check():
