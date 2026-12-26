@@ -19,7 +19,19 @@ from .conditions import (
     outlook,
     template_conditions,
 )
-from .discovery import Discovery, explore, find_gaps, summarize
+from .discovery import (
+    CONFIDENT_AT,
+    TRIAGE_CRITERIA,
+    TRIAGE_LIMITATIONS,
+    Discovery,
+    Triaged,
+    explore,
+    find_gaps,
+    render_report,
+    summarize,
+    triage,
+    triage_report,
+)
 from .engine import ChemTransEngine
 from .library import (
     DECOYS,
@@ -84,9 +96,12 @@ from .yields import (
 )
 
 __all__ = [
+    "CONFIDENT_AT",
     "DECOYS",
     "KNOWN_REACTIONS",
     "PAULING_ELECTRONEGATIVITY",
+    "TRIAGE_CRITERIA",
+    "TRIAGE_LIMITATIONS",
     "AtomOxidation",
     "ChemTransEngine",
     "Conditions",
@@ -108,6 +123,7 @@ __all__ = [
     "SynthesisRoute",
     "TemplateFailure",
     "ThermodynamicsReport",
+    "Triaged",
     "ValidationReport",
     "analyze_chelation",
     "analyze_cycle",
@@ -139,6 +155,7 @@ __all__ = [
     "pressure_effect",
     "reaction_thermodynamics",
     "reactions_for",
+    "render_report",
     "resonance_forms",
     "same_resonance_system",
     "standard_templates",
@@ -150,6 +167,8 @@ __all__ = [
     "theoretical_yield",
     "thermo_data",
     "thermochemistry",
+    "triage",
+    "triage_report",
     "turn_over",
     "turnover_number",
     "unify",
