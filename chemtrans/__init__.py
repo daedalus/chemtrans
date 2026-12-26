@@ -1,5 +1,8 @@
 from .discovery import Discovery, explore, find_gaps, summarize
 from .engine import ChemTransEngine
+from .resonance import (
+    canonical_resonance, resonance_forms, same_resonance_system, unify,
+)
 from .library import (
     KNOWN_REACTIONS, KnownReaction, default_engine, known_molecules,
     reactions_for, standard_templates,
@@ -30,5 +33,7 @@ __all__ = [
     "le_chatelier", "thermo_data", "thermochemistry",
     "KNOWN_REACTIONS", "KnownReaction", "default_engine", "known_molecules",
     "reactions_for", "standard_templates",
+    "canonical_resonance", "resonance_forms", "same_resonance_system",
+    "unify",
 ]
 __version__ = "0.1.0"

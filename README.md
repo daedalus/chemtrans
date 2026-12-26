@@ -191,6 +191,55 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## Resonance forms
+
+A molecule drawn two ways is one molecule, but two SMILES are two
+dictionary keys. `chemtrans/resonance.py` reconciles them.
+
+The problem is narrower than it looks, and the examples everyone reaches
+for are the wrong ones. Canonical SMILES **already** collapses resonance
+related by symmetry -- carboxylate, nitro, nitrate, allyl cation all give
+one string however they are drawn, because the alternatives are the same
+graph with the atoms relabelled. What survives is *asymmetric* resonance,
+where the forms are genuinely different graphs. In common chemistry that
+is three cases:
+
+```
+enolate       [CH2-]C(C)=O   and   C=C(C)[O-]
+amide         CC(N)=O        and   CC(=[NH2+])[O-]
+thiocyanate   N#C[S-]        and   [N-]=C=S
+```
+
+```python
+from chemtrans import canonical_resonance, same_resonance_system
+
+canonical_resonance("CC(=O)[CH2-]")                    # 'C=C(C)[O-]'
+same_resonance_system("CC(=O)[CH2-]", "CC([O-])=C")    # True
+```
+
+The representative is the lexicographic minimum of the enumerated forms:
+deterministic, which is the only property a canonical form needs, and
+**not** a claim about which structure contributes most. For hydrazoic acid
+it picks a charge-separated form no chemist would draw first. That is
+fine, and it would be wrong to read it as naming the major contributor.
+
+`explore(..., unify_resonance=True)` applies this to deduplication and to
+the novelty check, so a catalogued molecule drawn the other way is
+recognised. It is off by default: enumeration costs time per molecule and
+most libraries never emit the asymmetric cases.
+
+**Resonance is not tautomerism.** Acetone and prop-1-en-2-ol differ by
+where a hydrogen sits, which makes them two compounds that interconvert,
+not two drawings of one. Nothing here merges them, and a test holds that
+line -- merging tautomers would be a worse error than leaving resonance
+forms apart.
+
+**When the enumeration is truncated it says so and gives up the
+unification.** A large conjugated system can have very many forms, and a
+minimum taken over whichever subset was generated first would depend on
+generation order -- the one thing a canonical form may not do. The result
+falls back to plain canonical SMILES and sets `truncated`.
+
 ## The template library
 
 The package ships a curated template library. Until recently it shipped none
