@@ -191,6 +191,65 @@ two further limitations are recorded as executable tests:
   `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
   hydroxide whose charges cancel, and passes every check the engine has.
 
+## Catalyst turnover
+
+A catalyst is consumed in one step and regenerated in a later one, so one
+palladium atom carries thousands of couplings. `predict` spends it like any
+reagent, and three templates spelling out a Suzuki cycle looked like three
+unrelated reactions -- nothing recorded that the palladium released by the
+third step is the palladium taken by the first.
+
+```python
+from chemtrans import analyze_cycle, turn_over
+
+run = turn_over([OXIDATIVE_ADDITION, TRANSMETALATION, REDUCTIVE_ELIMINATION],
+                {"[Pd]": 1, "Brc1ccccc1": 3, "OB(O)c1ccccc1": 3}, turns=3)
+
+run.turns_completed        # 3
+run.final_pool             # one Pd, three biphenyls, no bromobenzene left
+run.catalyst_intact        # True
+
+analyze_cycle(list(run.history)).catalysts       # ('[Pd]',)
+analyze_cycle(list(run.history)).intermediates   # the two organopalladiums
+```
+
+The palladium is handed in once and never topped up. Each turn takes
+reactants from the pool and returns products to it, so the claim that one
+catalyst serves many passes is executed rather than asserted.
+
+**Telling a catalyst from an intermediate.** Both net to zero over a pass,
+so counting cannot separate them. The order can: a catalyst is taken from
+the pool before it is returned, an intermediate is made before it is used.
+That puts palladium among the catalysts and both organopalladium species
+among the intermediates, which is the chemistry. It does mean the steps
+have to be in mechanistic order for the labels to mean anything -- rotating
+the cycle makes an intermediate look like the catalyst, and a test pins
+that rather than leaving it implicit.
+
+**Telling a catalyst from a sacrificial reagent.** A species on both sides
+that does *not* return to its starting amount is consumed overall. That is
+a reagent, not a catalyst, and calling it one would be the whole error, so
+it is reported separately as `sacrificial`.
+
+A turn that cannot complete is rolled back rather than left half-finished,
+which would strand an intermediate in the pool and make the catalyst look
+consumed. `stalled_at` names the step and `turns_completed` counts whole
+turns only.
+
+**Four things it does not do.**
+
+- **The turn count is an argument, not a prediction.** Ask for fifty turns
+  with enough substrate and you get fifty.
+- **Catalyst deactivation is not modelled** -- aggregation to palladium
+  black, ligand loss, poisoning. That is what actually ends a real cycle,
+  so a turnover number taken from a run here would be fiction.
+  `turnover_number` exists, takes two measured amounts, and says in its
+  docstring that nothing in this package predicts either.
+- **No rates**, so no turnover frequency and no rate-determining step.
+- **Each step takes the first pool combination it accepts**, in sorted
+  order for reproducibility. A real mixture would partition by
+  concentration between competing options.
+
 ## Chelate rings
 
 "Chelate" means precisely the formation of a ring, and RDKit's ring

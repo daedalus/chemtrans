@@ -1,5 +1,8 @@
 from .discovery import Discovery, explore, find_gaps, summarize
 from .engine import ChemTransEngine
+from .catalysis import (
+    CycleStep, analyze_cycle, turn_over, turnover_number,
+)
 from .chelation import (
     analyze_chelation, chelate_rings, denticity, is_chelated,
 )
@@ -38,6 +41,7 @@ __all__ = [
     "reactions_for", "standard_templates",
     "canonical_resonance", "resonance_forms", "same_resonance_system",
     "unify", "analyze_chelation", "chelate_rings", "denticity",
-    "is_chelated",
+    "is_chelated", "CycleStep", "analyze_cycle", "turn_over",
+    "turnover_number",
 ]
 __version__ = "0.1.0"
