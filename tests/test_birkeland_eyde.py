@@ -26,7 +26,9 @@ is about why:
 - **Resonance forms are distinct molecules.** NO2 written two equally valid
   ways gives two different canonical SMILES, so the engine holds two
   identities for one species.
-- **The quench is the process.** NO is thermodynamically unstable at room
+- **The quench is the process.** (Computable since, with
+  `chemtrans/thermo.py`; see the last test here.) NO is thermodynamically
+  unstable at room
   temperature; the arc makes it only because the gas is cooled in
   milliseconds, trapping it kinetically. Nothing represents that, so the
   engine models the easy half of a process whose difficulty was entirely in
@@ -250,11 +252,12 @@ def test_dioxygen_is_written_in_its_wrong_electronic_state():
 # What the process actually turned on
 # ==========================================================================
 
-def test_the_quench_has_no_representation():
+def test_the_quench_has_no_representation_in_the_template():
     """NO is unstable with respect to N2 and O2 at room temperature. The arc
     yields it only because the gas is cooled within milliseconds, trapping it
     kinetically. The engine applies the graph edit and reports NO as though
-    it simply sat there."""
+    it simply sat there. `chemtrans.thermo` can now express both halves of
+    that; the template still cannot, which is what this pins."""
     assert ARC.conditions["quench"] == "required"
     for token in ("quench", "3000", "millisecond"):
         assert token not in ARC.reaction_smarts
@@ -266,11 +269,48 @@ def test_the_quench_has_no_representation():
     assert reverse.predict([NO, NO], top_k=1)
 
 
+def test_the_quench_is_expressible_with_the_thermodynamics_module():
+    """The reason the arc works, in numbers.
+
+    Decomposition of NO is overwhelmingly favoured at room temperature --
+    an equilibrium constant around 1e30 -- and the gas survives anyway
+    because nothing happens at a measurable rate once it is cold. Hot, it
+    equilibrates instantly. Cooling in milliseconds is therefore not an
+    incidental detail of the plant but the entire reason there is a
+    product.
+
+    The activation energy below is illustrative, the right order for an
+    uncatalysed bond-breaking step rather than a measured value.
+    """
+    from chemtrans import (
+        Kinetics, arrhenius_rate, half_life_first_order,
+        reaction_thermodynamics,
+    )
+
+    decomposition = reaction_thermodynamics(
+        [("[N]=O", 2)], [("N#N", 1), ("O=O", 1)])
+    assert decomposition.spontaneous
+    assert decomposition.equilibrium_constant > 1e25
+
+    illustrative = Kinetics(a_factor=1e13, activation_energy=300.0,
+                            source="illustrative, not measured")
+    assert half_life_first_order(arrhenius_rate(illustrative, 3000.0)) < 1e-6
+    assert half_life_first_order(arrhenius_rate(illustrative, 298.15)) > 1e27
+
+    # The arc itself: endothermic, and hopeless until it is very hot.
+    arc = reaction_thermodynamics([("N#N", 1), ("O=O", 1)], [("[N]=O", 2)])
+    assert arc.delta_h > 180
+    assert arc.equilibrium_constant < 1e-25
+
+
 def test_the_endothermicity_and_energy_cost_are_free_text():
     """+180 kJ/mol, and ~2-3 MJ per mol of fixed nitrogen in practice. That
     figure is why Haber-Bosch displaced the process, and it is the whole
-    subject of present-day plasma research. `conditions` carries it; nothing
-    reads it."""
+    subject of present-day plasma research. `conditions` carries it as a
+    string and nothing reads it; the enthalpy itself is computable from
+    `chemtrans.thermo`, but the practical energy cost -- which includes
+    every inefficiency of the plant -- is not a thermodynamic quantity and
+    remains free text."""
     assert ARC.conditions["energy_MJ_per_mol_N"] == "~2-3"
     out = ChemTransEngine([ARC]).predict([N2, O2], top_k=1)[0]
     assert not hasattr(out, "enthalpy")

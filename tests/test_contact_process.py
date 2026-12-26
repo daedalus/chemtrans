@@ -10,6 +10,7 @@ Sulfuric acid, by the route industry actually uses:
 Step 2 is an equilibrium with the same thermodynamics-against-kinetics
 character as ammonia synthesis; `tests/test_haber_process.py` covers what that
 costs an engine with no concept of equilibrium, and it is not repeated here.
+(`chemtrans/thermo.py` computes it separately: dG = -141.7 kJ/mol at 298 K.)
 
 Steps 3 and 4 are the interesting ones. On paper SO3 + H2O -> H2SO4 is the
 obvious move, and it is a perfectly good graph edit: it balances, it conserves

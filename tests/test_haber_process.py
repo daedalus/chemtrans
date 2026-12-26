@@ -1,4 +1,4 @@
-"""The Haber-Bosch process: an equilibrium, modelled by something with no
+"""The Haber-Bosch process: an equilibrium, modelled by a template with no
 concept of equilibrium.
 
     N2 + 3 H2  <->  2 NH3        dH = -92 kJ/mol, 4 mol -> 2 mol
@@ -16,6 +16,13 @@ cannot hold:
   to get a usable rate.
 - Four moles become two, so pressure shifts it towards ammonia, hence the
   ~200 atm.
+
+Since this file was written, `chemtrans/thermo.py` has been added, and it
+computes the equilibrium from tabulated data: dG = -32.8 kJ/mol and
+K = 5.4e5 at 298 K, collapsing to K = 3e-4 at plant temperature. That is a
+separate calculation a caller can run, not something the template or
+`predict` consults -- the engine's own reports are unchanged, and the tests
+below still hold. The last test shows the two used together.
 
 None of temperature, pressure, catalyst, equilibrium position or rate has any
 representation here. The engine applies the graph edit and reports a product,
@@ -112,9 +119,11 @@ def test_reverse_reaction():
 
 def test_both_directions_are_reported_identically():
     """The forward and reverse templates each fire on their own feed and
-    produce an equally valid report. Nothing distinguishes them: there is no
-    equilibrium constant, no free energy, nothing to say which direction is
-    favoured, or that the answer depends on temperature and pressure.
+    produce an equally valid report. Nothing in the engine distinguishes
+    them: no equilibrium constant, no free energy, nothing to say which
+    direction is favoured or that the answer depends on temperature and
+    pressure. `chemtrans.thermo` can say all of that, but `predict` does
+    not consult it.
 
     Confidence is a bookkeeping number the template author chose, not a
     thermodynamic quantity, so it cannot carry that information either.
@@ -153,7 +162,8 @@ def test_the_temperature_tradeoff_is_unrepresentable():
     """Low temperature favours ammonia at equilibrium; high temperature is
     needed for rate. A template cannot hold either side of that, so the
     conditions the whole process is designed around stay empty unless a
-    curator supplies them by hand."""
+    curator supplies them by hand. (The thermodynamic half is computable
+    now -- see the last test in this file -- but not from the template.)"""
     assert HABER.conditions == {}
     curated = ReactionTemplate(
         name="haber_with_curated_conditions",
@@ -235,3 +245,32 @@ def test_bimolecular_disconnection_still_needs_its_starting_materials():
     assert engine.synthesize(
         starting_materials=[N2], target=NH3, max_steps=3
     ) == []
+
+
+# --------------------------------------------------------------------------
+# The two halves together
+# --------------------------------------------------------------------------
+
+def test_the_template_and_the_thermodynamics_answer_different_questions():
+    """What the engine is for, and what it is not for.
+
+    The template says ammonia is the structural consequence of the atoms
+    supplied. The thermodynamics says that consequence is strongly
+    favoured cold and hopeless hot, and that compressing the gas buys back
+    part of what heating costs. Neither displaces the other, and the
+    engine still does not consult the table.
+    """
+    from chemtrans import le_chatelier, reaction_thermodynamics
+
+    prediction = ChemTransEngine([HABER]).predict([N2, H2, H2, H2])[0]
+    assert [m.canonical_smiles for m in prediction.products] == ["N", "N"]
+    assert prediction.conditions == {}          # still empty
+
+    cold = reaction_thermodynamics([("N#N", 1), ("[H][H]", 3)], [("N", 2)])
+    hot = reaction_thermodynamics([("N#N", 1), ("[H][H]", 3)], [("N", 2)],
+                                  temperature=700.0)
+    assert cold.equilibrium_constant > 1e5      # favoured, and far too slow
+    assert hot.equilibrium_constant < 1e-3      # fast, and barely favoured
+
+    shift = le_chatelier([("N#N", 1), ("[H][H]", 3)], [("N", 2)])
+    assert shift["compression_shifts"] == "right"

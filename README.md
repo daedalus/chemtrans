@@ -150,7 +150,9 @@ to the number of electrons missing. The anode half-reaction comes out at +4 and
 needs four; the cathode at -2 and needs two.
 
 `tests/test_haber_process.py` covers ammonia synthesis, an equilibrium handled
-by an engine with no concept of equilibrium. Everything that makes Haber-Bosch
+by a template with no concept of equilibrium. (`chemtrans/thermo.py` computes
+the equilibrium itself; see "Thermodynamics and kinetics" below. The engine
+does not consult it.) Everything that makes Haber-Bosch
 what it is sits outside a graph edit: single-pass conversion is about 15% and
 the process depends on recycle; the reaction is exothermic so low temperature
 favours ammonia, while the 941 kJ/mol N#N bond needs high temperature for rate,
@@ -234,6 +236,63 @@ C=O, including a carboxylic acid's, so exploring acetic acid with methylamine
 and every check are content. **The filter removes results that break
 conservation laws; it cannot remove results that obey them and are still
 wrong.**
+
+## Thermodynamics and kinetics
+
+Everything else in this package reasons from structure. `chemtrans/thermo.py`
+does not, and cannot: a standard enthalpy of formation is measured, not
+derived from a graph. So this module is **a table of measurements plus the
+textbook equations that combine them**, and it refuses to answer for a
+species the table does not cover.
+
+That refusal is the design, not a gap in it. A plausible-looking equilibrium
+constant for a molecule nobody has measured would be the most damaging thing
+this package could emit -- worse than a fabricated structure, because a
+number carries more authority.
+
+```python
+from chemtrans import reaction_thermodynamics, le_chatelier, cell_potential
+
+haber = reaction_thermodynamics([("N#N", 1), ("[H][H]", 3)], [("N", 2)])
+haber.delta_g                  # -32.8 kJ/mol
+haber.equilibrium_constant     # 5.4e5
+reaction_thermodynamics([("N#N", 1), ("[H][H]", 3)], [("N", 2)],
+                        temperature=700.0).equilibrium_constant   # 3.2e-4
+```
+
+**Haber's compromise, in numbers.** Ammonia synthesis is strongly favoured
+cold and hopeless hot -- nine orders of magnitude of equilibrium constant
+between room temperature and plant temperature -- yet every plant runs hot,
+because the rate at 298 K is nil. `le_chatelier` supplies the other half:
+the reaction turns four moles of gas into two, so compression pushes it back
+to the right, which is why the plant is also at 200 bar. Both directions
+follow rigorously from a sign.
+
+**The Birkeland-Eyde quench.** Nitric oxide decomposition has an equilibrium
+constant around 1e30 at room temperature, and the gas survives anyway because
+nothing happens at a measurable rate once cold. Cooling within milliseconds
+is therefore not plant trivia but the entire reason there is a product. That
+needs both halves to state, which is why they arrived together.
+
+As a check on the arithmetic, water electrolysis returns 237.1 kJ per mole of
+hydrogen and a cell potential of 1.229 V -- both measured values, reproduced
+from formation data tabulated independently of them.
+
+**What it does not do.**
+
+- **It does not predict.** No species outside the table gets a number, and
+  the error says so rather than estimating one.
+- **Enthalpy and entropy are treated as temperature-independent**, the
+  standard first approximation. Good to a few percent over a hundred degrees,
+  and at arc temperatures good for an order of magnitude and no more. A far
+  extrapolation is flagged in the report's `warnings`.
+- **Standard states only.** No activity or fugacity corrections, so no
+  equilibrium *extent* is offered: an ideal-gas yield at an ammonia plant's
+  200 bar would be precise and wrong. `le_chatelier` gives direction only.
+- **The engine does not consult any of this.** `predict` still applies a
+  graph edit and reports it; a template still carries conditions as free
+  text. These are two calculations a caller can run together, not one
+  pipeline.
 
 ## Oxidation states
 
@@ -513,7 +572,8 @@ why:
   singlet, not the triplet diradical that ground-state oxygen actually is.
 - **The quench is the process.** NO is unstable at room temperature and
   survives only because the gas is cooled within milliseconds. Nothing
-  represents kinetic trapping, so the engine models the easy half of a process
+  represents kinetic trapping *in a template*, so the engine models the easy
+  half of a process
   whose difficulty lay entirely in the other half -- and will equally happily
   apply the reverse edit.
 

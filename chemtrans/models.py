@@ -55,6 +55,44 @@ class ValidationReport:
 
 
 @dataclass(frozen=True)
+class Kinetics:
+    """Measured Arrhenius parameters for one reaction.
+
+    Supplied by the caller, never derived: an activation energy cannot be
+    read off a molecular graph. `a_factor` carries whatever units the rate
+    law demands, and `arrhenius_rate` returns a constant in those units.
+    """
+    a_factor: float
+    activation_energy: float       # kJ/mol
+    order: int = 1
+    source: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ThermodynamicsReport:
+    """Whether a reaction is favourable, and by how much.
+
+    Favourable is not the same as fast, and this report deliberately says
+    nothing about rate.
+    """
+    temperature: float             # K
+    delta_h: float                 # kJ/mol
+    delta_s: float                 # J/mol/K
+    delta_g: float                 # kJ/mol
+    equilibrium_constant: float
+    spontaneous: bool
+    gas_mole_change: float = 0.0
+    warnings: list[str] = field(default_factory=list)
+    limitations: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class AtomOxidation:
     """One atom's oxidation state.
 
