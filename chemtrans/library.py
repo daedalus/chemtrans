@@ -1513,6 +1513,8 @@ MILLER_CHLORINATION = ReactionTemplate(
 # He2+ is real (He+ + He) and absent: RDKit allows neutral helium no bond.
 # Ionization of He, recombination with an electron and the beta decay of HT to
 # HeH+ are absent too: no electron can be written, and decay changes the element.
+# So is where 3He comes from (6Li + n -> 4He + T, then T -> 3He). What 3He does
+# in a dilution refrigerator is phase separation: chemtrans/dilution.py.
 
 HELIUM_PROTONATION = ReactionTemplate(
     name="helium_protonation",
@@ -1600,7 +1602,7 @@ HELIUM_HYDRIDE_CO2_PROTONATION = ReactionTemplate(
 
 HELIUM_ION_N2_CHARGE_TRANSFER = ReactionTemplate(
     name="helium_ion_n2_charge_transfer",
-    # H0 on the ion keeps HeH+ out, here and in the next two.
+    # H0 on the ion keeps HeH+ out, here and in the next three.
     reaction_smarts="[He+;H0;X0:1].[N+0:2]#[N+0:3]"
     ">>[He+0:1].[NH0+:2]#[N:3]",
     reaction_class="redox",
@@ -1622,6 +1624,21 @@ HELIUM_ION_N2_DISSOCIATION = ReactionTemplate(
     confidence=0.6,
     conditions={"phase": "gas"},
     notes="He+ + N2 -> He + N+ + N, dissociative charge transfer.",
+)
+
+HELIUM_ISOTOPE_CHARGE_TRANSFER = ReactionTemplate(
+    name="helium_isotope_charge_transfer",
+    # !3He takes [He] as well as [4He]: a bare symbol states no isotope.
+    reaction_smarts="[3He+;H0;X0:1].[He+0;!3He;X0:2]>>[He+0:1].[He+:2]",
+    reaction_class="redox",
+    reversible=True,
+    reverse_smarts="[3He+0;X0:1].[He+;!3He;H0;X0:2]>>[He+:1].[He+0:2]",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"phase": "gas"},
+    notes="3He+ + 4He -> 3He + 4He+. Close to thermoneutral, so it runs both "
+    "ways. The electron moves and the nuclei do not. The other templates of "
+    "the family take either isotope and keep its label.",
 )
 
 HELIUM_ION_CO_DISSOCIATION = ReactionTemplate(
@@ -3063,6 +3080,7 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         HELIUM_HYDRIDE_CO2_PROTONATION,
         HELIUM_ION_N2_CHARGE_TRANSFER,
         HELIUM_ION_N2_DISSOCIATION,
+        HELIUM_ISOTOPE_CHARGE_TRANSFER,
         HELIUM_ION_CO_DISSOCIATION,
     ),
     "photosynthesis": (

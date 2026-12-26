@@ -1484,7 +1484,7 @@ What stays outside the templates:
 
 ## Helium
 
-`tests/test_helium.py` covers the `helium` family, ten gas-phase ion reactions:
+`tests/test_helium.py` covers the `helium` family, eleven gas-phase ion reactions:
 
     He + H+ -> HeH+                     radiative association
     He + H2+ -> HeH+ + H                proton exchange, and its reverse
@@ -1494,6 +1494,10 @@ What stays outside the templates:
     He+ + N2 -> He + N2+                charge transfer
     He+ + N2 -> He + N+ + N             dissociative charge transfer
     He+ + CO -> He + C+ + O
+    3He+ + 4He <-> 3He + 4He+           between the isotopes
+
+Every template takes 3He as well as 4He and keeps the label: `[3HeH+]` and
+water give `[3He]`.
 
 What stays outside the templates:
 
@@ -1503,10 +1507,39 @@ What stays outside the templates:
   A template that makes it matches and returns nothing.
 - **Electrons, photons and nuclei.** Ionizing helium, recombination of HeH+ and
   the tritium decay that makes HeH+ in the laboratory cannot be written.
+- **Isotope balance.** The validators count elements, so a template that turned
+  3He into 4He would pass. A test pins this.
 - **Rates and energy.** He + H2+ is uphill from the ground state and its
   reverse is not; the validation report is the same for both.
 - **Oxidation states.** Helium has no Pauling electronegativity, so
   `analyze_redox` raises `ElectronegativityUnknown` on every reaction here.
+
+## The dilution refrigerator
+
+`chemtrans/dilution.py` covers what 3He is mostly wanted for below 1 K. It is
+not a reaction and has no template. Below about 0.87 K a 3He/4He mixture
+separates, and moving 3He from the concentrated phase into the dilute one
+absorbs heat:
+
+    Q = n3 (95 T_mc^2 - 11 T_in^2)
+
+```python
+from chemtrans import (dilution_base_temperature, dilution_cooling_power,
+                       he3_phase_split)
+
+dilution_cooling_power(1e-3, 0.010).cooling_power          # 8.4e-6 W
+dilution_base_temperature(1e-3, 0.0, 0.030).mixing_temperature   # 0.0102 K
+he3_phase_split(0.25).dilute                               # 0.803 mol
+```
+
+Flow is in mol/s and temperature in K. `T_in` is the 3He leaving the last heat
+exchanger; left out, it equals the mixing chamber's, the ideal case.
+
+- **An upper bound, not a design.** The still, the exchangers, Kapitza
+  resistance, viscous heating and circulated 4He are absent.
+- **Low-temperature limits.** The T^2 law is flagged above 0.04 K and refused at
+  0.867 K, where the phases merge. `he3_phase_split` is the T -> 0 limit; the
+  solubility's rise with temperature is not included.
 
 ## Biological nitrogen fixation
 

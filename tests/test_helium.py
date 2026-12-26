@@ -35,6 +35,7 @@ STEPS = [
     ("helium_hydride_co2_protonation", (HEH, CO2), (HE, HCO2_ION)),
     ("helium_ion_n2_charge_transfer", (HE_ION, N2), (HE, N2_ION)),
     ("helium_ion_n2_dissociation", (HE_ION, N2), (HE, "[N+]", "[N]")),
+    ("helium_isotope_charge_transfer", ("[3He+]", "[4He]"), ("[3He]", "[4He+]")),
     ("helium_ion_co_dissociation", (HE_ION, CO), (HE, "[C+]", "[O]")),
 ]
 
@@ -76,12 +77,53 @@ def test_every_template_of_the_family_is_exercised():
         ("helium_ion_n2_charge_transfer", (HE_ION, N2), (HEH, N2)),
         ("helium_ion_n2_dissociation", (HE_ION, N2), (HE, N2)),
         ("helium_ion_co_dissociation", (HE_ION, CO), (HEH, CO)),
+        # Between isotopes: 3He+ with 3He is no net change.
+        ("helium_isotope_charge_transfer", ("[3He+]", HE), ("[3He+]", "[3He]")),
     ],
 )
 def test_a_near_miss_substrate_is_refused(name, accepted, refused):
     """Control first. These are restrictions written into the SMARTS."""
     assert products_of(name, accepted)
     assert products_of(name, refused) == []
+
+
+# ==========================================================================
+# 3He
+# ==========================================================================
+
+
+@pytest.mark.parametrize(
+    "name,reactants,products",
+    [
+        ("helium_protonation", ("[3He]", PROTON), ("[3HeH+]",)),
+        ("helium_hydride_water_protonation", ("[3HeH+]", WATER), ("[3He]", HYDRONIUM)),
+        ("helium_ion_n2_charge_transfer", ("[3He+]", N2), ("[3He]", N2_ION)),
+    ],
+)
+def test_the_isotope_label_is_kept(name, reactants, products):
+    assert products_of(name, reactants) == [sorted(products)]
+
+
+def test_the_isotope_exchange_runs_backwards():
+    """Running the disconnection forwards gives back the reactants."""
+    entry = library.template("helium_isotope_charge_transfer")
+    back = ReactionTemplate(name="back", reaction_smarts=entry.reverse_smarts)
+    out = ChemTransEngine([back]).predict(["[3He]", "[4He+]"])
+    assert [sorted(m.canonical_smiles for m in p.products) for p in out] == [["[3He+]", "[4He]"]]
+
+
+def test_the_mass_balance_does_not_see_isotopes():
+    """The validators count elements. Turning 3He into 4He is transmutation
+    and passes; turning tritium into 3He changes the element and is caught."""
+
+    def report(smarts, reactant):
+        bad = ReactionTemplate(name="transmutation", reaction_smarts=smarts)
+        return ChemTransEngine([bad]).predict([reactant])[0].validation
+
+    assert report("[3He+0:1]>>[4He+0:1]", "[3He]").valid
+    decay = report("[3#1+:1]>>[3He+]", "[3H+]")
+    assert not decay.valid
+    assert decay.checks["no_atoms_created"] is False
 
 
 # ==========================================================================
