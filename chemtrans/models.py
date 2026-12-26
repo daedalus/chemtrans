@@ -44,6 +44,114 @@ class ValidationReport:
     checks: dict[str, bool] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    #: Total formal charge of the molecules examined, or None if one of them
+    #: could not be sanitized and the total is therefore unknown.
+    net_charge: int | None = None
+    #: Element counts of the molecules examined minus the counts expected,
+    #: keeping only non-zero entries: positive means atoms appeared,
+    #: negative means atoms went missing. None when no expectation was
+    #: supplied, or when sanitization failed and the counts are unknowable.
+    atom_delta: dict[str, int] | None = None
+
+
+@dataclass(frozen=True)
+class Kinetics:
+    """Measured Arrhenius parameters for one reaction.
+
+    Supplied by the caller, never derived: an activation energy cannot be
+    read off a molecular graph. `a_factor` carries whatever units the rate
+    law demands, and `arrhenius_rate` returns a constant in those units.
+    """
+    a_factor: float
+    activation_energy: float       # kJ/mol
+    order: int = 1
+    source: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class ThermodynamicsReport:
+    """Whether a reaction is favourable, and by how much.
+
+    Favourable is not the same as fast, and this report deliberately says
+    nothing about rate.
+    """
+    temperature: float             # K
+    delta_h: float                 # kJ/mol
+    delta_s: float                 # J/mol/K
+    delta_g: float                 # kJ/mol
+    equilibrium_constant: float
+    spontaneous: bool
+    gas_mole_change: float = 0.0
+    warnings: list[str] = field(default_factory=list)
+    limitations: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class AtomOxidation:
+    """One atom's oxidation state.
+
+    `index` is the atom's index in the molecule graph, or None for an
+    implicit hydrogen, which has no graph index; `attached_to` then gives
+    the heavy atom it hangs off. Implicit hydrogens are reported because
+    without them the states do not sum to the molecule's charge.
+    """
+    symbol: str
+    state: int
+    index: int | None = None
+    attached_to: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class RedoxReport:
+    """What was oxidized and what was reduced.
+
+    `electrons` is the number transferred, counted by pairing each
+    element's reactant states with its product states in sorted order.
+    Without atom mapping that pairing is a heuristic -- the one that
+    assumes the least movement -- and it is the only way to see a
+    disproportionation, where an element's totals cancel out.
+    """
+    is_redox: bool
+    oxidized: list[str] = field(default_factory=list)
+    reduced: list[str] = field(default_factory=list)
+    disproportionated: list[str] = field(default_factory=list)
+    electrons: int | None = None
+    changes: dict[str, Any] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    limitations: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class TemplateFailure:
+    """A template that matched but could not produce usable products.
+
+    This is the diagnosis for the case that otherwise looks exactly like a
+    non-match: `predict` returns nothing either way, and a curator has no
+    way to tell a template that did not apply from one that applied and
+    produced an impossible molecule.
+
+    `raw_smiles` is the unsanitized product as RDKit built it, which is
+    normally the fastest way to see the problem -- a five-valent carbon, say.
+    """
+    template_name: str
+    stage: str
+    detail: str
+    raw_smiles: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
 
 
 @dataclass

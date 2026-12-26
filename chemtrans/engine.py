@@ -1,18 +1,30 @@
 from __future__ import annotations
 
 from collections import deque
-from itertools import combinations
-from .chemistry import parse_molecule, execute_reaction, validate_molecules
+from itertools import product
+from .chemistry import (
+    atom_inventory, execute_reaction, parse_molecule, validate_molecules,
+)
+from dataclasses import replace
+
 from .models import (
     Molecule, ReactionTemplate, ProductPrediction, SynthesisRoute, ReactionStep,
+    TemplateFailure,
 )
 
 
 class ChemTransEngine:
     """Template-driven forward predictor and bounded retrosynthesis prototype."""
 
+    #: Largest reverse-template arity the retrosynthesis search will try.
+    #: Candidate reactant tuples grow as pool**arity, so this is a brake on
+    #: the search, not a statement about chemistry.
+    MAX_REVERSE_ARITY = 3
+
     def __init__(self, templates: list[ReactionTemplate] | None = None):
         self._templates: dict[str, ReactionTemplate] = {}
+        #: template name -> number of molecules its reverse SMARTS consumes
+        self._reverse_arity: dict[str, int] = {}
         for template in templates or []:
             self.register_template(template)
 
@@ -35,6 +47,8 @@ class ChemTransEngine:
                 rev = rdChemReactions.ReactionFromSmarts(template.reverse_smarts)
                 if rev is None:
                     raise ValueError("RDKit could not parse reverse SMARTS")
+                # Cache here rather than re-parsing inside the search loop.
+                self._reverse_arity[template.name] = rev.GetNumReactantTemplates()
         except ImportError as exc:
             raise RuntimeError("RDKit is required to register reaction templates") from exc
         self._templates[template.name] = template
@@ -42,18 +56,56 @@ class ChemTransEngine:
     def molecule(self, smiles: str) -> Molecule:
         return parse_molecule(smiles)
 
-    def predict(self, reactants: list[str], top_k: int = 20) -> list[ProductPrediction]:
+    def predict(self, reactants: list[str], top_k: int = 20,
+                failures: list[TemplateFailure] | None = None
+                ) -> list[ProductPrediction]:
+        """Apply every template to one reactant set.
+
+        Pass a list as `failures` to be told which templates matched and
+        then produced something unusable. Without it, a template that fires
+        and builds an impossible molecule is indistinguishable from one that
+        never matched: both contribute nothing to the result. See
+        `diagnose` for the convenient form.
+        """
         if top_k < 1:
             raise ValueError("top_k must be >= 1")
         molecules = [parse_molecule(s) for s in reactants]
+        # A template application must not change total formal charge. Carry
+        # the reactants' charge through so the product set can be checked
+        # against it; the products alone say nothing about what it should be.
+        reactant_charge = sum(
+            0 if m.formal_charge is None else m.formal_charge for m in molecules
+        )
+        # Likewise the element counts: a product set cannot say on its own
+        # which atoms it ought to have contained.
+        reactant_atoms = atom_inventory(molecules)
         predictions: list[ProductPrediction] = []
         for template in self._templates.values():
+            local_failures: list[TemplateFailure] = []
             try:
-                product_sets = execute_reaction(template.reaction_smarts, molecules)
-            except Exception:
+                product_sets = execute_reaction(
+                    template.reaction_smarts, molecules,
+                    failures=local_failures,
+                )
+            except Exception as exc:
+                if failures is not None:
+                    failures.append(TemplateFailure(
+                        template_name=template.name,
+                        stage="reaction_setup",
+                        detail=f"{type(exc).__name__}: {exc}",
+                    ))
                 continue
+            if failures is not None:
+                failures.extend(
+                    replace(f, template_name=template.name)
+                    for f in local_failures
+                )
             for products in product_sets:
-                validation = validate_molecules(products)
+                validation = validate_molecules(
+                    products,
+                    expected_charge=reactant_charge,
+                    expected_atoms=reactant_atoms,
+                )
                 predictions.append(ProductPrediction(
                     products=products,
                     template_name=template.name,
@@ -137,38 +189,41 @@ class ChemTransEngine:
             for template in self._templates.values():
                 if not template.reversible or not template.reverse_smarts:
                     continue
-                try:
-                    precursor_sets = execute_reaction(
-                        template.reverse_smarts, [current], max_products=50
-                    )
-                except Exception:
+                arity = self._reverse_arity.get(template.name, 1)
+                if arity < 1 or arity > self.MAX_REVERSE_ARITY:
                     continue
 
-                for precursors in precursor_sets:
-                    if not precursors:
+                for consumed in self._reverse_reactant_sets(frontier, current, arity):
+                    try:
+                        precursor_sets = execute_reaction(
+                            template.reverse_smarts, list(consumed), max_products=50
+                        )
+                    except Exception:
                         continue
-                    # Avoid no-op and runaway expansions.
-                    if len(precursors) == 1 and (
-                        precursors[0].canonical_smiles == current.canonical_smiles
-                    ):
-                        continue
-                    new_frontier = list(frontier)
-                    idx = next(
-                        i for i, m in enumerate(new_frontier)
-                        if m.canonical_smiles == current.canonical_smiles
-                    )
-                    new_frontier.pop(idx)
-                    new_frontier.extend(precursors)
-                    step = ReactionStep(
-                        template_name=template.name,
-                        reaction_class=template.reaction_class,
-                        reactants=list(precursors),
-                        products=[current],
-                        confidence=template.confidence,
-                        evidence=template.evidence,
-                        conditions=dict(template.conditions),
-                    )
-                    queue.append((new_frontier, reverse_steps + [step], depth + 1))
+
+                    for precursors in precursor_sets:
+                        if not precursors:
+                            continue
+                        # Avoid no-op and runaway expansions: a disconnection
+                        # that gives back exactly what it consumed.
+                        if sorted(m.canonical_smiles for m in precursors) == sorted(
+                            m.canonical_smiles for m in consumed
+                        ):
+                            continue
+                        new_frontier = self._without(frontier, consumed)
+                        new_frontier.extend(precursors)
+                        step = ReactionStep(
+                            template_name=template.name,
+                            reaction_class=template.reaction_class,
+                            reactants=list(precursors),
+                            products=list(consumed),
+                            confidence=template.confidence,
+                            evidence=template.evidence,
+                            conditions=dict(template.conditions),
+                        )
+                        queue.append(
+                            (new_frontier, reverse_steps + [step], depth + 1)
+                        )
 
         # De-duplicate equivalent routes.
         unique = {}
@@ -187,6 +242,95 @@ class ChemTransEngine:
             key=lambda r: (r.score, -len(r.steps)),
             reverse=True,
         )[:top_k]
+
+    def _reverse_reactant_sets(self, frontier: list[Molecule],
+                               current: Molecule, arity: int):
+        """Ordered reactant tuples to try against a reverse template.
+
+        A reverse template of arity 1 is handed the molecule being expanded,
+        which is the whole story for most disconnections. Above that it needs
+        several molecules at once -- reversing a reaction that produced two
+        things consumes both -- so tuples are drawn from the molecules on the
+        frontier, and every tuple must contain `current` so that expanding
+        this molecule is what the step actually does.
+
+        Repetition is allowed. A disconnection taking two equivalents of one
+        molecule (2 NH3 from the Haber equilibrium, or any dimerisation) is
+        then reachable from a frontier holding a single copy. Only one
+        frontier entry is consumed in that case: retrosynthesis here plans
+        connectivity, not stoichiometry, and surplus equivalents produced by
+        the same step are left implicit.
+
+        Orderings matter because a reaction SMARTS matches its reactant
+        templates positionally, so permutations are yielded, not just
+        combinations.
+        """
+        if arity == 1:
+            yield (current,)
+            return
+
+        # Distinct molecules available, `current` first for determinism.
+        pool: list[Molecule] = [current]
+        seen = {current.canonical_smiles}
+        for molecule in frontier:
+            if molecule.canonical_smiles not in seen:
+                seen.add(molecule.canonical_smiles)
+                pool.append(molecule)
+
+        for tuple_ in product(pool, repeat=arity):
+            if any(m.canonical_smiles == current.canonical_smiles for m in tuple_):
+                yield tuple_
+
+    @staticmethod
+    def _without(frontier: list[Molecule], consumed) -> list[Molecule]:
+        """Frontier minus one entry per consumed molecule, where present.
+
+        A molecule requested more times than the frontier holds it consumes
+        only what is there; the rest is surplus from the same step and needs
+        no separate resolution.
+        """
+        remaining = list(frontier)
+        for molecule in consumed:
+            for i, candidate in enumerate(remaining):
+                if candidate.canonical_smiles == molecule.canonical_smiles:
+                    remaining.pop(i)
+                    break
+        return remaining
+
+    def diagnose(self, reactants: list[str], top_k: int = 20) -> dict:
+        """Why did `predict` return what it returned?
+
+        Returns the predictions alongside the templates that matched and
+        then failed, which is the distinction `predict` alone cannot make:
+        an empty `predictions` with an empty `failures` means nothing
+        matched, while an empty `predictions` with failures listed means a
+        template fired and its products could not be sanitized. The two
+        call for completely different fixes and used to look identical.
+        """
+        failures: list[TemplateFailure] = []
+        predictions = self.predict(reactants, top_k=top_k, failures=failures)
+        return {
+            "reactants": list(reactants),
+            "predictions": predictions,
+            "failures": [f.to_dict() for f in failures],
+            "matched_nothing": not predictions and not failures,
+            "limitations": [
+                "A template that produced nothing and failed nothing simply "
+                "did not match these reactants.",
+                "A failure means the template matched and built a product "
+                "that could not be sanitized; the SMARTS is wrong, not the "
+                "reactants.",
+            ],
+        }
+
+    def redox(self, reactants: list[str], products: list[str]):
+        """Which atoms were oxidized and which reduced.
+
+        A convenience over `chemtrans.oxidation.analyze_redox`, which does
+        the work and documents what the answer is worth.
+        """
+        from .oxidation import analyze_redox
+        return analyze_redox(list(reactants), list(products))
 
     def analyze(self, reactants: list[str], product: str) -> dict:
         """Compare a proposed product to known forward template applications."""

@@ -106,12 +106,72 @@ the CLI, in `.github/workflows/tests.yml`.
 
 ## Known-reaction tests
 
-`tests/test_known_reactions.py` checks the engine against textbook organic
-reactions -- Fischer esterification, amide condensation, Diels-Alder, Williamson
-ether synthesis, Suzuki coupling, ester hydrolysis and ketone reduction -- in
+`tests/test_known_reactions.py` checks the engine against textbook reactions in
 both the forward and, where a reverse template is curated, the retrosynthetic
 direction. Expected products were confirmed against RDKit, not asserted from
-memory.
+memory. Currently covered:
+
+| | |
+|---|---|
+| Fischer esterification | Amide condensation |
+| Diels-Alder cycloaddition | Williamson ether synthesis |
+| Suzuki coupling | Ester hydrolysis |
+| Ketone reduction | Primary alcohol oxidation |
+| Imine (Schiff base) formation | Acetal formation |
+| Alkene hydrogenation | Alkene bromination |
+| Markovnikov hydration | Friedel-Crafts acylation |
+| Peptide bond formation | SN2 cyanide displacement |
+| Saponification | Acid-base neutralization |
+
+The last four involve ions, which is deliberate: they exercise charge
+conservation at a non-zero total.
+
+`tests/test_fischer_tropsch.py` covers syngas chemistry -- methanation, chain
+growth to ethane, and the competing water-gas shift. Fischer-Tropsch is chain
+growth, and a real run gives a distribution of chain lengths set by the
+Anderson-Schulz-Flory parameter. A reaction SMARTS fixes the chain length when
+it is written and consumes an exact number of reactant molecules, so each n
+needs its own template and no distribution can emerge; the tests show the n=1
+template refusing an n=2 feed and the reverse. Carbon monoxide also makes a
+good charge-check case, being charge-separated (`[C-]#[O+]`) yet neutral.
+
+(Two unrelated Fischers now appear in the suite: `fischer_esterification` and
+Fischer-Tropsch share only a surname.)
+
+`tests/test_electrolysis.py` covers water electrolysis, where the reagent is a
+voltage. Two limits meet here. The reaction runs uphill and the engine cannot
+tell that from a spontaneous one -- energetics are outside what a graph edit
+expresses. And the half-reactions are unrepresentable rather than merely
+unrepresented, because a free electron has no SMILES.
+
+That second point has a useful consequence: write a half-reaction without its
+electrons and the charge check rejects it, with the size of the imbalance equal
+to the number of electrons missing. The anode half-reaction comes out at +4 and
+needs four; the cathode at -2 and needs two.
+
+`tests/test_haber_process.py` covers ammonia synthesis, an equilibrium handled
+by a template with no concept of equilibrium. (`chemtrans/thermo.py` computes
+the equilibrium itself; see "Thermodynamics and kinetics" below. The engine
+does not consult it.) Everything that makes Haber-Bosch
+what it is sits outside a graph edit: single-pass conversion is about 15% and
+the process depends on recycle; the reaction is exothermic so low temperature
+favours ammonia, while the 941 kJ/mol N#N bond needs high temperature for rate,
+and the real process is the compromise between them. The engine reports the
+forward and reverse directions identically, with nothing to say which is
+favoured.
+
+It also exercises a bimolecular disconnection, since reversing it consumes two
+ammonia molecules at once (see below).
+
+`tests/test_contact_process.py` covers sulfuric acid, and records a different
+kind of gap from the rest. On paper `SO3 + H2O -> H2SO4` is the obvious step,
+and as a graph edit it is flawless: balanced, charge-conserving, right product.
+Industry avoids it, because SO3 meeting water is violently exothermic and
+throws an acid mist that absorption towers cannot capture; the real route
+absorbs SO3 into concentrated acid to make oleum and dilutes that instead. The
+engine reports the shortcut and the real route identically. The difference is
+neither thermodynamic nor structural but a question of operability, and nothing
+in a reaction SMARTS can carry it.
 
 `tests/test_gold_chloride.py` covers gold chloride chemistry, as a deliberate
 stress test of chemistry this engine is *not* built for. Dissolving gold in
@@ -121,16 +181,487 @@ product's connectivity.
 
 Both files end with tests that pin down limitations rather than hide them:
 regioselectivity is not modelled, a graph match does not imply feasibility, and
-notably `validation.valid` means only that RDKit could sanitize the graph -- a
-charge-broken product set passes it. Two findings are recorded there as
-executable tests:
+two further limitations are recorded as executable tests:
 
-- `atom_inventory` counts explicit hydrogens but not implicit ones, so a
-  correctly balanced equation can appear unbalanced and does so silently. Use
-  it for heavy-element accounting only.
 - Templates that map hydrogen atoms never match, because the parser keeps
   hydrogens implicit and the engine does not add them. Proton transfers are out
   of reach for the current template format.
+- Charge conservation is necessary but not sufficient. A template can balance
+  charge across the arrow and still produce nonsense; the worked example in
+  `tests/test_gold_chloride.py` yields a protonated nitrosyl cation and a
+  hydroxide whose charges cancel, and passes every check the engine has.
+
+## Reaction discovery
+
+`chemtrans/discovery.py` answers the question the rest of the API does not.
+`predict` takes one specific reactant set, `synthesize` works backwards from a
+target, and `analyze` checks a proposed product; none of them asks *what can
+this shelf of reagents make?* `explore` does, by enumerating reactant
+combinations and applying the library to each. It is forward search where
+`synthesize` is backward search.
+
+```python
+from chemtrans import ChemTransEngine, explore, summarize
+
+engine = ChemTransEngine([esterification, imine_formation])
+found = explore(engine, ["CC(=O)O", "CCO"], max_reactants=2)
+summarize(found)["products"]       # ['CC(=O)OC(C)=O', 'CCOC(C)=O', 'O', ...]
+```
+
+Combinations are ordered and allow repetition, for two reasons this codebase
+has met before: a reaction SMARTS matches its reactant templates positionally,
+so A + B and B + A are different inputs; and a molecule may react with another
+copy of itself -- two acetic acids give the anhydride, which is the sort of
+thing a person scanning a shelf by hand overlooks. Deduplication then collapses
+the orderings, so each finding is reported once.
+
+`require_valid` (default true) keeps only applications that pass validation,
+so the charge and mass-balance checks do the filtering. Setting it false is how
+you find out a template is wrong: the filtered view is for using a library, the
+unfiltered view is for debugging one. `find_gaps` is the complement, reporting
+which transformations the library *cannot* reach -- the question that tells a
+curator what to write next.
+
+The enumeration is bounded up front and **refuses rather than truncating**: an
+answer to "is there anything here?" that stopped early without saying so would
+be worse than no answer.
+
+**What discovery means here.** Every result is a template application, which is
+a graph-level hypothesis and nothing more. Enumerating hypotheses
+systematically is not discovering chemistry, and `novel` means only "absent
+from the declared known set". What the module genuinely offers is coverage and
+filtering. The boundary is pinned as a test: the imine template matches any
+C=O, including a carboxylic acid's, so exploring acetic acid with methylamine
+"discovers" an imine where the real reaction gives an amide -- and charge, mass
+and every check are content. **The filter removes results that break
+conservation laws; it cannot remove results that obey them and are still
+wrong.**
+
+## Thermodynamics and kinetics
+
+Everything else in this package reasons from structure. `chemtrans/thermo.py`
+does not, and cannot: a standard enthalpy of formation is measured, not
+derived from a graph. So this module is **a table of measurements plus the
+textbook equations that combine them**, and it refuses to answer for a
+species the table does not cover.
+
+That refusal is the design, not a gap in it. A plausible-looking equilibrium
+constant for a molecule nobody has measured would be the most damaging thing
+this package could emit -- worse than a fabricated structure, because a
+number carries more authority.
+
+```python
+from chemtrans import reaction_thermodynamics, le_chatelier, cell_potential
+
+haber = reaction_thermodynamics([("N#N", 1), ("[H][H]", 3)], [("N", 2)])
+haber.delta_g                  # -32.8 kJ/mol
+haber.equilibrium_constant     # 5.4e5
+reaction_thermodynamics([("N#N", 1), ("[H][H]", 3)], [("N", 2)],
+                        temperature=700.0).equilibrium_constant   # 3.2e-4
+```
+
+**Haber's compromise, in numbers.** Ammonia synthesis is strongly favoured
+cold and hopeless hot -- nine orders of magnitude of equilibrium constant
+between room temperature and plant temperature -- yet every plant runs hot,
+because the rate at 298 K is nil. `le_chatelier` supplies the other half:
+the reaction turns four moles of gas into two, so compression pushes it back
+to the right, which is why the plant is also at 200 bar. Both directions
+follow rigorously from a sign.
+
+**The Birkeland-Eyde quench.** Nitric oxide decomposition has an equilibrium
+constant around 1e30 at room temperature, and the gas survives anyway because
+nothing happens at a measurable rate once cold. Cooling within milliseconds
+is therefore not plant trivia but the entire reason there is a product. That
+needs both halves to state, which is why they arrived together.
+
+As a check on the arithmetic, water electrolysis returns 237.1 kJ per mole of
+hydrogen and a cell potential of 1.229 V -- both measured values, reproduced
+from formation data tabulated independently of them.
+
+**What it does not do.**
+
+- **It does not predict.** No species outside the table gets a number, and
+  the error says so rather than estimating one.
+- **Enthalpy and entropy are treated as temperature-independent**, the
+  standard first approximation. Good to a few percent over a hundred degrees,
+  and at arc temperatures good for an order of magnitude and no more. A far
+  extrapolation is flagged in the report's `warnings`.
+- **Standard states only.** No activity or fugacity corrections, so no
+  equilibrium *extent* is offered: an ideal-gas yield at an ammonia plant's
+  200 bar would be precise and wrong. `le_chatelier` gives direction only.
+- **The engine does not consult any of this.** `predict` still applies a
+  graph edit and reports it; a template still carries conditions as free
+  text. These are two calculations a caller can run together, not one
+  pipeline.
+
+## Oxidation states
+
+`chemtrans/oxidation.py` computes oxidation states from the definition --
+each bond assigned to whichever atom is more electronegative, homonuclear
+bonds split evenly -- rather than from the shortcut rules ("hydrogen is +1,
+oxygen is -2") taught alongside it. The rules are easier by hand but have
+ragged exceptions; the definition does not, and a computer has no reason to
+prefer the shortcuts. So peroxide oxygen comes out at -1, carbon monoxide's
+carbon at +2, perchlorate's chlorine at +7, and glucose's six carbons at
+-1, 0, 0, 0, 0 and +1 -- individually various, averaging the zero the
+summary formula implies.
+
+```python
+from chemtrans import oxidation_states, analyze_redox, state_summary
+
+state_summary(["CC(=O)O"])          # {'C': [-3, 3], 'H': [1,1,1,1], 'O': [-2,-2]}
+analyze_redox(["N#N", "[H][H]", "[H][H]", "[H][H]"], ["N", "N"]).electrons   # 6
+```
+
+This closes two gaps recorded elsewhere in the suite as out of reach. The
+**Pd(0) -> Pd(II) -> Pd(0)** catalytic shuttle is now visible, where formal
+charge saw two identical uncharged atoms. And **disproportionation** is
+detected: in `3 NO2 + H2O -> 2 HNO3 + NO` the nitrogen states go
+`[4,4,4] -> [2,5,5]`, two oxidised and one reduced, which an
+element-by-element sum would miss entirely because the totals are equal.
+
+Two conventions, both choices rather than consequences:
+
+- **Dative bonds contribute nothing to either atom**, the standard
+  convention in coordination chemistry. This is what makes the copper of an
+  ethylenediamine complex come out at +2 rather than an artefact of how the
+  ligand was drawn.
+- **Electronegativity is Pauling's**, and a few pairs sit close enough for
+  the ordering to decide what convention decides differently. Phosphorus
+  (2.19) and hydrogen (2.20) are the case: phosphine comes out `P(+3)`
+  where convention says `P(-3)`. The same near-tie in borohydride resolves
+  the other way, and there the ordering gives the conventional answer that
+  the shortcut rules get wrong. No single consistent ordering satisfies
+  both, so the wart is documented and pinned as a test rather than
+  special-cased away.
+
+**What this is not.** Oxidation state is a bookkeeping device, not a
+measurable charge, and says nothing about where electron density actually
+sits. More importantly, **the electron balance is not a new safety check**:
+states sum to total charge, so if charge and atoms are conserved the
+electrons balance automatically -- it follows from what `validate_molecules`
+already enforces. What is genuinely new is *identification* of the redox
+centres, not another conservation law. States are also paired across a
+reaction by sorted order rather than atom mapping, the assignment that
+assumes the least electron movement.
+
+An element outside the electronegativity table raises rather than
+defaulting, since a guessed value would produce a confident wrong answer.
+
+## Diagnosing a template
+
+`predict` returns nothing both when no template matched and when a template
+matched and built a product that could not be sanitized. Those call for
+opposite responses -- write a template, or fix the one you have -- and
+collapsing them cost real time while this suite was being written.
+`diagnose` separates them:
+
+```python
+report = engine.diagnose(["OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"])
+report["matched_nothing"]            # False: something did match
+report["failures"][0]["stage"]       # 'product_sanitization'
+report["failures"][0]["raw_smiles"]  # ['C(O)[C@H](=O)...'] -- the five-valent carbon
+```
+
+The unsanitized product is included, which is usually the fastest way to see
+the defect. `predict(..., failures=[...])` is the underlying plumbing;
+collecting diagnostics is opt-in and the existing signatures are unchanged.
+
+An unparseable SMARTS never gets this far: `register_template` parses it up
+front and refuses, so a broken template fails loudly at registration rather
+than silently at search time.
+
+## Stereochemistry matching
+
+`RunReactants` does not match on stereochemistry, which would make substrate
+specificity -- the whole of what an enzyme does -- inexpressible. Where a
+reactant template specifies stereochemistry, `execute_reaction` therefore
+checks each reactant against it with `useChirality=True` before running the
+reaction, and refuses a reactant that cannot match that way.
+
+Two honest limits:
+
+- the check is **per reactant, not per match**, so a template with several
+  candidate matches, one of them stereochemically valid, admits the whole
+  application;
+- **double-bond geometry is reliable; loosely written atom chirality is not.**
+  A tetrahedral query only discriminates when it fixes enough neighbours for a
+  parity to be determined.
+
+Templates that say nothing about stereochemistry are untouched and still match
+every stereoisomer, which is nearly all of them and is the correct behaviour:
+a template that makes no claim should not be held to one.
+
+## Validation: mass balance
+
+`validate_molecules` compares the product atoms against the reactants'
+(`expected_atoms`, which `predict` supplies from `atom_inventory`). The two
+directions are deliberately not treated alike:
+
+- **Atoms appearing** is an error and makes the report invalid. Nothing
+  justifies creating matter. The usual cause is RDKit filling an open valence
+  with implicit hydrogen, which turns NO into HNO without a word.
+- **Atoms going missing** is a warning only. A template that omits a spectator
+  or leaving group -- an unmapped halide, say -- is deliberate curation, not a
+  defect.
+
+`checks["atoms_conserved"]` reports the strict question; the narrower
+`checks["no_atoms_created"]` governs validity. `ValidationReport.atom_delta`
+gives the element-by-element difference, positive for appeared and negative
+for missing, or `None` when sanitization failed and the counts are unknowable.
+
+Turning this on caught a real defect in this repo's own templates: the ketone
+reduction left its hydride source implicit, so the product's two hydrogens
+came from nowhere. Its notes had admitted as much in prose. The template now
+writes H2 out, and the implicit-hydride form is kept as a worked example.
+
+Mass balance is necessary, not sufficient: ethanol "becoming" dimethyl ether
+conserves every atom and is still nonsense.
+
+## Validation and charge
+
+`validate_molecules` parses and sanitizes each molecule, and reports the set's
+total formal charge as `net_charge`. Given an `expected_charge` it also checks
+that the set carries it, recording `checks["charge_conserved"]` and failing the
+report with a specific error when it does not. `ChemTransEngine.predict` passes
+the reactants' total charge automatically, so a template that turns neutral
+reactants into an ion is reported invalid:
+
+```python
+# [Au] + 4 HCl -> [AuCl4]-  : neutral reactants, anionic product
+prediction.validation.net_charge                  # -1
+prediction.validation.checks["charge_conserved"]  # False
+prediction.validation.valid                       # False
+```
+
+That is usually a template with a counter-ion, leaving group or redox partner
+missing -- writing the bromide out of an SN2 displacement, for instance, is the
+difference between a report that passes and one that does not. Predictions that
+fail are still returned rather than suppressed: the engine reports.
+
+If a molecule cannot be sanitized the total is unknowable, so `net_charge` is
+`None` and no charge verdict is claimed.
+
+## Atom accounting
+
+`atom_inventory` counts every element across a list of molecules, hydrogen
+included, whether a SMILES leaves hydrogen implicit (`Cl` for HCl) or writes it
+as an atom (`[H+]`). Counts agree with RDKit's own molecular formula, so the
+two sides of an equation can be compared even when they spell hydrogen
+differently:
+
+```python
+from chemtrans.chemistry import atom_inventory, parse_molecule
+
+lhs = ["[Au]", "O[N+](=O)[O-]", "Cl", "Cl", "Cl", "Cl"]
+rhs = ["[H+].Cl[Au-](Cl)(Cl)Cl", "[N]=O", "O", "O"]
+atom_inventory([parse_molecule(s) for s in lhs]) \
+    == atom_inventory([parse_molecule(s) for s in rhs])   # True
+```
+
+A balanced inventory means the atoms match. It says nothing about charge
+balance, oxidation state, or whether the transformation is chemically real.
+
+## Metal chelation
+
+`tests/test_metal_chelation.py` covers coordination chemistry, where the news
+is better than expected in places:
+
+- **Coordinate bonds exist.** RDKit's SMILES extension writes them as `->`,
+  and a chelation template can form them, so complexation is expressible as a
+  graph edit. Chelate rings can be written too, with ring-closure notation,
+  and conserve mass and charge.
+- **But the chelate ring is not perceived as a ring.** A bidentate chelate has
+  five atoms and five bonds -- one cycle by any count -- and RDKit reports no
+  rings and no ring bonds, because dative bonds are left out of ring
+  perception. "Chelate" means exactly the formation of that ring, so the
+  defining feature is invisible to anything that asks about rings. Covalent
+  controls confirm ring perception is otherwise fine.
+- **An ionic complex is indistinguishable from a mixture.** `[Ca+2].[EDTA4-]`
+  has the same atoms and charge as the free ion beside the free ligand, and
+  nothing says the metal is bound -- which is the difference between a
+  sequestered metal and a toxic one.
+- **Denticity, stability constants and pH dependence have no representation**,
+  and they are most of what a coordination chemist needs. Each protonation
+  state of EDTA is a separate, unlinked molecule.
+
+The mass balance check earned its keep here immediately: the obvious way to
+write a bidentate chelate names the metal twice in the product and silently
+produces two nickel atoms from one. That is now rejected.
+
+## Metal catalysis
+
+`tests/test_metal_catalysis.py` covers the Suzuki-Miyaura cycle, and it is the
+first catalyst in the suite the engine can genuinely represent. Every earlier
+one -- V2O5, iron, FeMo-co -- is heterogeneous or enzymatic, not consumed, and
+so has no place in a reaction SMARTS. A homogeneous organometallic catalyst is
+a species with bonds, and all three steps are ordinary graph edits that
+conserve mass and charge:
+
+    1 oxidative addition     Pd(0) + Ph-Br        -> Ph-Pd-Br
+    2 transmetalation        Ph-Pd-Br + Ph'B(OH)2 -> Ph-Pd-Ph' + BrB(OH)2
+    3 reductive elimination  Ph-Pd-Ph'            -> Ph-Ph' + Pd(0)
+
+Oxidation states have since been added, so the Pd(0) -> Pd(II) -> Pd(0)
+shuttle -- which *is* the mechanism, and which formal charge cannot see,
+both palladiums being uncharged `[Pd]` -- is now visible; see "Oxidation
+states" below. Still missing is the rest of what makes it work:
+**turnover** (one metal runs thousands of cycles; the engine reads it as a
+stoichiometric reagent), **ligands** (the phosphine decides rate and
+selectivity; `[Pd]` is a bare atom), and **asymmetric induction**, which is
+harder still: the chiral ligand that induces it is not represented at all,
+so there is nothing for the stereochemistry filter to act on.
+Olefin metathesis is included as a second system: the metal alkylidene is
+representable.
+
+## The Krebs cycle
+
+`tests/test_krebs_cycle.py` covers all eight steps, with coenzyme A truncated
+to a thiol and the four reducing equivalents (3 NADH + 1 FADH2) carried as H2,
+both clearly surrogates. Every step balances, and so does the net:
+
+    acetyl-S + 3 H2O  ->  2 CO2 + HS + 4 [2H]
+
+Step 7 is fumarase, already covered in the enzyme tests. What the cycle adds:
+
+- **It is a cycle.** Oxaloacetate is consumed in step 1 and regenerated in
+  step 8, making it a catalytic intermediate rather than a reactant. The
+  engine holds eight unrelated templates and cannot state the net reaction;
+  that is something a reader works out.
+- **The search terminates on cycles only because it is bounded** -- by depth
+  and node budget, not by detecting the cycle. This is exactly what
+  `specs/Retrosynthesis.tla` models with its cyclic rule.
+- **Prochirality (the Ogston problem).** Citrate is achiral and its two
+  -CH2COOH arms are constitutionally identical, yet aconitase acts only on the
+  arm derived from oxaloacetate. The engine returns one indistinguishable
+  product and cannot express the distinction.
+- **Isotopic labels survive in SMILES but not in `formula`.** Atom tracing is
+  therefore not wholly out of reach, but any check that goes through `formula`
+  or `atom_inventory` -- as several in this suite do -- silently drops the
+  label.
+- Succinate dehydrogenase shows the remaining stereochemistry gap, which is on
+  the *product* side: the real enzyme yields fumarate and never maleate, while
+  the template leaves the new double bond unspecified and so does not produce
+  fumarate at all. Matching on stereochemistry is filtered now; writing it
+  into a product is still the curator's job.
+
+## The Birkeland-Eyde process
+
+`tests/test_birkeland_eyde.py` covers arc nitrogen fixation -- the first
+industrial route, displaced by Haber-Bosch on energy cost, and now revived as
+plasma fixation because it needs only air and electricity:
+
+    N2 + O2 -> 2 NO -> 2 NO2 -> HNO3 -> Ca(NO3)2
+
+This chemistry is unusually hostile to the engine, and most of the file says
+why:
+
+- **Radicals need forcing.** NO, NO2 and the atomic N and O of the Zeldovich
+  chain all carry unpaired electrons. RDKit satisfies an open valence with
+  implicit hydrogen unless told not to, so `[NH0:]` is load-bearing in every
+  template here. Written the obvious way, the arc gives HNO where it meant NO.
+- **Mass balance is now checked**, and this is the case that prompted it:
+  the substitution invents two hydrogen atoms from a feedstock containing
+  none, and is rejected. See "Validation" below.
+- **`N=O` is nitroxyl, not nitric oxide**, silently. And NO2's textbook
+  spellings (`O=[N]=O`, `[N](=O)=O`) are both rejected: it must be written
+  charge-separated.
+- **Resonance forms are distinct molecules.** Two valid depictions of NO2 give
+  two canonical SMILES, so a route producing one will not match a target
+  written as the other. Likewise O2: the ordinary `O=O` is the closed-shell
+  singlet, not the triplet diradical that ground-state oxygen actually is.
+- **The quench is the process.** NO is unstable at room temperature and
+  survives only because the gas is cooled within milliseconds. Nothing
+  represents kinetic trapping *in a template*, so the engine models the easy
+  half of a process
+  whose difficulty lay entirely in the other half -- and will equally happily
+  apply the reverse edit.
+
+## Biological nitrogen fixation
+
+`tests/test_nitrogenase.py` covers nitrogenase, the same net transformation as
+Haber-Bosch at ambient temperature and pressure:
+
+    N2 + 8 H+ + 8 e- + 16 ATP  ->  2 NH3 + H2 + 16 ADP + 16 Pi
+
+Three things sit outside what a reaction SMARTS can hold:
+
+- **Eight electrons, not six.** Reducing N2 to two ammonia needs six; the
+  enzyme uses eight and the surplus pair leaves as H2. That H2 is obligatory,
+  a mechanistic requirement rather than an inefficiency, so a model that omits
+  it has quietly become Haber-Bosch. The template uses four H2 where Haber
+  uses three.
+- **Electrons cannot be written** (see the electrolysis section). What is new
+  here is the payoff: write the real stoichiometry, leave the electrons out,
+  and the charge check rejects it with an error whose magnitude is exactly the
+  eight missing electrons. The atoms balance perfectly, so atom accounting
+  alone would have passed it -- which is why both checks exist.
+- **ATP coupling.** ATP, ADP and phosphate are all representable, and ATP
+  hydrolysis is a writable reaction that balances. But nothing ties it to the
+  nitrogen reduction: the engine has no notion of one reaction driving
+  another, and "16 ATP per N2" survives only as unchecked free text. The
+  hydrolysis template also matches both phosphoanhydride bonds, offering
+  AMP + pyrophosphate alongside ADP + Pi, with no way to say which the enzyme
+  does.
+
+The FeMo cofactor is a Fe7MoS9C cluster with homocitrate. Writing something
+that merely looks like one sanitizes without complaint, since the engine
+checks valence, not chemical sense.
+
+## Enzyme-catalysed reactions
+
+`tests/test_enzyme_reactions.py` covers four reactions, one per EC class the
+engine can express: fumarase (hydration of fumarate), a protease (peptide bond
+hydrolysis), pyruvate decarboxylase, and glucose isomerase as a representation
+case. Decarboxylation consumes a proton, without which the hydrogen count does
+not balance.
+
+Enzymes press harder on the engine than the earlier reactions did, because
+selectivity is what makes an enzyme an enzyme, and a reaction SMARTS is
+selective only in so far as its author wrote the constraints in:
+
+- the enzyme itself cannot appear, being a catalyst, and survives only as free
+  text in `conditions`, which nothing checks. A cofactor *can* be written,
+  being stoichiometric, and carries its charge correctly;
+- substrate stereochemistry survives parsing, and a stereo-aware substructure
+  query does tell fumarate from maleate;
+- **`RunReactants` itself does not**, so at the RDKit level a template written
+  for the E isomer fires on the Z isomer too. `execute_reaction` therefore
+  filters: where a reactant template specifies stereochemistry, each reactant
+  is checked against it with `useChirality=True` first and refused if it
+  cannot match that way. Fumarase can express its substrate specificity --
+  fumarate is hydrated, maleate is turned away. See "Stereochemistry
+  matching" below for the filter's two honest limits;
+- product stereochemistry is honoured, and now earned: a template can no
+  longer hand back enantiopure L-malate from a substrate the enzyme rejects,
+  because the reactant side discriminates first;
+- nothing represents Km, kcat, pH optimum or temperature.
+
+One observability gap surfaced while writing these and has since been fixed;
+see "Diagnosing a template" below.
+
+## Multi-molecule disconnections
+
+A reverse template of arity 1 is handed the molecule being expanded. Above
+that it needs several molecules at once, because reversing a reaction that
+produced two things consumes both: reversing the Haber equilibrium consumes two
+ammonia molecules. `synthesize` assembles reactant tuples from the frontier up
+to the template's arity, so those disconnections are reachable.
+
+The semantics, each pinned in `tests/test_retrosynthesis_arity.py`:
+
+- every tuple contains the molecule being expanded, so a step always does
+  something about it;
+- repetition is allowed, which makes a two-equivalent disconnection reachable
+  from a frontier holding a single copy;
+- in that case only one frontier entry is consumed. The step that makes one
+  equivalent makes both, so the surplus is left implicit -- the search plans
+  connectivity, not stoichiometry;
+- orderings are tried, because a reaction SMARTS matches its reactant templates
+  positionally;
+- arity above `ChemTransEngine.MAX_REVERSE_ARITY` (3) is skipped. Candidate
+  tuples grow as `pool ** arity`, so this is a brake on the search rather than
+  a claim about chemistry.
 
 ## Formal specification
 
@@ -151,6 +682,11 @@ Checked properties:
   have resolved both;
 - `Termination` -- the search always stops, including with cyclic reverse
   rules, where it is the node budget that makes it stop.
+
+The model covers multi-molecule reverse rules too, including the arity cap.
+Its rule set was checked for reachability: the two-equivalent and
+two-distinct-molecule rules both fire, and the over-wide rule provably never
+does. Checking takes around 40 seconds.
 
 `MCRetrosynthesis.tla` is the finite instance CI checks. Its rule set is chosen
 to exercise the awkward cases (a two-fragment disconnection, a cycle, a
