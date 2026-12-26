@@ -144,18 +144,18 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: eight templates curated to be **wrong**, each recorded with the check
+half: ten templates curated to be **wrong**, each recorded with the check
 that rejects it, the input that exposes it, and the stage it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
-reductant, an ozonolysis that drops one of ozone's charges and carries the
+reductant, an amide activation that conjures its reagent, an ozonolysis that drops one of ozone's charges and carries the
 other into a carbonyl, a photolysis that lets RDKit hydrogenate the oxygen
-atom it releases, and an aldose-to-ketose isomerization that builds a
+atom it releases, a lead smelting that does the same to the metal, and an aldose-to-ketose isomerization that builds a
 five-valent carbon. `tests/test_decoys.py` asserts every one is still caught,
 and runs the sound version of the same reaction through the same check first.
 A decoy is never in `standard_templates()`.
 
 The last one fails differently from the rest, which is why it is there. The
-other seven produce a well-formed product set and are rejected by a validator;
+other nine produce a well-formed product set and are rejected by a validator;
 that one is refused by RDKit before validation runs, so `predict` returns
 nothing at all and only `diagnose` separates it from a template that matched
 nothing. Its `stage` says so, and the test asks about it through `diagnose`.
@@ -663,7 +663,7 @@ both = ChemTransEngine(library.standard_templates()
 library.all_templates()               # the organic set plus every family
 ```
 
-The `maillard` family is the one not lifted from a test file. It holds the
+The `maillard` family was not lifted from a test file. It holds the
 two steps of non-enzymatic browning that are single graph edits -- the
 aldose/amine Schiff base and the Amadori rearrangement to the
 1-amino-1-deoxy-2-ketose -- and stops there. Everything a cook means by the
@@ -673,6 +673,9 @@ melanoidins, which are not one compound and have no structure to write.
 Neither template is `imine_formation` with a longer pattern: both require a
 reducing sugar's alpha-hydroxy carbon, so acetaldehyde does not fire. That
 is a SMARTS restriction a curator wrote, not selectivity the engine derived.
+
+The `metallurgy` family was also written for the library rather than lifted;
+see "Metallurgy" below.
 
 Families are deliberately *not* folded into `standard_templates()`: a
 default engine holding the contact process would sweep sulfur trioxide
@@ -1158,6 +1161,44 @@ What stays outside the templates:
   aromatic carbons do not match. Aromatic stabilization is the real reason and
   is nowhere in the template -- a Kekule-written ring would be attacked, which
   makes the outcome a property of the input string.
+
+## Metallurgy
+
+`tests/test_metallurgy.py` covers the `metallurgy` family, ore to metal:
+
+    2 MS + 3 O2 -> 2 MO + 2 SO2          roasting (M = Zn, Pb)
+    CaCO3 -> CaO + CO2                   calcination
+    CaO + SiO2 -> CaSiO3                 slag
+    CO2 + C -> 2 CO                      Boudouard
+    Fe2O3 + 3 CO -> 2 Fe + 3 CO2         blast furnace
+    MO + C -> M + CO                     carbothermic (M = Zn, Pb)
+    MO + CO -> M + CO2                   (M = Zn, Pb)
+    Cu2S + O2 -> 2 Cu + SO2              matte converting
+    Fe2O3 + 2 Al -> Al2O3 + 2 Fe         thermite
+    2 Al2O3 + 3 C -> 4 Al + 3 CO2        Hall-Heroult, net
+    TiCl4 + 2 Mg -> Ti + 2 MgCl2         Kroll
+    Cu2+ + Fe -> Cu + Fe2+               cementation
+    2 [Au(CN)2]- + Zn -> 2 Au + [Zn(CN)4]2-    Merrill-Crowe
+    Ni + 4 CO <-> Ni(CO)4                Mond, both directions
+
+What stays outside the templates:
+
+- **The solid.** A lattice has no SMILES. Fe2O3 is one covalent formula unit,
+  `O=[Fe]O[Fe]=O`, and a metal is one atom. Alloys, phases, grain structure
+  and heat treatment -- most of physical metallurgy -- are not expressible.
+- **Whether a reductant is strong enough.** The templates cover the pairs
+  written into them. `thermo.py` has data for iron and aluminium only: with
+  carbon, Fe2O3 reduction turns favourable near 900 K and Al2O3 near 2300 K,
+  which is why aluminium is made electrolytically. Both figures extrapolate
+  298 K data and ignore melting, so they are indicative only.
+- **Direction.** Cementation run backwards balances just as well, and Mond
+  forms cool and decomposes hot. The engine reports each alike.
+- **Hazards.** Thermite, cyanide and nickel carbonyl carry the same generic
+  caveat as an esterification.
+
+RDKit gives released lead and aluminium implicit hydrogens and leaves iron,
+zinc and copper alone, so a template tested on zinc can still turn lead into
+PbH2. That is the `lead_smelting_implicit_hydrogen` decoy.
 
 ## Biological nitrogen fixation
 

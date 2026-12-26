@@ -1018,6 +1018,216 @@ AMADORI_REARRANGEMENT = ReactionTemplate(
 )
 
 
+# --- metallurgy: Ore to metal, by fire, by solution and by carbonyl.
+#     Written for tests/test_metallurgy.py.
+
+# Solids are written as one covalent formula unit (O=[Fe]O[Fe]=O for Fe2O3):
+# a lattice has no SMILES, and the unit is only there to carry the atoms.
+# Metals and carbon are single atoms, as sulfur is in contact_process.
+#
+# [H0:] on a released metal is load-bearing, as [NH0:] is in birkeland_eyde.
+# RDKit gives lead and aluminium implicit hydrogens and leaves iron, zinc
+# and copper alone, so omitting it fails for some metals only -- see the
+# lead_smelting_implicit_hydrogen decoy.
+#
+# Carbon is [C;X0;H0:]: a bare C in SMARTS also matches methane.
+
+SULFIDE_ROASTING = ReactionTemplate(
+    name="sulfide_roasting",
+    reaction_smarts="[Zn,Pb;+0:1]=[S:2].[Zn,Pb;+0:3]=[S:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[*:1]=[O:5].[*:3]=[O:6]"
+                    ".[O:7]=[S:2]=[O:8].[O:9]=[S:4]=[O:10]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~900", "atmosphere": "excess air"},
+    notes="2 MS + 3 O2 -> 2 MO + 2 SO2 for sphalerite and galena. Sulfate "
+          "formation, which competes at lower temperature, is not represented.",
+)
+
+LIMESTONE_CALCINATION = ReactionTemplate(
+    name="limestone_calcination",
+    reaction_smarts="[Ca+2:1].[O-:2][C:3](=[O:4])[O-:5]"
+                    ">>[Ca+0:1]=[O+0:2].[O:4]=[C:3]=[O+0:5]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~900"},
+    notes="CaCO3 -> CaO + CO2, the lime a blast furnace makes its slag from. "
+          "The salt is given as two ions, so nothing says they were one solid.",
+)
+
+SLAG_FORMATION = ReactionTemplate(
+    name="slag_formation",
+    reaction_smarts="[Ca+0:1]=[O:2].[O:3]=[Si:4]=[O:5]"
+                    ">>[Ca+2:1].[O-:2][Si:4](=[O:3])[O-:5]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"phase": "melt"},
+    notes="CaO + SiO2 -> CaSiO3. A real slag is a melt of variable "
+          "composition; one metasilicate unit stands in for it.",
+)
+
+BOUDOUARD = ReactionTemplate(
+    name="boudouard",
+    reaction_smarts="[O:1]=[C:2]=[O:3].[C;X0;H0:4]"
+                    ">>[C-:2]#[O+:1].[C-:4]#[O+:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": ">700"},
+    notes="Equilibrium: CO2 + C -> 2 CO is favoured hot and runs backwards, "
+          "depositing soot, when cooled. Only the hot direction is written.",
+)
+
+IRON_ORE_REDUCTION = ReactionTemplate(
+    name="iron_ore_reduction",
+    reaction_smarts="[O:1]=[Fe:2][O:3][Fe:4]=[O:5]"
+                    ".[C-:6]#[O+:7].[C-:8]#[O+:9].[C-:10]#[O+:11]"
+                    ">>[FeH0:2].[FeH0:4].[O:1]=[C+0:6]=[O+0:7]"
+                    ".[O:3]=[C+0:8]=[O+0:9].[O:5]=[C+0:10]=[O+0:11]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"reactor": "blast furnace"},
+    notes="Fe2O3 + 3 CO -> 2 Fe + 3 CO2, overall. The steps through Fe3O4 and "
+          "FeO are collapsed, and the ~4% carbon of pig iron is absent.",
+)
+
+CARBOTHERMIC_REDUCTION = ReactionTemplate(
+    name="carbothermic_reduction",
+    reaction_smarts="[Zn,Pb;+0:1]=[O:2].[C;X0;H0:3]"
+                    ">>[*H0:1].[C-:3]#[O+:2]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~1000 or above for zinc"},
+    notes="MO + C -> M + CO. Zinc leaves as a vapour that reoxidizes unless "
+          "condensed quickly; neither the phase nor the condenser is here.",
+)
+
+OXIDE_REDUCTION_BY_CO = ReactionTemplate(
+    name="oxide_reduction_by_co",
+    reaction_smarts="[Zn,Pb;+0:1]=[O:2].[C-:3]#[O+:4]"
+                    ">>[*H0:1].[O+0:2]=[C+0:3]=[O+0:4]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    notes="MO + CO -> M + CO2. Easy for lead; for zinc it needs a high CO:CO2 "
+          "ratio, and the template does not distinguish the two.",
+)
+
+MATTE_CONVERTING = ReactionTemplate(
+    name="matte_converting",
+    reaction_smarts="[Cu:1][S:2][Cu:3].[O:4]=[O:5]"
+                    ">>[CuH0:1].[CuH0:3].[O:4]=[S:2]=[O:5]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"reactor": "converter", "temperature_C": "~1200"},
+    notes="Cu2S + O2 -> 2 Cu + SO2, overall. It runs through Cu2O reacting "
+          "with more Cu2S; the iron removed beforehand is not represented.",
+)
+
+THERMITE = ReactionTemplate(
+    name="thermite",
+    reaction_smarts="[O:1]=[Fe:2][O:3][Fe:4]=[O:5].[Al+0;X0:6].[Al+0;X0:7]"
+                    ">>[FeH0:2].[FeH0:4].[O:1]=[Al:6][O:3][Al:7]=[O:5]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    notes="Fe2O3 + 2 Al -> Al2O3 + 2 Fe. Violently exothermic, about -850 "
+          "kJ/mol, and hot enough to melt the iron: a hazard the template "
+          "does not express.",
+)
+
+HALL_HEROULT = ReactionTemplate(
+    name="hall_heroult",
+    reaction_smarts="[O:1]=[Al:2][O:3][Al:4]=[O:5].[O:6]=[Al:7][O:8][Al:9]=[O:10]"
+                    ".[C;X0;H0:11].[C;X0;H0:12].[C;X0;H0:13]"
+                    ">>[AlH0:2].[AlH0:4].[AlH0:7].[AlH0:9]"
+                    ".[O:1]=[C:11]=[O:3].[O:5]=[C:12]=[O:6].[O:8]=[C:13]=[O:10]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"electrolyte": "molten cryolite", "temperature_C": "~960"},
+    notes="2 Al2O3 + 3 C -> 4 Al + 3 CO2, the net cell reaction with a "
+          "consumed carbon anode. Driven by a current; no potential, "
+          "electrode or electrolyte is represented.",
+)
+
+KROLL = ReactionTemplate(
+    name="kroll_reduction",
+    reaction_smarts="[Cl:1][Ti:2]([Cl:3])([Cl:4])[Cl:5].[Mg+0;X0:6].[Mg+0;X0:7]"
+                    ">>[TiH0:2].[Cl:1][Mg:6][Cl:3].[Cl:4][Mg:7][Cl:5]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"atmosphere": "argon", "temperature_C": "~800-850"},
+    notes="TiCl4 + 2 Mg -> Ti + 2 MgCl2. The product is a sponge that still "
+          "needs its MgCl2 distilled out. Which chlorides pair up is a "
+          "mapping choice.",
+)
+
+COPPER_CEMENTATION = ReactionTemplate(
+    name="copper_cementation",
+    reaction_smarts="[Cu+2:1].[Fe+0;X0:2]>>[CuH0+0:1].[Fe+2:2]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"medium": "aqueous"},
+    notes="Cu2+ + Fe -> Cu + Fe2+ on scrap iron. The counter-ion is left out, "
+          "and the reverse, which does not run, would balance equally well.",
+)
+
+GOLD_ZINC_PRECIPITATION = ReactionTemplate(
+    name="gold_zinc_precipitation",
+    reaction_smarts="[N:1]#[C:2][Au-:3][C:4]#[N:5].[N:6]#[C:7][Au-:8][C:9]#[N:10]"
+                    ".[Zn+0;X0:11]"
+                    ">>[AuH0+0:3].[AuH0+0:8]"
+                    ".[N:1]#[C:2][Zn-2:11]([C:4]#[N:5])([C:7]#[N:6])[C:9]#[N:10]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"medium": "aqueous, alkaline, deaerated"},
+    notes="Merrill-Crowe: 2 [Au(CN)2]- + Zn -> 2 Au + [Zn(CN)4]2-. The "
+          "cyanide leach that dissolves the gold first is not included. "
+          "Cyanide is acutely toxic, which the template does not express.",
+)
+
+MOND_DECOMPOSITION = ReactionTemplate(
+    name="mond_decomposition",
+    reaction_smarts="[Ni:1](<-[C-:2]#[O+:3])(<-[C-:4]#[O+:5])"
+                    "(<-[C-:6]#[O+:7])<-[C-:8]#[O+:9]"
+                    ">>[NiH0:1].[C-:2]#[O+:3].[C-:4]#[O+:5]"
+                    ".[C-:6]#[O+:7].[C-:8]#[O+:9]",
+    reaction_class="decomposition",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~230"},
+    notes="Ni(CO)4 -> Ni + 4 CO, the same equilibrium read right to left.",
+)
+
+MOND_CARBONYLATION = ReactionTemplate(
+    name="mond_carbonylation",
+    reaction_smarts="[Ni+0;X0:1].[C-:2]#[O+:3].[C-:4]#[O+:5]"
+                    ".[C-:6]#[O+:7].[C-:8]#[O+:9]"
+                    ">>[Ni:1](<-[C-:2]#[O+:3])(<-[C-:4]#[O+:5])"
+                    "(<-[C-:6]#[O+:7])<-[C-:8]#[O+:9]",
+    reaction_class="complexation",
+    reversible=True,
+    reverse_smarts=MOND_DECOMPOSITION.reaction_smarts,  # arity 1, all atoms kept
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "~50"},
+    notes="Ni + 4 CO -> Ni(CO)4. The purification rests on forming cool and "
+          "decomposing hot, and nothing here says which way it runs. Nickel "
+          "carbonyl is acutely toxic, which the template does not express.",
+)
+
+
 # --- discovery: Templates the discovery tests need and the organic set lacks.
 #     Lifted from tests/test_discovery.py.
 
@@ -1097,6 +1307,23 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "maillard": (
         MAILLARD_SCHIFF_BASE,
         AMADORI_REARRANGEMENT,
+    ),
+    "metallurgy": (
+        SULFIDE_ROASTING,
+        LIMESTONE_CALCINATION,
+        SLAG_FORMATION,
+        BOUDOUARD,
+        IRON_ORE_REDUCTION,
+        CARBOTHERMIC_REDUCTION,
+        OXIDE_REDUCTION_BY_CO,
+        MATTE_CONVERTING,
+        THERMITE,
+        HALL_HEROULT,
+        KROLL,
+        COPPER_CEMENTATION,
+        GOLD_ZINC_PRECIPITATION,
+        MOND_DECOMPOSITION,
+        MOND_CARBONYLATION,
     ),
     "discovery": (
         DEHYDRATION,
@@ -1320,6 +1547,25 @@ DECOYS: tuple[Decoy, ...] = (
                        "nothing wrote [O+0:], and RDKit satisfies its "
                        "valence with a hydrogen. The missing oxygen is only "
                        "a warning, so the charge check is what rejects it.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="lead_smelting_implicit_hydrogen",
+            # Should be >>[*H0:1].[O+0:2]=[C+0:3]=[O+0:4]
+            reaction_smarts="[Zn,Pb:1]=[O:2].[C-:3]#[O+:4]"
+                            ">>[*:1].[O+0:2]=[C+0:3]=[O+0:4]",
+            reaction_class="reduction",
+            evidence="hypothesis",
+            confidence=0.2,
+            notes="Not usable: the released metal is written without [H0:], "
+                  "so RDKit fills lead's valence and the product is PbH2.",
+        ),
+        caught_by="no_atoms_created",
+        counterexample="O=[Pb] with [C-]#[O+] gives PbH2 and CO2: atom_delta "
+                       "{'H': 2}. The same template on O=[Zn] is sound, "
+                       "because RDKit adds no hydrogen to zinc, so testing "
+                       "one metal does not clear the other. "
+                       "OXIDE_REDUCTION_BY_CO ships instead.",
     ),
     Decoy(
         ReactionTemplate(

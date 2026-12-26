@@ -53,6 +53,15 @@ Notable changes, newest first. Dates are UTC.
   `tests/test_maillard.py` also pins a failure mode no validator catches: a
   template that maps a reactant atom and omits it from the products
   truncates the molecule, and atoms going missing is only a warning.
+- **`metallurgy` family.** Fifteen templates from ore to metal: roasting,
+  calcination, slag, the Boudouard reaction, reduction of iron, zinc and lead
+  oxides, copper converting, thermite, Hall-Heroult, Kroll, cementation,
+  Merrill-Crowe and the Mond process. Reached by
+  `library.group("metallurgy")`, not in `standard_templates()`. Solids are
+  single formula units. One new decoy, a mistake made on the way: without
+  `[H0:]` RDKit turns released lead into PbH2 while leaving zinc alone.
+- **Thermochemistry for iron and aluminium smelting.** Graphite, Fe, Al,
+  Fe2O3 and Al2O3 as solids.
 - **`n_methylation`.** Methylation of a primary or secondary amine by a methyl
   halide, shipped in `standard_templates()`. Amide nitrogens are excluded in
   the SMARTS. It stops at one methyl; the real reaction over-alkylates to the
