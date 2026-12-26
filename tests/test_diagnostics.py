@@ -14,24 +14,24 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate, TemplateFailure
+from chemtrans import (
+    ChemTransEngine,
+    ReactionTemplate,
+    TemplateFailure,
+    template,
+)
 from chemtrans.chemistry import execute_reaction, parse_molecule
 
 GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
 
-# Matches glucose and builds a five-valent carbon: the stereocentre keeps its
-# implicit hydrogen while becoming a carbonyl.
-BROKEN = ReactionTemplate(
-    name="glucose_isomerase_attempt",
-    reaction_smarts="[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]"
-                    ">>[CH2:1]([OH0:2])[C:3](=[OH0:4])[#6:5]",
-    evidence="computational", confidence=0.3)
+# Both ship in the package; imported rather than restated so the two cannot
+# drift apart. BROKEN matches glucose and builds a five-valent carbon: the
+# stereocentre keeps its implicit hydrogen while becoming a carbonyl. It is
+# registered as a decoy, and tests/test_decoys.py runs the sound version of
+# the same edit past the same check.
+BROKEN = template("glucose_isomerase_attempt")
 
-WORKING = ReactionTemplate(
-    name="fischer_esterification",
-    reaction_smarts="[C:1](=[O:2])[OH:3].[OH1:4][C:5]"
-                    ">>[C:1](=[O:2])[O:4][C:5].[OH2:3]",
-    evidence="literature", confidence=0.6)
+WORKING = template("fischer_esterification")
 
 
 # ==========================================================================

@@ -49,6 +49,18 @@ Notable changes, newest first. Dates are UTC.
   the SMARTS. It stops at one methyl; the real reaction over-alkylates to the
   quaternary ammonium salt, and the biological methyl donor is SAM, not a
   methyl halide.
+- **Two templates mined out of the test suite.** `enolate_formation` (the
+  carbanion drawing, which the resonance tests needed) and
+  `aldose_ketose_isomerization` (glucose to fructose, confirmed against
+  RDKit) ship in `standard_templates()` with a `KNOWN_REACTIONS` entry each.
+  Nine test modules restated a shipped template or decoy verbatim instead of
+  importing it; they now import it.
+- **A decoy that fails before validation.** `glucose_isomerase_attempt`, from
+  `tests/test_diagnostics.py`, builds a five-valent carbon: RDKit refuses the
+  product, so `predict` returns nothing and no validator check ever runs.
+  `Decoy` carries a `stage` for this, and `tests/test_decoys.py` asks about
+  such a decoy through `diagnose`. Its control is the sound isomerization,
+  which is the same edit on the same glucose.
 - **Reaction families.** The 34 process and biochemistry templates that lived
   in test modules -- Haber-Bosch, the contact process, Fischer-Tropsch,
   Birkeland-Eyde, the Krebs cycle, nitrogenase, electrolysis, metal catalysis

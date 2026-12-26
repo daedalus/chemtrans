@@ -20,6 +20,7 @@ from chemtrans.catalysis import (
     turn_over,
     turnover_number,
 )
+from chemtrans.library import template
 from chemtrans.models import ReactionTemplate
 
 PD0 = "[Pd]"
@@ -27,22 +28,14 @@ BROMOBENZENE = "Brc1ccccc1"
 BORONIC_ACID = "OB(O)c1ccccc1"
 BIPHENYL = "c1ccc(-c2ccccc2)cc1"
 
-OXIDATIVE_ADDITION = ReactionTemplate(
-    name="oxidative_addition",
-    reaction_smarts="[Pd:1].[Br:2][c:3]>>[Br:2][Pd:1][c:3]",
-    notes="Ar-Br adds across Pd(0).",
-)
-TRANSMETALATION = ReactionTemplate(
-    name="transmetalation",
-    reaction_smarts="[Br:1][Pd:2][c:3].[OH:4][B:5]([OH:6])[c:7]"
-                    ">>[c:3][Pd:2][c:7].[OH:4][B:5]([OH:6])[Br:1]",
-    notes="Aryl transfers from boron to palladium.",
-)
-REDUCTIVE_ELIMINATION = ReactionTemplate(
-    name="reductive_elimination",
-    reaction_smarts="[c:1][Pd:2][c:3]>>[c:1][c:3].[Pd:2]",
-    notes="C-C bond forms and Pd(0) is released.",
-)
+# The three steps ship as the `metal_catalysis` family -- Ar-Br adds across
+# Pd(0), the aryl transfers from boron to palladium, the C-C bond forms and
+# Pd(0) is released. Imported rather than restated so the two cannot drift
+# apart, and named one by one because `turn_over` consumes them in cycle
+# order, which the family's order is not obliged to preserve.
+OXIDATIVE_ADDITION = template("oxidative_addition")
+TRANSMETALATION = template("transmetalation")
+REDUCTIVE_ELIMINATION = template("reductive_elimination")
 SUZUKI_CYCLE = [OXIDATIVE_ADDITION, TRANSMETALATION, REDUCTIVE_ELIMINATION]
 
 
