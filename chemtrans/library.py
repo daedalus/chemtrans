@@ -1655,6 +1655,162 @@ CARBOXYLIC_ACID_REDUCTION = ReactionTemplate(
 )
 
 
+# --- fertilizer: ammonia feed gas, the Ostwald step, and the N and P salts.
+#     Written for tests/test_fertilizer.py.
+#
+# Only the steps no other family has. Ammonia itself is `haber_process`, the
+# shift is `fischer_tropsch`, sulfuric acid is `contact_process`, and NO to
+# nitric acid is `birkeland_eyde`: one name, one template.
+#
+# A salt comes out as its separate ions, as in `basic_chemistry`. Phosphate
+# rock is written as bare PO4(3-), so calcium, the gypsum it forms and
+# fluorapatite's fluoride are absent. Potash is mined, not made: no template.
+
+STEAM_METHANE_REFORMING = ReactionTemplate(
+    name="steam_methane_reforming",
+    # H0 on both product atoms, or methane's and water's hydrogens stay on CO.
+    # The H2 is created unmapped, as in water_gas_shift.
+    reaction_smarts="[CH4:1].[OH2:2]>>[C-H0:1]#[O+H0:2].[H][H].[H][H].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    notes="CH4 + H2O -> CO + 3 H2. Endothermic equilibrium over nickel at "
+    "~800-900 C. The methane burned to heat it is not represented.",
+)
+
+AMMONIA_OXIDATION = ReactionTemplate(
+    name="ammonia_oxidation",
+    # [NH0:] keeps the radical nitrogen from being filled up to HNO, as in
+    # birkeland_eyde.
+    reaction_smarts="[NH3:1].[NH3:2].[NH3:3].[NH3:4]"
+    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10].[O:11]=[O:12].[O:13]=[O:14]"
+    ">>[NH0:1]=[O:5].[NH0:2]=[O:6].[NH0:3]=[O:7].[NH0:4]=[O:8]"
+    ".[OH2:9].[OH2:10].[OH2:11].[OH2:12].[OH2:13].[OH2:14]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="Ostwald: 4 NH3 + 5 O2 -> 4 NO + 6 H2O. Pt-Rh gauze and a contact "
+    "time of milliseconds select NO over N2, which is the stable product. "
+    "Neither the catalyst nor the competing route to N2 is represented.",
+)
+
+AMMONIUM_NITRATE_FORMATION = ReactionTemplate(
+    name="ammonium_nitrate_formation",
+    reaction_smarts="[NH3:1].[OH1:2][N+:3](=[O:4])[O-:5]"
+    ">>[NH4+:1].[OH0-:2][N+:3](=[O:4])[O-:5]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Ions only. The salt is an oxidizer that can detonate, and nothing "
+    "here represents that hazard.",
+)
+
+AMMONIUM_SULFATE_FORMATION = ReactionTemplate(
+    name="ammonium_sulfate_formation",
+    reaction_smarts="[NH3:1].[NH3:2].[OH1:3][S:4](=[O:5])(=[O:6])[OH1:7]"
+    ">>[NH4+:1].[NH4+:2].[OH0-:3][S:4](=[O:5])(=[O:6])[OH0-:7]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="Both protons at once; the bisulfate stage is skipped.",
+)
+
+AMMONIUM_CARBAMATE_FORMATION = ReactionTemplate(
+    name="ammonium_carbamate_formation",
+    reaction_smarts="[NH3:1].[NH3:2].[O:3]=[C:4]=[O:5]"
+    ">>[NH2:1][C:4](=[O:3])[O-:5].[NH4+:2]",
+    reaction_class="addition",
+    evidence="literature",
+    confidence=0.7,
+    notes="First step of urea synthesis: fast and exothermic, ~150-200 bar.",
+)
+
+CARBAMATE_DEHYDRATION = ReactionTemplate(
+    name="carbamate_dehydration",
+    # +0 on the nitrogen and the leaving oxygen, or each keeps its ion's charge.
+    reaction_smarts="[NH2:1][C:2](=[O:3])[O-:4].[NH4+:5]"
+    ">>[NH2:1][C:2](=[O:3])[NH2+0:5].[OH2+0:4]",
+    reaction_class="dehydration",
+    evidence="literature",
+    confidence=0.6,
+    notes="Second step of urea synthesis: slow, endothermic and incomplete, "
+    "so a plant strips and recycles carbamate. Biuret, the by-product that "
+    "harms crops, is not represented.",
+)
+
+WET_PROCESS_PHOSPHORIC_ACID = ReactionTemplate(
+    name="wet_process_phosphoric_acid",
+    reaction_smarts="[O-:1][P:2](=[O:3])([O-:4])[O-:5]"
+    ".[O-:6][P:7](=[O:8])([O-:9])[O-:10]"
+    ".[OH1:11][S:12](=[O:13])(=[O:14])[OH1:15]"
+    ".[OH1:16][S:17](=[O:18])(=[O:19])[OH1:20]"
+    ".[OH1:21][S:22](=[O:23])(=[O:24])[OH1:25]"
+    ">>[OH1+0:1][P:2](=[O:3])([OH1+0:4])[OH1+0:5]"
+    ".[OH1+0:6][P:7](=[O:8])([OH1+0:9])[OH1+0:10]"
+    ".[OH0-:11][S:12](=[O:13])(=[O:14])[OH0-:15]"
+    ".[OH0-:16][S:17](=[O:18])(=[O:19])[OH0-:20]"
+    ".[OH0-:21][S:22](=[O:23])(=[O:24])[OH0-:25]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.6,
+    notes="Net ionic: 2 PO4(3-) + 3 H2SO4 -> 2 H3PO4 + 3 SO4(2-). The gypsum "
+    "that precipitates, and the HF that real rock (fluorapatite) releases, "
+    "are absent.",
+)
+
+SINGLE_SUPERPHOSPHATE_FORMATION = ReactionTemplate(
+    name="single_superphosphate_formation",
+    reaction_smarts="[O-:1][P:2](=[O:3])([O-:4])[O-:5]"
+    ".[OH1:6][S:7](=[O:8])(=[O:9])[OH1:10]"
+    ">>[OH1+0:1][P:2](=[O:3])([OH1+0:4])[O-:5]"
+    ".[OH0-:6][S:7](=[O:8])(=[O:9])[OH0-:10]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.6,
+    notes="Net ionic: PO4(3-) + H2SO4 -> H2PO4(-) + SO4(2-). The wet process "
+    "with less acid; the gypsum stays in the product. Fluoride is absent.",
+)
+
+TRIPLE_SUPERPHOSPHATE_FORMATION = ReactionTemplate(
+    name="triple_superphosphate_formation",
+    reaction_smarts="[O-:1][P:2](=[O:3])([O-:4])[O-:5]"
+    ".[OH1:6][P:7](=[O:8])([OH1:9])[OH1:10]"
+    ".[OH1:11][P:12](=[O:13])([OH1:14])[OH1:15]"
+    ">>[OH1+0:1][P:2](=[O:3])([OH1+0:4])[O-:5]"
+    ".[OH0-:6][P:7](=[O:8])([OH1:9])[OH1:10]"
+    ".[OH0-:11][P:12](=[O:13])([OH1:14])[OH1:15]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.6,
+    notes="Net ionic: PO4(3-) + 2 H3PO4 -> 3 H2PO4(-). Acidulating with "
+    "phosphoric acid leaves no gypsum. Fluoride is absent.",
+)
+
+MONOAMMONIUM_PHOSPHATE_FORMATION = ReactionTemplate(
+    name="monoammonium_phosphate_formation",
+    # All three OH are required, so this stops at H2PO4(-).
+    reaction_smarts="[NH3:1].[OH1:2][P:3](=[O:4])([OH1:5])[OH1:6]"
+    ">>[NH4+:1].[OH0-:2][P:3](=[O:4])([OH1:5])[OH1:6]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    notes="MAP. The NH3:H3PO4 ratio that decides MAP against DAP is a plant "
+    "setting, not something the template weighs.",
+)
+
+DIAMMONIUM_PHOSPHATE_FORMATION = ReactionTemplate(
+    name="diammonium_phosphate_formation",
+    # Written on MAP's anion, so DAP is reached through MAP.
+    reaction_smarts="[NH3:1].[OH1:2][P:3](=[O:4])([OH1:5])[O-:6]"
+    ">>[NH4+:1].[OH0-:2][P:3](=[O:4])([OH1:5])[O-:6]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.7,
+    notes="DAP, from the anion of MAP; its ammonium is a spectator. DAP loses "
+    "ammonia on heating, which is not represented.",
+)
+
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -1773,6 +1929,19 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         AROMATIC_NITRATION,
         NUCLEOPHILIC_AROMATIC_SUBSTITUTION,
         CARBOXYLIC_ACID_REDUCTION,
+    ),
+    "fertilizer": (
+        STEAM_METHANE_REFORMING,
+        AMMONIA_OXIDATION,
+        AMMONIUM_NITRATE_FORMATION,
+        AMMONIUM_SULFATE_FORMATION,
+        AMMONIUM_CARBAMATE_FORMATION,
+        CARBAMATE_DEHYDRATION,
+        WET_PROCESS_PHOSPHORIC_ACID,
+        SINGLE_SUPERPHOSPHATE_FORMATION,
+        TRIPLE_SUPERPHOSPHATE_FORMATION,
+        MONOAMMONIUM_PHOSPHATE_FORMATION,
+        DIAMMONIUM_PHOSPHATE_FORMATION,
     ),
 }
 

@@ -27,6 +27,12 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
+- **`fertilizer` family.** Eleven templates: steam methane reforming, Ostwald
+  ammonia oxidation, ammonium nitrate and sulfate, urea by way of carbamate,
+  wet-process phosphoric acid, single and triple superphosphate, MAP and DAP.
+  Reached by `library.group("fertilizer")`, not in `standard_templates()`.
+  Calcium, gypsum, fluoride and the ammonium nitrate hazard are not
+  represented; `tests/test_fertilizer.py` covers the family.
 - **`photosynthesis` family.** Thirteen templates: water oxidation by a
   quinone, ATP synthase, RuBisCO's carboxylation and oxygenation, and the rest
   of the Calvin cycle. Three turns regenerate RuBP with its stereochemistry
