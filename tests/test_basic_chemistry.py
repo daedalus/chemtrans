@@ -1,10 +1,14 @@
 """The introductory set, and what an introductory template still cannot say.
 
-`library.group("basic_chemistry")` holds thirteen templates in three parts:
+`library.group("basic_chemistry")` holds twelve templates in three parts:
 general chemistry (combustion, precipitation, displacement, two acid-base
-steps), Bronsted base chemistry (alkoxide, E2, enolate) and the core organic
+steps), Bronsted base chemistry (alkoxide, E2) and the core organic
 transformations the shipped organic set was missing (aldol, Grignard,
 nitration, SNAr, acid reduction).
+
+Enolate formation belongs in the second part and is not here: it ships in
+`standard_templates()`, so a family copy would be two templates under one
+name. It is still exercised below, as the shipped template it is.
 
 Two things in here are worth more than the per-step checks.
 
@@ -64,8 +68,10 @@ FAMILY = "basic_chemistry"
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 13
-    assert len(ChemTransEngine(templates).templates) == 13
+    assert len(templates) == 12
+    assert len(ChemTransEngine(templates).templates) == 12
+    # Not a copy of the shipped one.
+    assert "enolate_formation" not in {t.name for t in templates}
 
 
 @pytest.mark.parametrize(
@@ -113,8 +119,6 @@ def test_bare_Cl_is_hydrogen_chloride_not_chloride():
                      ["C2H5O-", "H2"], id="alkoxide_formation"),
         pytest.param("e2_dehydrohalogenation", [ETHYL_BROMIDE, HYDROXIDE],
                      ["Br-", "C2H4", "H2O"], id="e2_dehydrohalogenation"),
-        pytest.param("enolate_formation", [ACETONE, HYDROXIDE],
-                     ["C3H5O-", "H2O"], id="enolate_formation"),
         # --- core organic
         pytest.param("aldol_addition", [ACETALDEHYDE, ACETALDEHYDE],
                      ["C4H8O2"], id="aldol_addition"),
@@ -182,8 +186,6 @@ def test_atoms_balance(lhs, rhs, expected):
                      id="hydride_in_alkoxide_out"),
         pytest.param("e2_dehydrohalogenation", [ETHYL_BROMIDE, HYDROXIDE], -1,
                      id="hydroxide_in_bromide_out"),
-        pytest.param("enolate_formation", [ACETONE, HYDROXIDE], -1,
-                     id="hydroxide_in_enolate_out"),
         pytest.param("aromatic_nitration", [BENZENE, NITRONIUM], +1,
                      id="nitronium_in_proton_out"),
     ],
@@ -191,9 +193,9 @@ def test_atoms_balance(lhs, rhs, expected):
 def test_net_ionic_steps_conserve_the_charge_they_started_with(
         name, reactants, charge):
     """The conserved quantity is the reactants' charge, which for most of
-    these is not zero. An ion in, an ion out: deprotonating acetone with
-    hydroxide gives an enolate, and the -1 is the hydroxide's charge kept,
-    not a dropped counter-ion.
+    these is not zero. An ion in, an ion out: E2 on ethyl bromide with
+    hydroxide leaves bromide, and the -1 is the hydroxide's charge kept, not
+    a dropped counter-ion.
     """
     prediction = ChemTransEngine([template(name)]).predict(reactants)[0]
     assert prediction.validation.net_charge == charge
@@ -287,6 +289,22 @@ def test_the_grignard_ignores_the_protic_group_that_would_destroy_it():
     engine = ChemTransEngine([template("grignard_addition")])
 
     assert engine.predict(["C[Mg]Br", "OCCC=O"])
+
+
+def test_enolate_formation_ships_in_the_standard_set_not_in_this_family():
+    """It belongs to the Bronsted part of this family and is deliberately
+    absent from it: `standard_templates()` carries it, so a family copy would
+    be two templates under one name. The shipped one takes a methyl ketone
+    and hydroxide, and conserves the hydroxide's charge like the rest of the
+    net ionic set above.
+    """
+    assert "enolate_formation" in {t.name for t in library.standard_templates()}
+    assert "enolate_formation" not in {t.name for t in library.group(FAMILY)}
+
+    prediction = ChemTransEngine(
+        [template("enolate_formation")]).predict([ACETONE, HYDROXIDE])[0]
+    assert prediction.validation.net_charge == -1
+    assert prediction.validation.valid
 
 
 def test_the_family_stays_out_of_the_default_engine():

@@ -18,27 +18,16 @@ from chemtrans import (
     template,
 )
 
-ESTERIFICATION = ReactionTemplate(
-    name="fischer_esterification",
-    reaction_smarts="[C:1](=[O:2])[OH:3].[OH1:4][C:5]"
-                    ">>[C:1](=[O:2])[O:4][C:5].[OH2:3]",
-    reaction_class="condensation",
-    evidence="literature", confidence=0.6)
+# All four ship in the package; imported rather than restated so the two
+# cannot drift apart. BAD_REDUCTION produces two hydrogens from nowhere and
+# is registered as a decoy, which is why it is reachable by name at all.
+ESTERIFICATION = template("fischer_esterification")
 
-IMINE_FORMATION = ReactionTemplate(
-    name="imine_formation",
-    reaction_smarts="[C:1]=[O:2].[NH2:3][C:4]>>[C:1]=[N:3][C:4].[OH2:2]",
-    reaction_class="condensation",
-    evidence="literature", confidence=0.5)
+IMINE_FORMATION = template("imine_formation")
 
 DEHYDRATION = template("alcohol_dehydration")
 
-# Produces two hydrogens from nowhere; rejected by the mass balance check.
-BAD_REDUCTION = ReactionTemplate(
-    name="reduction_without_a_reductant",
-    reaction_smarts="[C:1][C:2](=[O:3])[C:4]>>[C:1][CH1:2]([OH:3])[C:4]",
-    reaction_class="reduction",
-    evidence="hypothesis", confidence=0.3)
+BAD_REDUCTION = template("reduction_without_a_reductant")
 
 ACETIC_ACID = "CC(=O)O"
 ETHANOL = "CCO"

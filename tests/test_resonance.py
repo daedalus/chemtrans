@@ -15,7 +15,7 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate, explore
+from chemtrans import ChemTransEngine, explore, template
 from chemtrans.chemistry import parse_molecule
 from chemtrans.resonance import (
     canonical_resonance,
@@ -151,11 +151,10 @@ def test_unify_collapses_a_list_preserving_order():
 # Discovery
 # ==========================================================================
 
-ENOLATE_FORMATION = ReactionTemplate(
-    name="enolate_formation",
-    reaction_smarts="[CH3:1][C:2](=[O:3])[C:4].[OH-:5]"
-                    ">>[CH2-:1][C:2](=[O:3])[C:4].[OH2+0:5]",
-    reaction_class="deprotonation", evidence="literature", confidence=0.5)
+# Ships in the package; imported rather than restated so the two cannot
+# drift apart. It emits the carbanion drawing, which is the whole point of
+# the two tests below.
+ENOLATE_FORMATION = template("enolate_formation")
 
 
 def test_discovery_can_recognise_a_known_molecule_drawn_differently():

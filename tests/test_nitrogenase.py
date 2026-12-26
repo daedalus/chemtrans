@@ -27,7 +27,9 @@ import pytest
 
 pytest.importorskip("rdkit")
 
-from chemtrans import ChemTransEngine, ReactionTemplate, template
+from dataclasses import replace
+
+from chemtrans import ChemTransEngine, template
 from chemtrans.chemistry import atom_inventory, parse_molecule
 
 N2 = "N#N"
@@ -48,31 +50,18 @@ PHOSPHATE = "OP(=O)(O)O"
 # intact, since it is a product of the reaction and not a spectator.
 NITROGENASE = template("nitrogenase")
 
-# The real stoichiometry, with the electrons necessarily left out.
-NITROGENASE_WITHOUT_ELECTRONS = ReactionTemplate(
-    name="nitrogenase_missing_electrons",
-    reaction_smarts="[N:1]#[N:2].[H+:3].[H+:4].[H+:5].[H+:6].[H+:7].[H+:8]"
-                    ".[H+:9].[H+:10]"
-                    ">>[N+0:1]([H+0:3])([H+0:4])[H+0:5]"
-                    ".[N+0:2]([H+0:6])([H+0:7])[H+0:8].[H+0:9][H+0:10]",
-    reaction_class="reduction",
-    evidence="literature",
-    confidence=0.6,
-    notes="Not usable: the eight electrons cannot be written.",
-)
+# The real stoichiometry, with the electrons necessarily left out: a
+# registered decoy, imported rather than restated.
+NITROGENASE_WITHOUT_ELECTRONS = template("nitrogenase_missing_electrons")
 
 ATP_HYDROLYSIS = template("atp_hydrolysis")
 
-# For contrast only; the real one lives in tests/test_haber_process.py.
-HABER = ReactionTemplate(
-    name="haber_bosch",
-    reaction_smarts="[N:1]#[N:2].[H:3][H:4].[H:5][H:6].[H:7][H:8]"
-                    ">>[N:1]([H:3])([H:4])[H:5].[N:2]([H:6])([H:7])[H:8]",
-    evidence="literature",
-    confidence=0.9,
-    conditions={"temperature_C": "450", "pressure_atm": "200",
-                "catalyst": "iron"},
-)
+# For contrast only. The shipped template is the same graph edit and records
+# no conditions, so this copy carries curated ones and a confidence high
+# enough to outrank nitrogenase in the comparison below.
+HABER = replace(template("haber_bosch"), confidence=0.9,
+                conditions={"temperature_C": "450", "pressure_atm": "200",
+                            "catalyst": "iron"})
 
 
 # ==========================================================================

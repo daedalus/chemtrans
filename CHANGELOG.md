@@ -6,14 +6,15 @@ Notable changes, newest first. Dates are UTC.
 
 ### Library
 
-- **`basic_chemistry` family.** Thirteen introductory templates, the one
+- **`basic_chemistry` family.** Twelve introductory templates, the one
   family that is general rather than specific: general chemistry (methane
   combustion, silver chloride precipitation, zinc with hydrochloric acid,
   carbonate acidification, H+ with OH-), Bronsted base chemistry (alkoxide,
-  E2, enolate) and the core organic transformations `standard_templates()`
-  lacked (aldol addition, Grignard addition, aromatic nitration, SNAr,
-  carboxylic acid reduction). Five are net ionic equations, so they conserve
-  the reactants' charge rather than zero. Kept out of the default engine:
+  E2) and the core organic transformations `standard_templates()` lacked
+  (aldol addition, Grignard addition, aromatic nitration, SNAr, carboxylic
+  acid reduction). Enolate formation belongs in the Bronsted part and is
+  left out because it ships in `standard_templates()`. Seven are net ionic
+  equations, so they conserve the reactants' charge rather than zero. Kept out of the default engine:
   half of them fire on bare ions. Two new decoys came out of writing it -- a
   combustion short an O2, and a deprotonation with no base.
 - **`ozone` family.** Seven templates: the Chapman cycle (O + O2 -> O3, its
@@ -32,6 +33,18 @@ Notable changes, newest first. Dates are UTC.
   the SMARTS. It stops at one methyl; the real reaction over-alkylates to the
   quaternary ammonium salt, and the biological methyl donor is SAM, not a
   methyl halide.
+- **Two templates mined out of the test suite.** `enolate_formation` (the
+  carbanion drawing, which the resonance tests needed) and
+  `aldose_ketose_isomerization` (glucose to fructose, confirmed against
+  RDKit) ship in `standard_templates()` with a `KNOWN_REACTIONS` entry each.
+  Nine test modules restated a shipped template or decoy verbatim instead of
+  importing it; they now import it.
+- **A decoy that fails before validation.** `glucose_isomerase_attempt`, from
+  `tests/test_diagnostics.py`, builds a five-valent carbon: RDKit refuses the
+  product, so `predict` returns nothing and no validator check ever runs.
+  `Decoy` carries a `stage` for this, and `tests/test_decoys.py` asks about
+  such a decoy through `diagnose`. Its control is the sound isomerization,
+  which is the same edit on the same glucose.
 - **Reaction families.** The 34 process and biochemistry templates that lived
   in test modules -- Haber-Bosch, the contact process, Fischer-Tropsch,
   Birkeland-Eyde, the Krebs cycle, nitrogenase, electrolysis, metal catalysis
