@@ -731,6 +731,24 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   "this and not an aldol."),
     KnownReaction("decarboxylation", ("CC(=O)O",), ("C", "O=C=O"),
                   "acetic acid -> methane + carbon dioxide"),
+
+    # --- found by running explore() over acetic acid, ethanol,
+    # --- acetaldehyde and ammonia
+    KnownReaction("acetal_formation", ("CC=O", "CCO", "CCO"),
+                  ("CCOC(C)OCC", "O"),
+                  "acetaldehyde + two ethanols -> 1,1-diethoxyethane + "
+                  "water. The ethanol twin of the methanol entry above."),
+    KnownReaction("acetal_formation", ("CC=O", "CC(=O)O", "CCO"),
+                  ("CCOC(C)OC(C)=O", "O"),
+                  "acetaldehyde + acetic acid + ethanol -> 1-ethoxyethyl "
+                  "acetate + water. The template reads the acid's OH as an "
+                  "alcohol, so this is a graph edit, not a route anyone "
+                  "has run. Reactants go carbonyl first."),
+    KnownReaction("acetal_formation", ("CC=O", "CC(=O)O", "CC(=O)O"),
+                  ("CC(=O)OC(C)OC(C)=O", "O"),
+                  "acetaldehyde + two acetic acids -> ethylidene diacetate "
+                  "+ water. Same reading of the acid's OH as the entry "
+                  "above; no conditions or selectivity are modelled."),
 )
 
 

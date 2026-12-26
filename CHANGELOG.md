@@ -4,6 +4,14 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Known reactions
+
+- **Three `acetal_formation` entries** from an `explore` run over acetic acid,
+  ethanol, acetaldehyde and ammonia: 1,1-diethoxyethane, 1-ethoxyethyl
+  acetate and ethylidene diacetate. The last two read an acid's OH as an
+  alcohol; they are template applications, not routes. `KNOWN_REACTIONS`
+  is 45.
+
 ### Disconnections
 
 - **Two more reverses.** `imine_formation` and `acetal_formation` gain a

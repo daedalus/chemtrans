@@ -29,7 +29,7 @@ Compare a run against these, and update them when they move.
 | Templates shipped | 252 | 2026-12-26, `sugars` |
 | Families (`library.groups()`) | 32 | 2026-12-26, `sugars` |
 | `default_engine()` (organic set) | 33 | 2026-12-26, `f80365f` |
-| `KNOWN_REACTIONS` | 42 | 2026-12-26, `f80365f` |
+| `KNOWN_REACTIONS` | 45 | 2026-12-26, `acetal-known` |
 | `DECOYS` | 26 — 19 validation, 3 sanitization, 3 scope, 1 connectivity | 2026-12-26, `sugars` |
 | Templates `synthesize` can expand | 28 — 15 reverse, 13 disconnection | 2026-12-26, `c8a77e4` |
 | Collision pairs found so far | 3, over 8 shelves | 2026-12-26, `c8a77e4` |
@@ -41,8 +41,38 @@ Compare a run against these, and update them when they move.
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
 | All templates over the sugar shelf | 89 findings, 13 templates, 1 collision | 2026-12-26, `sugars` |
+| Organic set over `CC(=O)O CCO CC=O N` | 7 findings, 4 templates; 3 novel against `known_molecules()` before, 0 after | 2026-12-26, `acetal-known` |
 
 ## Runs
+
+### 2026-12-26 — `CC(=O)O CCO CC=O N`, and three acetals added to `KNOWN_REACTIONS`
+
+Organic set, `max_reactants=2`, guided pass on. 7 findings, 4 templates,
+0 collisions, 0 set aside. Ammonia reacted with nothing.
+
+| template | findings |
+|---|---|
+| `fischer_esterification` | 2 |
+| `acetal_formation` | 3 |
+| `decarboxylation` | 1 |
+| `primary_alcohol_oxidation` | 1 |
+
+- **Four of the seven were already recorded.** Both Fischer findings,
+  decarboxylation and the ethanol oxidation have `KNOWN_REACTIONS` entries.
+  Against `known_molecules()` the run had **3 novel**, all `acetal_formation`.
+- **Three entries added**, each replayed against RDKit: acetaldehyde with two
+  ethanols (1,1-diethoxyethane), with acetic acid and ethanol
+  (1-ethoxyethyl acetate), and with two acetic acids (ethylidene diacetate).
+  Re-run against `known_molecules()`: **0 novel**. The score is unchanged
+  (the CLI's known set is the shelf).
+- **The two acyloxy acetals are a reading of the template, not chemistry the
+  template was written for.** `acetal_formation` takes the acid's OH as an
+  alcohol. Nothing here says the acid competes with ethanol, or that either
+  product forms under any conditions. **Recorded** in the entries' notes.
+- Replay is order-sensitive: the template wants the carbonyl first, so
+  `CC(=O)O + CC=O + CCO` returns nothing and `CC=O + CC(=O)O + CCO` returns
+  the acetal. `explore` permutes, `predict` does not. **Not a defect**, but
+  worth knowing when writing an entry.
 
 ### 2026-12-26 — eight shelves and seven targets on `c8a77e4`
 
