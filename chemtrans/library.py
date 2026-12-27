@@ -973,6 +973,10 @@ SHELVES: tuple[Shelf, ...] = (
     Shelf("acid_base", ("CC(=O)O", "CN", "N", "[OH-]", "[H+]",
                         "Oc1ccccc1", "OC([O-])=O"),
           "acid, amines, hydroxide, proton, phenol and bicarbonate"),
+    Shelf("strong_acid_base", ("Cl", "OS(=O)(=O)O", "O[N+](=O)[O-]",
+                               "OCl(=O)(=O)=O", "[OH-]", "O", "[Na]O",
+                               "O[Ca]O", "O=C=O"),
+          "four strong acids, hydroxide, water, two metal hydroxides and CO2"),
     Shelf("unsaturated", ("C=C", "C#C", "C=CC", "[H][H]", "BrBr", "O",
                           "c1ccccc1"),
           "ethene, ethyne and propene with H2, Br2, water and benzene"),
@@ -3229,6 +3233,173 @@ AMMONIUM_CARBOXYLATE_FORMATION = ReactionTemplate(
 )
 
 
+# --- strong_acid_base: the strong acids and strong bases of general
+#     chemistry, written for tests/test_strong_acid_base.py.
+#
+# Strong means fully ionized in water, and the SMARTS does not derive it: it
+# names the acids and bases. Six acids (HCl, HBr, HI, HNO3, H2SO4 for its
+# first proton, HClO4) and the hydroxides of the alkali metals and of
+# calcium, strontium and barium. Hydrogen fluoride, a carboxylic acid,
+# phosphoric acid and sulfurous acid do not match, and the notes say so.
+#
+# An acid ionizes into water, the proton acceptor, and the product is
+# hydronium written `[OH3+]`: the proton then has a mapped origin and no bare
+# `[H+]` is conjured. That makes each ionization a two-reactant template.
+# `mineral_acid_neutralization` (basic_chemistry) is the spectator-free
+# version, `[H+] + [OH-]`; the neutralization here keeps the acid's own graph.
+#
+# Nothing here carries a Ka, a concentration, an activity or a counter-ion.
+# No template has a reverse: complete ionization is the claim, and the
+# reverse would say the opposite. Hydronium is the representation of an
+# aqueous proton, not its structure; the solvation shell is not represented.
+
+HYDROHALIC_ACID_IONIZATION = ReactionTemplate(
+    name="hydrohalic_acid_ionization",
+    # `F` is left out on purpose: `hydrohalic_acid_neutralization` accepts all
+    # four halides, and this one claims complete ionization, which fluoride
+    # does not do. `H1` keeps an alkyl halide, whose halogen has no hydrogen.
+    reaction_smarts="[Cl,Br,I;H1;+0:1].[OH2+0:2]>>[*-:1].[OH3+:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.9,
+    conditions={"medium": "aqueous"},
+    notes="HCl, HBr or HI + water -> halide + hydronium. Hydrogen fluoride "
+          "is a weak acid and does not match. A hydrogen halide in the gas "
+          "phase or in a non-aqueous solvent does not ionize like this, and "
+          "the template does not say so.",
+)
+
+NITRIC_ACID_IONIZATION = ReactionTemplate(
+    name="nitric_acid_ionization",
+    reaction_smarts="[OH1:1][N+:2](=[O:3])[O-:4].[OH2+0:5]"
+                    ">>[O-:1][N+:2](=[O:3])[O-:4].[OH3+:5]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.9,
+    conditions={"medium": "aqueous"},
+    notes="Nitric acid + water -> nitrate + hydronium. Concentrated nitric "
+          "acid ionizes far less and is an oxidant; neither is "
+          "represented. A nitro compound or a nitrate ester has no O-H and "
+          "does not match.",
+)
+
+SULFURIC_ACID_IONIZATION = ReactionTemplate(
+    name="sulfuric_acid_ionization",
+    reaction_smarts="[OH1:1][S:2](=[O:3])(=[O:4])[OH1:5].[OH2+0:6]"
+                    ">>[O-:1][S:2](=[O:3])(=[O:4])[OH1:5].[OH3+:6]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.9,
+    conditions={"medium": "aqueous"},
+    notes="Sulfuric acid + water -> hydrogen sulfate + hydronium: the first "
+          "proton only. Hydrogen sulfate (pKa near 2) is not a strong acid, "
+          "so it does not match, and a sulfonic acid, which has one O-H and "
+          "no second, does not either. Both O-H groups match, so one "
+          "reaction is found twice; the engine reports it once.",
+)
+
+PERCHLORIC_ACID_IONIZATION = ReactionTemplate(
+    name="perchloric_acid_ionization",
+    # RDKit sanitizes Cl(VII) to Cl+3 with three O-, so `OCl(=O)(=O)=O` is
+    # stored as `[O-][Cl+3]([O-])([O-])O` and a SMARTS with chlorine double
+    # bonds never matches it. Written for the form RDKit holds.
+    reaction_smarts="[OH1:1][Cl+3:2]([O-:3])([O-:4])[O-:5].[OH2+0:6]"
+                    ">>[O-:1][Cl+3:2]([O-:3])([O-:4])[O-:5].[OH3+:6]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.9,
+    conditions={"medium": "aqueous"},
+    notes="Perchloric acid + water -> perchlorate + hydronium. Chloric acid "
+          "(one oxygen fewer) does not match. Hot concentrated perchloric "
+          "acid is a strong oxidant and an explosion hazard with organics; "
+          "neither is represented.",
+)
+
+HYDRONIUM_NEUTRALIZATION = ReactionTemplate(
+    name="hydronium_neutralization",
+    reaction_smarts="[OH3+:1].[OH-:2]>>[OH2+0:1].[OH2+0:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.9,
+    conditions={"medium": "aqueous"},
+    notes="Hydronium + hydroxide -> two waters: what is left of any strong "
+          "acid with any strong base once the spectators are dropped, and "
+          "what the ionization templates here write. The two waters are one "
+          "species. The enthalpy is not represented.",
+)
+
+STRONG_OXOACID_NEUTRALIZATION = ReactionTemplate(
+    name="strong_oxoacid_neutralization",
+    # The centre atom is a recursive SMARTS because three acids share the one
+    # edit. The sulfur clause asks for two single-bonded oxygens: the O-H
+    # being matched is itself one, so asking for `[OH1]` would be satisfied
+    # by it alone and a sulfonic acid would match.
+    reaction_smarts="[OH1:1][$([N+](=O)[O-]),"
+                    "$([SX4](=O)(=O)(-[OX2,OX1-])-[OX2,OX1-]),"
+                    "$([Cl+3]([O-])([O-])[O-]):2].[OH-:3]"
+                    ">>[O-:1][*:2].[OH2+0:3]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"medium": "aqueous"},
+    notes="Nitric, sulfuric or perchloric acid + hydroxide -> the anion + "
+          "water. Hydrogen sulfate also matches, as the second step of "
+          "sulfuric acid, though it is not itself a strong acid. An alkyl "
+          "hydrogen sulfate matches too. Not matched: a sulfonic acid, a "
+          "carboxylic acid, phosphoric acid, sulfurous acid and a peroxy "
+          "acid. The hydrohalic acids are "
+          "`hydrohalic_acid_neutralization`'s.",
+)
+
+ALKALI_HYDROXIDE_DISSOCIATION = ReactionTemplate(
+    name="alkali_hydroxide_dissociation",
+    # `[Na]O` parses as a covalent Na-O bond, which is how a metal hydroxide
+    # is written here; the edit breaks it into the two ions. `+0` on the
+    # metal keeps the ion from matching itself.
+    reaction_smarts="[Li,Na,K,Rb,Cs;+0:1][OH1:2]>>[*+:1].[OH1-:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.9,
+    conditions={"medium": "aqueous"},
+    notes="LiOH, NaOH, KOH, RbOH or CsOH -> metal cation + hydroxide. The "
+          "lattice, the solubility and the heat of solution are not "
+          "represented, and one molecule of NaOH stands for the solid. The "
+          "hydroxide is not told apart from any other source of it.",
+)
+
+ALKALINE_EARTH_HYDROXIDE_DISSOCIATION = ReactionTemplate(
+    name="alkaline_earth_hydroxide_dissociation",
+    reaction_smarts="[OH1:1][Ca,Sr,Ba;+0:2][OH1:3]"
+                    ">>[*+2:2].[OH1-:1].[OH1-:3]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"medium": "aqueous"},
+    notes="Ca(OH)2, Sr(OH)2 or Ba(OH)2 -> dication + two hydroxides. All "
+          "three are strong bases in what dissolves, and calcium hydroxide "
+          "dissolves very little, which the template does not say. "
+          "Magnesium hydroxide (weak, insoluble) and beryllium hydroxide "
+          "(amphoteric) do not match.",
+)
+
+HYDROXIDE_CO2_ABSORPTION = ReactionTemplate(
+    name="hydroxide_co2_absorption",
+    # The hydroxide oxygen keeps its hydrogen and becomes one of the
+    # bicarbonate's hydroxyls; the carbon dioxide's second oxygen takes the
+    # charge. `+0` on the hydroxide oxygen or it keeps the minus.
+    reaction_smarts="[O:1]=[C:2]=[O:3].[OH-:4]>>[OH1+0:4][C:2](=[O:1])[O-:3]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"medium": "aqueous"},
+    notes="Carbon dioxide + hydroxide -> bicarbonate, the first step of "
+          "scrubbing CO2 with a strong base. The second step, bicarbonate "
+          "to carbonate, is not written, and in excess hydroxide it is the "
+          "one that happens. Carbonyl sulfide does not match. The rate and "
+          "the CO2 hydration that competes with it are not represented.",
+)
+
+
 # --- petrochemistry: A refinery, from crude fractions to blendstock.
 #     Written for tests/test_petrochemistry.py.
 
@@ -4850,6 +5021,17 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         HYDROHALIC_ACID_NEUTRALIZATION,
         BICARBONATE_ACIDIFICATION,
         AMMONIUM_CARBOXYLATE_FORMATION,
+    ),
+    "strong_acid_base": (
+        HYDROHALIC_ACID_IONIZATION,
+        NITRIC_ACID_IONIZATION,
+        SULFURIC_ACID_IONIZATION,
+        PERCHLORIC_ACID_IONIZATION,
+        HYDRONIUM_NEUTRALIZATION,
+        STRONG_OXOACID_NEUTRALIZATION,
+        ALKALI_HYDROXIDE_DISSOCIATION,
+        ALKALINE_EARTH_HYDROXIDE_DISSOCIATION,
+        HYDROXIDE_CO2_ABSORPTION,
     ),
     "fertilizer": (
         STEAM_METHANE_REFORMING,

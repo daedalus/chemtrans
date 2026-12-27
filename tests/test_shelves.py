@@ -56,6 +56,9 @@ BASELINES = [
     ("gold", ["all"], 1, 1, 0),
     ("acid_base", ["organic", "acid_base"], 18, 11, 0),
     ("acid_base", ["all"], 21, 14, 0),
+    ("strong_acid_base", ["organic", "strong_acid_base"], 10, 8, 0),
+    ("strong_acid_base", ["strong_acid_base"], 10, 8, 0),
+    ("strong_acid_base", ["all"], 16, 12, 0),
     ("unsaturated", ["all"], 14, 9, 2),
     ("redox", ["all"], 5, 5, 1),
 ]
@@ -76,7 +79,7 @@ PAIRS = {
 
 def test_shelf_names_are_unique():
     names = [s.name for s in SHELVES]
-    assert len(names) == len(set(names)) == 8
+    assert len(names) == len(set(names)) == 9
 
 
 def test_every_substrate_parses():
@@ -171,3 +174,22 @@ def test_open_ozone_formation_takes_the_oxygen_of_water():
     ozone = [d for d in found if d.template_name == "ozone_formation"]
     assert [sorted(m.canonical_smiles for m in d.reactants) for d in ozone] == [["O", "O=O"]]
     assert ozone[0].validation.atom_delta == {"H": -2}
+
+
+def test_open_no2_reduction_takes_nitric_acid_and_the_oxygen_of_water():
+    """`no2_reduction_by_oxygen_atom` is `[O]=[N+][O-].[O]`. Nitric acid and
+    nitrate have that nitrogen, and water is an `[O]`, so nitric acid + water
+    gives nitrous acid and O2 with two hydrogens gone. Only `atoms_accounted`
+    sees it. Found by the `strong_acid_base` shelf."""
+    # The control: NO2 and a free oxygen atom, nothing lost.
+    assert _products("no2_reduction_by_oxygen_atom", ["O=[N+][O-]", "[O]"]) == {("O=O", "[N]=O")}
+    assert _products("no2_reduction_by_oxygen_atom", ["O=[N+]([O-])O", "O"]) == {("O=NO", "O=O")}
+    found = run("strong_acid_base", ["all"])
+    nitric = [
+        d
+        for d in found
+        if d.template_name == "no2_reduction_by_oxygen_atom"
+        and "O" in {m.canonical_smiles for m in d.reactants}
+    ]
+    assert len(nitric) == 1
+    assert nitric[0].validation.atom_delta == {"H": -2}
