@@ -980,6 +980,14 @@ map per finding and a `CAS:` line in the text form; `SynthesisRoute.to_dict()`
 carries the same map, and the `discoveries` query table has `reactant_cas`
 and `product_cas` columns (`?` where no number is known).
 
+The `cas.lookup` fallback returns one number per structure, the primary one in
+the `chemicals` tables. For a monomer with a polymer that can be the polymer's:
+`C=CO` would give 9002-89-5 (polyvinyl alcohol), not 557-75-5. `_OVERRIDES` in
+`chemtrans/cas.py` holds the corrections found by hand against the CAS
+database (that one); nothing detects another. The shipped table, which covers
+only molecules `library.py` names, is not affected. A product the library does not name should have its
+number checked against CAS before use.
+
 `None` means unrecorded. The numbers come from the `chemicals` package's
 tables, matched by InChIKey, not from CAS itself. Regenerate with
 `python tools/cas_numbers.py write path/to/chemicals/Identifiers`.

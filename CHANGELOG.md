@@ -12,6 +12,8 @@ Notable changes, newest first. Dates are UTC.
 - **`cas.lookup`** and CAS in triage reports: `Discovery.to_dict()` gains a
   `cas` map; `render_report` adds a `CAS:` line, `SynthesisRoute.to_dict()` a `cas` map, and the `discoveries`
   table `reactant_cas` / `product_cas`. Optional extra `cas`.
+  Known limit: the fallback can return a polymer's number for its monomer;
+  `_OVERRIDES` corrects `C=CO` (557-75-5, not 9002-89-5), found by hand.
 
 ### Discovery
 

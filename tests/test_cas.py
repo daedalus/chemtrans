@@ -62,3 +62,8 @@ def test_route_to_dict_carries_cas():
     routes = engine.synthesize(["CC(=O)O", "CCO"], "CCOC(C)=O", max_steps=1)
     assert routes
     assert routes[0].to_dict()["cas"]["CCOC(C)=O"] == "141-78-6"
+
+
+def test_lookup_corrects_vinyl_alcohol():
+    # chemicals gives the polymer's 9002-89-5; 557-75-5 was checked by hand.
+    assert lookup("C=CO") == lookup("OC=C") == "557-75-5"

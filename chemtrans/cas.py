@@ -22,12 +22,30 @@ def lookup(smiles: str) -> str | None:
     verified. None means no number was found, not that none exists: a
     product the library never names usually has no row, and a SMILES that
     does not parse has none.
+
+    Known limit: `chemicals` keeps one primary number per structure, and
+    for a monomer that has a polymer it can be the polymer's. `C=CO` would
+    give 9002-89-5 (polyvinyl alcohol) there. `_OVERRIDES` corrects the
+    cases found by hand; any other monomer is not detected. The shipped
+    table is not affected, only this fallback.
     """
     try:
         return cas(smiles)
     except (KeyError, ValueError):
         pass
+    canonical = _canonical(smiles)
+    if canonical in _OVERRIDES:
+        return _OVERRIDES[canonical]
     return _search(smiles)
+
+
+def _canonical(smiles: str) -> str | None:
+    try:
+        from rdkit import Chem
+    except ImportError:
+        return None
+    mol = Chem.MolFromSmiles(smiles)
+    return None if mol is None else Chem.MolToSmiles(mol)
 
 
 @lru_cache(maxsize=4096)
@@ -74,6 +92,12 @@ def cas(smiles: str) -> str | None:
         smiles = parse_molecule(smiles).canonical_smiles
     return _CAS[smiles]
 
+
+# Corrections to the `chemicals` fallback, canonical SMILES -> CAS number.
+# Each was checked by hand against the CAS database; add one only the same way.
+_OVERRIDES: dict[str, str] = {
+    "C=CO": "557-75-5",  # vinyl alcohol; `chemicals` gives 9002-89-5, the polymer
+}
 
 # smiles -> CAS number or None.
 _CAS: dict[str, str | None] = {
