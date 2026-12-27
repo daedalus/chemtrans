@@ -4,6 +4,16 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Discovery
+
+- **`SHELVES` and `shelf(name)`**: the eight shelves `FINDINGS.md` runs, as
+  data. `unsaturated` and `redox` are defined for the first time; the older
+  rows for them had no recorded substrates. `tests/test_shelves.py` pins the
+  findings, templates and collisions of all twelve runs. Found by them, both
+  open: `fumarase` hydrates any alkene and collides with
+  `markovnikov_hydration`, and `ozone_formation` takes the oxygen of water.
+  Ledger in `FINDINGS.md`.
+
 ### Reversible templates
 
 - **Twenty-eight more templates carry `reversible` + `reverse_smarts`**, 46

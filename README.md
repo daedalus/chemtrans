@@ -919,6 +919,16 @@ an answer to "is there anything here?" that stopped early without saying so
 would be worse than no answer. They are counted separately, because they are
 different enumerations, and the message says which one is over its budget.
 
+The shelves the ledger runs are registered, so a run can be repeated by name
+and `tests/test_shelves.py` pins what each returns:
+
+```python
+from chemtrans import ChemTransEngine, explore, library, shelf
+
+engine = ChemTransEngine(library.templates_for(["all"]))
+explore(engine, list(shelf("redox").substrates), max_reactants=2)
+```
+
 `FINDINGS.md` is the ledger of what running this module has actually turned
 up -- the over-match bugs, what was fixed, what is wrong on purpose, and the
 counts each shelf gives -- and is updated per run.

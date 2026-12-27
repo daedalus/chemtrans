@@ -27,14 +27,15 @@ Compare a run against these, and update them when they move.
 | Measure | Value | As of |
 |---------|-------|-------|
 | Templates shipped | 267 | 2026-12-26, `acid-base` |
+| Shelves registered (`library.SHELVES`) | 8, over 12 runs | 2026-12-27, `shelves` |
 | Families (`library.groups()`) | 33 | 2026-12-26, `acid-base` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
 | `DECOYS` | 28 — 19 validation, 4 sanitization, 4 scope, 1 connectivity | 2026-12-26, `acid-base` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
-| Collision pairs found so far | 3, over 8 shelves | 2026-12-26, `c8a77e4` |
+| Collision pairs found so far | 4, over 8 shelves (12 runs) | 2026-12-27, `shelves` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 19 findings, 8 templates | 2026-12-26, `gap-three` |
-| All templates, same shelf | 24 findings, 13 templates | 2026-12-26, `gap-three` |
+| All templates, same shelf | 25 findings, 14 templates | 2026-12-27, `shelves` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
 | All templates over `O=C=O CCO CO CN O OCCO` | 26 findings, 11 templates | 2026-12-26, `gap-three` |
 | Template collisions on that CO2 shelf | 6, one pair | 2026-12-26, `f80365f` |
@@ -43,8 +44,79 @@ Compare a run against these, and update them when they move.
 | All templates over the sugar shelf | 91 findings, 15 templates, 1 collision | 2026-12-26, `gap-three` |
 | Organic set over `CC(=O)O CCO CC=O N` | 12 findings, 9 templates, 0 novel against `known_molecules()` | 2026-12-26, `gap-three` |
 | Organic set + `acid_base` over `CC(=O)O CN N [OH-] [H+] Oc1ccccc1 OC([O-])=O` | 18 findings, 11 templates (21 before the carboxyl fix) | 2026-12-26, `acid-base` |
+| All templates over the ammonia shelf | 19 findings, 16 templates, 0 collisions | 2026-12-27, `shelves` |
+| All templates over the acid/base shelf | 21 findings, 14 templates, 0 collisions | 2026-12-27, `shelves` |
+| All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 14 findings, 9 templates, 2 collisions, one pair | 2026-12-27, `shelves` |
+| All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 5 findings, 5 templates, 1 collision | 2026-12-27, `shelves` |
 
 ## Runs
+
+### 2026-12-27 — the unsaturated and redox shelves, defined; `SHELVES`
+
+`library.SHELVES` registers the eight shelves this ledger has run, by name
+(`library.shelf("redox")`), and `tests/test_shelves.py` pins all twelve runs
+below, so a moved number fails a test. Only `unsaturated` and `redox` were
+new: the substrates of the 7 / 5 and 4 / 4 / 1 rows in the `c8a77e4` entry
+were never written down, so those counts cannot be reproduced and are
+superseded here, not compared.
+
+- `unsaturated`: `C=C C#C C=CC [H][H] BrBr O c1ccccc1`.
+- `redox`: `[Cu+2] [Fe] [Zn] [H+] O O=O`. `[H+]` is a spectator, a control.
+
+`chemtrans explore --max-reactants 2`, findings / templates / collisions. The
+CLI and `explore` agree on all twelve; 0 set aside on every run.
+
+| shelf, families | before | after |
+|---|---|---|
+| organic, organic | 19 / 8 / 0 | 19 / 8 / 0 |
+| organic, all | 24 / 13 / 0 | 25 / 14 / 0 |
+| ammonia, organic | 12 / 9 / 0 | 12 / 9 / 0 |
+| ammonia, all | not run | 19 / 16 / 0 |
+| co2, all | 26 / 11 / 6 | 26 / 11 / 6 |
+| sugar, all | 91 / 15 / 1 | 91 / 15 / 1 |
+| sugar, sugars | 14 / 4 / 0 | 14 / 4 / 0 |
+| gold, all | 1 / 1 / 0 | 1 / 1 / 0 |
+| acid/base, organic + `acid_base` | 18 / 11 / 0 | 18 / 11 / 0 |
+| acid/base, all | not run | 21 / 14 / 0 |
+| unsaturated, all | not reproducible | 14 / 9 / 2 |
+| redox, all | not reproducible | 5 / 5 / 1 |
+
+  Of the eight runs with a baseline, seven are unchanged. The one that moved
+  is `organic, all`: `ammonium_carboxylate_formation` (`CC(=O)O + CN`, 0.6),
+  from the `acid_base` family that landed after the baseline. The sugar
+  shelf's SMILES are checked against PubChem's two D-glucose forms.
+
+- **`fumarase` hydrates any alkene. Open.** Its SMARTS is `[C]=[C].[OH2]`,
+  written naively on purpose for the stereochemistry tests, so ethene and
+  propene are substrates. Ethene + water and propene + water collide with
+  `markovnikov_hydration` (2 reactions), at 0.6 against its 0.5: the general
+  template under the wrong name at the higher confidence, the fourth
+  instance of the pattern. Propene also gives 1-propanol from `fumarase`
+  alone, the regiochemistry `markovnikov_hydration` exists to exclude. Not
+  fixed here: the template belongs to the enzyme tests, and a guard on
+  carboxyl neighbours would keep both fumarate and maleate.
+  Its reverse, added the same day by `reverse-directions`, is as broad:
+  `[C]([O])[C] >> [C]=[C].[OH2]`. Applied with RDKit it dehydrates ethanol
+  to ethene, and on malate it returns two ketene products through the
+  carboxyl oxygens beside fumarate. Not run through `synthesize`, so which
+  of these its checks drop is not known.
+- **`ozone_formation` takes the oxygen of water. Open.** `[O:3]` matches
+  H2O, so `O=O + O -> O3` and two hydrogens vanish. Only `atoms_accounted`
+  sees it (0.80, 2 H in the delta); the others pass. A free oxygen atom
+  gives the same ozone with nothing lost.
+- **The redox pair stands.** `copper_cementation` (0.7) and
+  `iron_displaces_copper` (0.8) still return `Cu2+ + Fe -> Cu + Fe2+`.
+  `zinc_displaces_copper` has no twin, so the pair is Fe only. **Open**,
+  unchanged.
+- **Read, and as named:** `cumene_alkylation`, `aromatic_bromination`,
+  `alkene_hydrogenation`, `alkene_bromination`, `olefin_dimerization` and
+  `alkyne_semihydrogenation` on the unsaturated shelf; the three
+  displacements and `water_electrolysis` on the redox shelf.
+- **Gap, not a defect:** `Zn + H+` and `Fe + H+` return nothing; no template
+  takes an active metal with an acid. Ethyne reaches only the semihydrogenation.
+  `find_gaps` was not run on either shelf.
+- Collisions on these runs are now counted by the test, run by run. There is
+  still no sweep over an arbitrary shelf.
 
 ### 2026-12-26 — organic set + `acid_base` over an acid/base shelf, and the carbonic acid fix
 

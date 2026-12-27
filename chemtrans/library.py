@@ -933,6 +933,64 @@ def reactions_for(template_name: str) -> list[KnownReaction]:
     return [r for r in KNOWN_REACTIONS if r.template_name == template_name]
 
 
+@dataclass(frozen=True)
+class Shelf:
+    """A named set of substrates for `explore`, as `FINDINGS.md` ran it.
+
+    A shelf carries no families: the same substrates swept with the organic
+    set and with `all` are two runs, and the ledger counts them separately.
+    Registered so a run in the ledger can be repeated by name, and so
+    `tests/test_shelves.py` can pin what each one returns.
+    """
+    name: str
+    substrates: tuple[str, ...]
+    note: str = ""
+
+    def to_dict(self) -> dict:
+        return {"name": self.name,
+                "substrates": list(self.substrates),
+                "note": self.note}
+
+
+#: The shelves the ledger has run. `unsaturated` and `redox` were first
+#: swept in an earlier session whose substrates were not recorded; the two
+#: here are defined fresh, and their counts replace the old ones.
+SHELVES: tuple[Shelf, ...] = (
+    Shelf("organic", ("CC(=O)O", "CCO", "CC=O", "CO", "CN", "c1ccccc1"),
+          "acid, alcohol, aldehyde, amine and an arene"),
+    Shelf("ammonia", ("CC(=O)O", "CCO", "CC=O", "N"),
+          "the `find_gaps` shelf: ammonia reacts only through the "
+          "templates written for a nitrogen with no carbon"),
+    Shelf("co2", ("O=C=O", "CCO", "CO", "CN", "O", "OCCO"),
+          "CO2 beside the alcohols and amine it carbonylates"),
+    Shelf("sugar", ("OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
+                    "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O",
+                    "CO", "CN", "[H][H]", "C#N"),
+          "beta-D-glucopyranose and open-chain D-glucose, with methanol, "
+          "methylamine, H2 and HCN"),
+    Shelf("gold", ("[Au]", "[N+](=O)([O-])[O-]", "[H+]", "[Cl-]"),
+          "the aqua regia ingredients; reached only by the high-arity pass"),
+    Shelf("acid_base", ("CC(=O)O", "CN", "N", "[OH-]", "[H+]",
+                        "Oc1ccccc1", "OC([O-])=O"),
+          "acid, amines, hydroxide, proton, phenol and bicarbonate"),
+    Shelf("unsaturated", ("C=C", "C#C", "C=CC", "[H][H]", "BrBr", "O",
+                          "c1ccccc1"),
+          "ethene, ethyne and propene with H2, Br2, water and benzene"),
+    Shelf("redox", ("[Cu+2]", "[Fe]", "[Zn]", "[H+]", "O", "O=O"),
+          "two metals and a cation to be displaced, water and O2; the "
+          "proton is a spectator"),
+)
+
+
+def shelf(name: str) -> Shelf:
+    """One registered shelf, by name."""
+    for item in SHELVES:
+        if item.name == name:
+            return item
+    raise KeyError(f"No shelf named {name!r}. "
+                   f"Known: {', '.join(s.name for s in SHELVES)}")
+
+
 # ==========================================================================
 # Reaction families beyond the organic set
 # ==========================================================================
