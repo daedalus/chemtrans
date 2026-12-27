@@ -47,9 +47,18 @@ from .models import ReactionTemplate
 #: unclosed.
 _KETONE_OR_ALDEHYDE_C = "[C;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3])"
 
+#: The carbon of a carboxylic acid, written as what it is not: carbonic acid,
+#: its monoanion and its monoesters, whose carbon carries a second oxygen. A
+#: discovery run read bicarbonate as an acid and ranked a carbonate anhydride,
+#: a carbamate and a methylcarbamate beside the real findings. Formic and
+#: carbamic acids still match. The map number is appended by the caller, so
+#: this fragment is deliberately left unclosed.
+_CARBOXYL_C = "[C;!$([CX3](=[OX1])([OX2,OX1-])[OX2,OX1-])"
+
 FISCHER_ESTERIFICATION = ReactionTemplate(
     name="fischer_esterification",
-    reaction_smarts="[C:1](=[O:2])[OH:3].[OH1:4][C:5]>>[C:1](=[O:2])[O:4][C:5].[OH2:3]",
+    reaction_smarts=f"{_CARBOXYL_C}:1](=[O:2])[OH:3].[OH1:4][C:5]"
+                    ">>[C:1](=[O:2])[O:4][C:5].[OH2:3]",
     reaction_class="condensation",
     reversible=True,
     # The acid's hydroxyl oxygen is not carried back: a retrosynthetic
@@ -62,7 +71,8 @@ FISCHER_ESTERIFICATION = ReactionTemplate(
 
 AMIDE_FORMATION = ReactionTemplate(
     name="amide_formation",
-    reaction_smarts="[C:1](=[O:2])[OH:3].[NH2:4][C:5]>>[C:1](=[O:2])[NH:4][C:5].[OH2:3]",
+    reaction_smarts=f"{_CARBOXYL_C}:1](=[O:2])[OH:3].[NH2:4][C:5]"
+                    ">>[C:1](=[O:2])[NH:4][C:5].[OH2:3]",
     reaction_class="condensation",
     evidence="literature",
     confidence=0.5,
@@ -75,7 +85,8 @@ PRIMARY_AMIDE_FORMATION = ReactionTemplate(
     # ammonia never matched and acetamide was unreachable. `[NH3]` is
     # ammonia itself and nothing else: a substituted amine has fewer
     # hydrogens, so the two templates never fire on the same nitrogen.
-    reaction_smarts="[C:1](=[O:2])[OH:3].[NH3:4]>>[C:1](=[O:2])[NH2:4].[OH2:3]",
+    reaction_smarts=f"{_CARBOXYL_C}:1](=[O:2])[OH:3].[NH3:4]"
+                    ">>[C:1](=[O:2])[NH2:4].[OH2:3]",
     reaction_class="condensation",
     evidence="literature",
     confidence=0.5,
@@ -5330,6 +5341,27 @@ DECOYS: tuple[Decoy, ...] = (
                        "charge-conserving, every species sanitizing. "
                        "ACETAL_FORMATION ships instead, with the carbonyl "
                        "written as a ketone or aldehyde.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="amide_formation_any_carboxyl",
+            reaction_smarts="[C:1](=[O:2])[OH:3].[NH2:4][C:5]"
+                            ">>[C:1](=[O:2])[NH:4][C:5].[OH2:3]",
+            reaction_class="condensation",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the acid is any carbon on a C=O and an OH, "
+                  "carbonic acid's included. AMIDE_FORMATION ships instead, "
+                  "with `_CARBOXYL_C`.",
+        ),
+        caught_by="",
+        counterexample="Bicarbonate O=C([O-])O and methylamine give the "
+                       "methylcarbamate CNC(=O)[O-] and water: balanced, "
+                       "charge-conserving, every species sanitizing. "
+                       "Found by a discovery run, not by a check. The same "
+                       "SMARTS gave fischer_esterification a carbonate "
+                       "anhydride and primary_amide_formation a carbamate.",
+        stage="scope",
     ),
     Decoy(
         ReactionTemplate(

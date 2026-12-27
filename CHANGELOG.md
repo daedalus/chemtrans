@@ -18,6 +18,16 @@ Notable changes, newest first. Dates are UTC.
   `all_templates()` is 267. No pKa is carried: the salt of acetic acid and
   aniline fires like that of methylamine. `tests/test_acid_base.py`.
 
+### Scope
+
+- **Carbonic acid is not a carboxylic acid.** `fischer_esterification`,
+  `amide_formation` and `primary_amide_formation` accepted bicarbonate and
+  gave a carbonate anhydride, a carbamate and a methylcarbamate, found by a
+  discovery run over an acid/base shelf. `_CARBOXYL_C` excludes a carbon with
+  a second oxygen. The old `amide_formation` is a scope decoy (`DECOYS` is
+  28). Still open: bicarbonate read as an alcohol by the esterification.
+  Ledger in `FINDINGS.md`.
+
 ### Known reactions
 
 - **Four more templates, closing the remaining `find_gaps` results on the

@@ -83,6 +83,7 @@ TRIGGERS = {
     "friedel_crafts_alkylation_any_chloride": [BENZENE, ACETYL_CHLORIDE],
     "acetal_formation_any_carbonyl": [ACETIC_ACID, ETHANOL, ETHANOL],
     "carbamic_acid_any_nh": [CO2, N_METHYLACETAMIDE],
+    "amide_formation_any_carboxyl": ["O=C([O-])O", "CN"],
     # The connectivity decoy: the input whose graph it writes wrongly.
     "aldose_reduction_fragmenting": [GLUCOSE, HYDROGEN],
 }
@@ -104,6 +105,8 @@ SHIPPED_INSTEAD = {
         ("acetal_formation", [ACETALDEHYDE, "CO", "CO"]),
     "carbamic_acid_any_nh":
         ("carbamic_acid_formation", [CO2, DIMETHYLAMINE]),
+    "amide_formation_any_carboxyl":
+        ("amide_formation", [ACETIC_ACID, "CN"]),
 }
 
 #: For a connectivity decoy: the shipped template that writes the same
@@ -259,7 +262,8 @@ def test_the_readme_counts_the_decoys_it_claims():
              16: "sixteen", 17: "seventeen", 18: "eighteen",
              19: "nineteen", 20: "twenty", 21: "twenty-one",
              22: "twenty-two", 23: "twenty-three", 24: "twenty-four",
-             25: "twenty-five", 26: "twenty-six", 27: "twenty-seven"}
+             25: "twenty-five", 26: "twenty-six", 27: "twenty-seven",
+             28: "twenty-eight"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)

@@ -280,3 +280,23 @@ def test_no_family_template_is_a_decoy():
 
     broken = {d.name for d in DECOYS}
     assert not broken & {t.name for t in library.all_templates()}
+
+
+@pytest.mark.parametrize("name,partner,product", [
+    ("fischer_esterification", "CCO", ("CCOC(C)=O", "O")),
+    ("amide_formation", "CN", ("CNC(C)=O", "O")),
+    ("primary_amide_formation", "N", ("CC(N)=O", "O")),
+])
+def test_regression_carbonic_acid_is_not_read_as_a_carboxylic_acid(
+        name, partner, product):
+    """A discovery run over acetic acid, methylamine, ammonia and bicarbonate
+    ranked a carbonate anhydride, a carbamate and a methylcarbamate beside
+    the real findings: `[C](=[O])[OH]` matches the monoanion's carbon, which
+    has a second oxygen and is not an acid in the sense these templates mean.
+    Control first: acetic acid still gives the product.
+    """
+    assert product in _products(name, ["CC(=O)O", partner])
+
+    for carbonic in ("O=C([O-])O", "OC(O)=O", "COC(=O)O"):
+        assert not _products(name, [carbonic, partner]), \
+            f"{name} accepted {carbonic}"

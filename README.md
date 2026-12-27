@@ -183,7 +183,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twenty-seven templates curated to be **wrong**, each recorded with the
+half: twenty-eight templates curated to be **wrong**, each recorded with the
 check that rejects it where one does, the input that exposes it, and the stage
 it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
@@ -200,12 +200,13 @@ ring opened as if it were two molecules, a furan closed on carbons that keep a
 hydrogen too many, an ammonium deprotonation that drops the charge and keeps
 the hydrogens on a neutral nitrogen, a hydroxylase whose inserted oxygen has no
 source, and two edits, an aldose-to-ketose isomerization and a lignin cleavage, that build a
-five-valent carbon -- and three whose substrate scope is wrong: a
+five-valent carbon -- and four whose substrate scope is wrong: a
 Friedel-Crafts alkylation whose electrophile is any aliphatic carbon on a
 chlorine, so an acyl chloride acylates under the alkylation's name, an
 acetal formation whose `[C]=[O]` is any carbonyl, so a carboxylic acid is
 acetalized, and a carbamic acid formation whose nucleophile is any N-H
-nitrogen, so an amide takes CO2 -- and one that writes the right
+nitrogen, so an amide takes CO2, and an amide formation whose acid is any
+`C(=O)OH`, so bicarbonate gives a methylcarbamate -- and one that writes the right
 substrate's graph wrongly: an aldose reduction whose product dot puts C1 and
 C2 in separate molecules, so it cleaves the chain it was meant to reduce.
 `tests/test_decoys.py`
@@ -220,15 +221,17 @@ by a validator; those four are refused by RDKit before validation runs, so
 `predict` returns nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
 
-**The last four are caught by nothing, and their `caught_by` is empty to say
+**The last five are caught by nothing, and their `caught_by` is empty to say
 so.** Their products sanitize, their charge balances and every atom is
 accounted for.
 
-For the three `scope` decoys what is wrong is which substrates the SMARTS
+For the four `scope` decoys what is wrong is which substrates the SMARTS
 accepts, and no validator has an opinion about that. The first two were found
 by reading what `explore` returned over a shelf -- the acetal one only once
 the per-template enumeration could reach a three-reactant template at all --
-and the third by writing the carbamic acid template and trying it on an amide.
+the third by writing the carbamic acid template and trying it on an amide,
+and the fourth by a run over acetic acid, methylamine, ammonia and
+bicarbonate, which ranked a carbamate beside the real findings.
 Recording them asserts the gap rather than closing it: the test checks that
 the shipped template of the same transformation refuses the input each of
 these accepts, and still fires on the sound one.

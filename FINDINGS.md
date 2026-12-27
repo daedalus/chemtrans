@@ -26,11 +26,11 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 257 | 2026-12-26, `gap-three` |
-| Families (`library.groups()`) | 32 | 2026-12-26, `sugars` |
+| Templates shipped | 267 | 2026-12-26, `acid-base` |
+| Families (`library.groups()`) | 33 | 2026-12-26, `acid-base` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
-| `DECOYS` | 26 — 19 validation, 3 sanitization, 3 scope, 1 connectivity | 2026-12-26, `sugars` |
+| `DECOYS` | 28 — 19 validation, 4 sanitization, 4 scope, 1 connectivity | 2026-12-26, `acid-base` |
 | Templates `synthesize` can expand | 28 — 15 reverse, 13 disconnection | 2026-12-26, `c8a77e4` |
 | Collision pairs found so far | 3, over 8 shelves | 2026-12-26, `c8a77e4` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 19 findings, 8 templates | 2026-12-26, `gap-three` |
@@ -42,8 +42,40 @@ Compare a run against these, and update them when they move.
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
 | All templates over the sugar shelf | 91 findings, 15 templates, 1 collision | 2026-12-26, `gap-three` |
 | Organic set over `CC(=O)O CCO CC=O N` | 12 findings, 9 templates, 0 novel against `known_molecules()` | 2026-12-26, `gap-three` |
+| Organic set + `acid_base` over `CC(=O)O CN N [OH-] [H+] Oc1ccccc1 OC([O-])=O` | 18 findings, 11 templates (21 before the carboxyl fix) | 2026-12-26, `acid-base` |
 
 ## Runs
+
+### 2026-12-26 — organic set + `acid_base` over an acid/base shelf, and the carbonic acid fix
+
+`chemtrans explore "CC(=O)O" "CN" "N" "[OH-]" "[H+]" "Oc1ccccc1" "OC([O-])=O"
+--family organic --family acid_base --max-reactants 2`. 21 findings, 0
+invalid; 18 after the fix below. 9 of the 21 came from five of the ten new
+templates and were the expected ones: protonations, the phenoxide, the
+ammonium acetates, bicarbonate to CO2.
+
+- **Bicarbonate read as a carboxylic acid. Fixed.** `fischer_esterification`,
+  `amide_formation` and `primary_amide_formation` take `[C](=[O])[OH]`, which
+  is also the monoanion's carbon. Three findings were wrong in that way: a
+  carbonate anhydride, a carbamate and a methylcarbamate. Each balanced,
+  conserved charge and sanitized. `_CARBOXYL_C` now excludes a carbon with a
+  second oxygen; formic acid still matches. Regression test in
+  `tests/test_library.py`; the old `amide_formation` is the
+  `amide_formation_any_carboxyl` scope decoy (`DECOYS` is 28).
+  `acid_base`'s own templates are untouched: bicarbonate as a proton donor
+  is what `ammonium_carboxylate_formation` says it is.
+- **Bicarbonate as an alcohol. Open.** `fischer_esterification` still gives
+  acetic acid + bicarbonate -> a mixed carbonic anhydride, reading the
+  carbonic OH as an alcohol. The same acylal reading the `acetal_formation`
+  entries record. A guard on the alcohol side would close it; not done here.
+- **`imine_formation` on bicarbonate and on acetic acid. Deliberate.** It
+  matches any C=O, which `tests/test_discovery.py` and `test_maillard.py`
+  rely on as the suspect finding. Unchanged.
+- **`decarboxylation` of acetic acid, 0.80 in triage. Not a defect.** Its
+  confidence is 0.3, short of `confident_template`, by design.
+- **Not measured:** collisions on this shelf, and the shelf with
+  `basic_chemistry`, where `mineral_acid_neutralization` would pair the
+  proton and hydroxide.
 
 ### 2026-12-26 — the three remaining gaps: ammonia (imine, amine), ether, hemiacetal
 
