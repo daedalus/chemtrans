@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from chemtrans.cas import valid
 from tools.pubchem_refs import LIBRARY, inchikey, named_molecules
 
 TABLE = LIBRARY.with_name("cas.py")
@@ -30,17 +31,6 @@ DATABASES = (
     "Cation db.tsv",
     "chemical identifiers pubchem large.tsv",
 )
-
-
-def valid(number: str) -> bool:
-    """CAS format and check digit: 64-17-5 passes, 64-17-4 does not."""
-    parts = number.split("-")
-    if [len(p) for p in parts[1:]] != [2, 1] or not 2 <= len(parts[0]) <= 7:
-        return False
-    if not "".join(parts).isdigit():
-        return False
-    body = parts[0] + parts[1]
-    return sum(i * int(d) for i, d in enumerate(reversed(body), 1)) % 10 == int(parts[2])
 
 
 def table_node(source: str) -> ast.AnnAssign:

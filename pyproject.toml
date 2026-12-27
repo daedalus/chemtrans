@@ -14,6 +14,8 @@ dependencies = []
 
 [project.optional-dependencies]
 chemistry = ["rdkit>=2023.9"]
+# CAS numbers for molecules the library does not name; see chemtrans/cas.py.
+cas = ["chemicals>=1.1", "rdkit>=2023.9"]
 dev = ["pytest>=7", "pytest-timeout>=2.1", "rdkit>=2023.9"]
 # Ratcheted by tools/lint_ratchet.sh; see .github/*-baseline.txt.
 lint = ["ruff>=0.9", "mypy>=1.8", "lizard>=1.17"]

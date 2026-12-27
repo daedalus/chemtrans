@@ -973,6 +973,13 @@ from chemtrans import cas
 cas.cas("CCO")  # "64-17-5"
 ```
 
+`cas.lookup(smiles)` also covers molecules the library does not name, using
+the optional `chemicals` package (`pip install -e ".[cas]"`); it never
+raises and returns `None` when nothing is found. Triage reports carry a `cas`
+map per finding and a `CAS:` line in the text form; `SynthesisRoute.to_dict()`
+carries the same map, and the `discoveries` query table has `reactant_cas`
+and `product_cas` columns (`?` where no number is known).
+
 `None` means unrecorded. The numbers come from the `chemicals` package's
 tables, matched by InChIKey, not from CAS itself. Regenerate with
 `python tools/cas_numbers.py write path/to/chemicals/Identifiers`.

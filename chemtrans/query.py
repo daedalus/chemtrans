@@ -47,6 +47,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from .cas import lookup as lookup_cas
 from .discovery import explore
 from .models import ReactionTemplate
 
@@ -172,6 +173,12 @@ def _decoy_rows(decoys: Sequence[Any]) -> list[dict[str, Any]]:
     } for d in decoys]
 
 
+def _cas_list(molecules: Sequence[Any]) -> str:
+    """CAS numbers joined like `reactants`, in the same order; '?' where
+    none is known, so position still says which molecule a number is for."""
+    return " + ".join(lookup_cas(m.canonical_smiles) or "?" for m in molecules)
+
+
 def _discovery_rows(engine, shelf: Sequence[str],
                     options: Mapping[str, Any]) -> list[dict[str, Any]]:
     """`explore` over the shelf, one row per finding.
@@ -187,6 +194,8 @@ def _discovery_rows(engine, shelf: Sequence[str],
         rows.append({
             "reactants": " + ".join(m.canonical_smiles for m in d.reactants),
             "products": " + ".join(m.canonical_smiles for m in d.products),
+            "reactant_cas": _cas_list(d.reactants),
+            "product_cas": _cas_list(d.products),
             "template_name": d.template_name,
             "reaction_class": d.reaction_class,
             "confidence": d.confidence,
@@ -256,9 +265,9 @@ def query_database(families: Mapping[str, Sequence[ReactionTemplate]],
     if engine is not None:
         tables["discoveries"] = QueryTable(
             "discoveries",
-            ("reactants", "products", "template_name", "reaction_class",
-             "confidence", "evidence", "novel", "valid", "net_charge",
-             "warnings"),
+            ("reactants", "products", "reactant_cas", "product_cas",
+             "template_name", "reaction_class", "confidence", "evidence",
+             "novel", "valid", "net_charge", "warnings"),
             _cached(lambda: _discovery_rows(engine, shelf, options)),
             TEMPLATE_LIMITATIONS + DISCOVERY_LIMITATIONS,
         )

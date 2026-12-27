@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 from itertools import product as _tuples
 from typing import Any
 
+from .cas import lookup as lookup_cas
 from .chemistry import (
     matching_reactant_positions,
     parse_molecule,
@@ -116,6 +117,8 @@ class Discovery:
                 "atom_delta": self.validation.atom_delta,
             },
             "warnings": list(self.warnings),
+            "cas": {m.canonical_smiles: lookup_cas(m.canonical_smiles)
+                    for m in (*self.reactants, *self.products)},
         }
 
 
@@ -579,6 +582,10 @@ def render_report(report: dict[str, Any]) -> str:
             f"  {position:>3}. {finding['score']:.2f}  "
             f"{discovery['template_name']}  {_equation(discovery)}"
         )
+        known = {s: n for s, n in discovery.get("cas", {}).items() if n}
+        if known:
+            lines.append("       CAS: "
+                         + ", ".join(f"{s} {n}" for s, n in sorted(known.items())))
         lines.append("       unmet: "
                      + (", ".join(finding["unmet"]) or "none"))
     if report["truncated"]:

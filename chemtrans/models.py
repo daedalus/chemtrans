@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from .cas import lookup as lookup_cas
+
 
 @dataclass(frozen=True)
 class Molecule:
@@ -282,4 +284,12 @@ class SynthesisRoute:
             "score": self.score,
             "complete": self.complete,
             "warnings": self.warnings,
+            "cas": {
+                mol.canonical_smiles: lookup_cas(mol.canonical_smiles)
+                for mol in (
+                    self.target,
+                    *self.starting_materials,
+                    *(m for s in self.steps for m in (*s.reactants, *s.products)),
+                )
+            },
         }

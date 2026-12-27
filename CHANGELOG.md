@@ -9,6 +9,9 @@ Notable changes, newest first. Dates are UTC.
 - **`chemtrans/cas.py`**: CAS numbers for the library's molecules, `None`
   where unrecorded. `tools/cas_numbers.py` finds them with `ast`; source is
   the `chemicals` package, matched by InChIKey.
+- **`cas.lookup`** and CAS in triage reports: `Discovery.to_dict()` gains a
+  `cas` map; `render_report` adds a `CAS:` line, `SynthesisRoute.to_dict()` a `cas` map, and the `discoveries`
+  table `reactant_cas` / `product_cas`. Optional extra `cas`.
 
 ### Discovery
 

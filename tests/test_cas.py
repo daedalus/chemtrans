@@ -1,7 +1,7 @@
 import pytest
 
-from chemtrans.cas import cas
-from tools.cas_numbers import LIBRARY, TABLE, check, valid
+from chemtrans.cas import cas, lookup, valid
+from tools.cas_numbers import LIBRARY, TABLE, check
 
 
 def test_table_matches_library():
@@ -17,3 +17,48 @@ def test_lookup():
     assert cas("CCO") == cas("OCC") == "64-17-5"
     with pytest.raises(KeyError):
         cas("CCCCCCCCCC")
+
+
+def test_lookup_uses_table_and_never_raises():
+    assert lookup("OCC") == "64-17-5"
+    assert lookup("not a smiles") is None
+
+
+def test_lookup_falls_back_to_chemicals():
+    pytest.importorskip("chemicals")
+    # Not named in library.py, so not in the table.
+    with pytest.raises(KeyError):
+        cas("CCCCO")
+    assert lookup("CCCCO") == "71-36-3"
+
+
+def test_report_carries_cas():
+    from chemtrans import ChemTransEngine, explore, library, render_report, triage_report
+
+    engine = ChemTransEngine(library.templates_for([]))
+    report = triage_report(explore(engine, ["CC(=O)O", "CCO"]))
+    assert report["findings"]
+    discovery = report["findings"][0]["discovery"]
+    assert discovery["cas"]["CCO"] == "64-17-5"
+    assert "CAS: " in render_report(report)
+    assert "CCO 64-17-5" in render_report(report)
+
+
+def test_discoveries_table_has_cas_columns():
+    from chemtrans.query import run_query
+    from chemtrans.repl import shell_database
+
+    db = shell_database(["CC(=O)O", "CCO"])
+    rows = run_query("SELECT reactants, reactant_cas FROM discoveries "
+                     "WHERE reactants = 'CC(=O)O + CCO'", db).rows
+    assert rows
+    assert rows[0]["reactant_cas"] == "64-19-7 + 64-17-5"
+
+
+def test_route_to_dict_carries_cas():
+    from chemtrans import ChemTransEngine, library
+
+    engine = ChemTransEngine(library.templates_for([]))
+    routes = engine.synthesize(["CC(=O)O", "CCO"], "CCOC(C)=O", max_steps=1)
+    assert routes
+    assert routes[0].to_dict()["cas"]["CCOC(C)=O"] == "141-78-6"
