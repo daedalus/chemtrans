@@ -31,7 +31,7 @@ Compare a run against these, and update them when they move.
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
 | `DECOYS` | 28 — 19 validation, 4 sanitization, 4 scope, 1 connectivity | 2026-12-26, `acid-base` |
-| Templates `synthesize` can expand | 28 — 15 reverse, 13 disconnection | 2026-12-26, `c8a77e4` |
+| Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
 | Collision pairs found so far | 3, over 8 shelves | 2026-12-26, `c8a77e4` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 19 findings, 8 templates | 2026-12-26, `gap-three` |
 | All templates, same shelf | 24 findings, 13 templates | 2026-12-26, `gap-three` |

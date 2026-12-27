@@ -115,6 +115,13 @@ PRIMARY_IMINE_FORMATION = ReactionTemplate(
     # N-H imine. Same gap, same fix, as `primary_amide_formation`.
     reaction_smarts=f"{_CARBONYL}.[NH3:3]>>[C:1]=[NH:3].[OH2:2]",
     reaction_class="condensation",
+    reversible=True,
+    # Hydrolysis, the instability the notes describe: the water is not
+    # carried back and the carbonyl oxygen is created. An amidine or an
+    # imidate is excluded -- the nitrogen-substituted imine carbon was
+    # never this template's to make.
+    reverse_smarts="[C;!$([CX3](=[NX3])[OX2,OX1-,NX3,SX2,F,Cl,Br,I]);X3:1]"
+                   "=[NX2;H1:3]>>[C:1]=[O].[NH3:3]",
     evidence="literature",
     confidence=0.3,
     notes="Aldehyde or ketone + ammonia -> N-H imine + water. N-H imines "
@@ -163,6 +170,13 @@ HEMIACETAL_FORMATION = ReactionTemplate(
     reaction_smarts=f"{_CARBONYL}.{_SIMPLE_CARBINOL}:3][OH1:4]"
                     ">>[C:1]([OH:2])[O:4][C:3]",
     reaction_class="addition",
+    reversible=True,
+    # The carbonyl and the alcohol come back, every atom carried. The
+    # simple-alcohol restriction is kept on the reverse's carbon, so a
+    # cyclic hemiacetal -- a sugar -- is `pyranose_ring_opening`'s, not
+    # this rule's.
+    reverse_smarts="[C:1]([OH:2])[O:4][CX4;H2,H3;!$([CX4][#6][OX2,OX1-]):3]"
+                   ">>[C:1]=[O:2].[OH1:4][CX4:3]",
     evidence="literature",
     confidence=0.4,
     notes="Aldehyde or ketone + simple alcohol -> hemiacetal, one product "
@@ -427,6 +441,11 @@ ENOLATE_FORMATION = ReactionTemplate(
     reaction_smarts="[CH3:1][C:2](=[O:3])[C:4].[OH-:5]"
                     ">>[CH2-:1][C:2](=[O:3])[C:4].[OH2+0:5]",
     reaction_class="deprotonation",
+    reversible=True,
+    # Protonation by the water the forward step made. Neither the water
+    # nor the hydroxide is carried back, so a route through this rule
+    # loses the base; where the proton comes from is not in the graph.
+    reverse_smarts="[CH2-:1][C:2](=[O:3])[C:4]>>[CH3+0:1][C:2](=[O:3])[C:4]",
     evidence="literature",
     confidence=0.5,
     notes="The enolate is written as the carbanion; the alkoxide form is "
@@ -443,6 +462,11 @@ ALDOSE_KETOSE_ISOMERIZATION = ReactionTemplate(
     reaction_smarts="[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]"
                     ">>[CH2:1]([OH1:2])[CH0:3](=[OH0:4])[#6:5]",
     reaction_class="isomerization",
+    reversible=True,
+    # The same edit read right to left; every atom is carried, which is
+    # not the norm for a reverse in this library.
+    reverse_smarts="[CH2:1]([OH1:2])[CH0:3](=[OH0:4])[#6:5]"
+                   ">>[CH:1](=[O:2])[CH:3]([OH:4])[#6:5]",
     evidence="literature",
     confidence=0.4,
     notes="Glucose isomerase, as the graph edit alone. The enediol "
@@ -586,10 +610,15 @@ BENZENE_SULFONATION = ReactionTemplate(
     reaction_smarts="[cH:1].[OH:2][S:3](=[O:4])(=[O:5])[OH:6]"
                     ">>[c:1][S:3](=[O:4])(=[O:5])[OH:6].[OH2:2]",
     reaction_class="electrophilic_aromatic_substitution",
+    reversible=True,
+    # Steam desulfonation, arity 2 because the water has to come back.
+    # Where the equilibrium sits is not represented.
+    reverse_smarts="[c:1][S:3](=[O:4])(=[O:5])[OH:6].[OH2:2]"
+                   ">>[cH:1].[OH:2][S:3](=[O:4])(=[O:5])[OH:6]",
     evidence="literature",
     confidence=0.5,
-    notes="Reversible in practice -- steam desulfonates -- and the template "
-          "carries no reverse, so that is not expressed.",
+    notes="Reversible in practice -- steam desulfonates -- which the reverse "
+          "now carries; the position of that equilibrium is not expressed.",
 )
 
 CANNIZZARO = ReactionTemplate(
@@ -984,6 +1013,11 @@ SO2_OXIDATION = ReactionTemplate(
     reaction_smarts="[O:1]=[S:2]=[O:3].[O:4]=[S:5]=[O:6].[O:7]=[O:8]"
                     ">>[O:1]=[S:2](=[O:3])=[O:7].[O:4]=[S:5](=[O:6])=[O:8]",
     reaction_class="oxidation",
+    reversible=True,
+    # The same equilibrium read right to left, arity 2: two SO3 have to
+    # come back for the oxygen to leave as O2.
+    reverse_smarts="[O:1]=[S:2](=[O:3])=[O:7].[O:4]=[S:5](=[O:6])=[O:8]"
+                   ">>[O:1]=[S:2]=[O:3].[O:4]=[S:5]=[O:6].[O:7]=[O:8]",
     evidence="literature",
     confidence=0.6,
     notes="The equilibrium step. V2O5 at ~450 C, exothermic, so the same "
@@ -1060,6 +1094,11 @@ WATER_GAS_SHIFT = ReactionTemplate(
     # implicit, so they cannot be carried across (see the test below).
     reaction_smarts="[C-:1]#[O+:2].[OH2:3]>>[O+0:2]=[C+0:1]=[O+0:3].[H][H]",
     reaction_class="redox",
+    reversible=True,
+    # `REVERSE_WATER_GAS_SHIFT`'s reaction, inlined because that template
+    # is defined below in the syngas section and Python reads top to
+    # bottom. Arity 2: the CO2 and the hydrogen both have to come back.
+    reverse_smarts="[O:1]=[C:2]=[O:3].[H][H]>>[C-:2]#[O+:1].[OH2:3]",
     evidence="literature",
     confidence=0.5,
     notes="Competes with chain growth on iron catalysts and sets the H2:CO "
@@ -1076,6 +1115,11 @@ ARC = ReactionTemplate(
     name="birkeland_eyde_arc",
     reaction_smarts="[N:1]#[N:2].[O:3]=[O:4]>>[NH0:1]=[O:3].[NH0:2]=[O:4]",
     reaction_class="oxidation",
+    reversible=True,
+    # 2 NO -> N2 + O2, the direction the equilibrium takes the moment the
+    # gas cools; that is what the quench fights, and the quench is not
+    # here. Arity 2, every atom carried.
+    reverse_smarts="[NH0:1]=[O:3].[NH0:2]=[O:4]>>[N:1]#[N:2].[O:3]=[O:4]",
     evidence="literature",
     confidence=0.8,
     conditions={"temperature_C": "3000", "quench": "required",
@@ -1127,6 +1171,11 @@ ZELDOVICH_2 = ReactionTemplate(
 FUMARASE = ReactionTemplate(
     name="fumarase",
     reaction_smarts="[C:1]=[C:2].[OH2:3]>>[C:1]([O:3])[C:2]",
+    reversible=True,
+    # Near-equilibrium enzyme: the dehydration runs in the cycle's other
+    # direction, and this rule is how a route gets there. Every atom is
+    # carried; the E/Z the enzyme actually picks is not expressible.
+    reverse_smarts="[C:1]([O:3])[C:2]>>[C:1]=[C:2].[OH2:3]",
     evidence="literature",
     confidence=0.6,
     conditions={"ec_number": "4.2.1.2", "enzyme": "fumarase", "medium": "aqueous"},
@@ -1221,6 +1270,14 @@ ACONITASE_DEHYDRATION = ReactionTemplate(
                     "([CH2:7][C:8](=[O:9])[OH:10])[C:11](=[O:12])[OH:13]"
                     ">>[C:2]([CH2:3][C:4](=[O:5])[OH:6])"
                     "(=[CH:7][C:8](=[O:9])[OH:10])[C:11](=[O:12])[OH:13].[OH2:1]",
+    reversible=True,
+    # Hydration of the cis-aconitate back to citrate, arity 2 because the
+    # water returns. Near-equilibrium enzyme; the isocitrate arm this
+    # does not reach is the Ogston problem, not a missing rule.
+    reverse_smarts="[C:2]([CH2:3][C:4](=[O:5])[OH:6])"
+                   "(=[CH:7][C:8](=[O:9])[OH:10])[C:11](=[O:12])[OH:13].[OH2:1]"
+                   ">>[OH:1][C:2]([CH2:3][C:4](=[O:5])[OH:6])"
+                   "([CH2:7][C:8](=[O:9])[OH:10])[C:11](=[O:12])[OH:13]",
     evidence="literature", confidence=0.6,
     conditions={"ec_number": "4.2.1.3", "enzyme": "aconitase"})
 
@@ -1436,6 +1493,11 @@ MAILLARD_SCHIFF_BASE = ReactionTemplate(
     reaction_smarts="[CH1:1](=[O:2])[CH1:3][OH:4].[NH2:5][C:6]"
                     ">>[CH1:1](=[N:5][C:6])[CH1:3][OH:4].[OH2:2]",
     reaction_class="condensation",
+    reversible=True,
+    # Hydrolysis, same choice as `imine_formation`: the water is not
+    # carried back and the carbonyl oxygen is created.
+    reverse_smarts="[CH1:1](=[N:5][C:6])[CH1:3][OH:4]"
+                   ">>[CH1:1](=[O])[CH1:3][OH:4].[NH2:5][C:6]",
     evidence="literature",
     confidence=0.5,
     conditions={"temperature_C": "140-165"},
@@ -1517,6 +1579,12 @@ BOUDOUARD = ReactionTemplate(
     reaction_smarts="[O:1]=[C:2]=[O:3].[C;X0;H0:4]"
                     ">>[C-:2]#[O+:1].[C-:4]#[O+:3]",
     reaction_class="redox",
+    reversible=True,
+    # CO disproportionation, the soot-depositing cold direction, arity 2.
+    # Every atom is carried; the +0 overrides matter or the ions' charges
+    # survive into the CO2 and the carbon.
+    reverse_smarts="[C-:2]#[O+:1].[C-:4]#[O+:3]"
+                   ">>[O+0:1]=[C+0:2]=[O+0:3].[C+0;X0;H0:4]",
     evidence="literature",
     confidence=0.6,
     conditions={"temperature_C": ">700"},
@@ -1725,6 +1793,16 @@ SILVER_SULFIDE_CYANIDATION = ReactionTemplate(
                     ">>[N:5]#[C+0:4][Ag-:1][C+0:6]#[N:7]"
                     ".[N:9]#[C+0:8][Ag-:3][C+0:10]#[N:11].[SH0-2:2]",
     reaction_class="complexation",
+    reversible=True,
+    # The un-pulled equilibrium: sulfide takes the silver back out of the
+    # cyanide liquor. Arity 3 -- two dicyanoargentates and the sulfide
+    # all have to be in hand, which is why the oxidant is used at all.
+    # Every atom is carried; the +0 overrides keep the ions' charges
+    # from surviving into the neutral products.
+    reverse_smarts="[N:5]#[C+0:4][Ag-:1][C+0:6]#[N:7]"
+                   ".[N:9]#[C+0:8][Ag-:3][C+0:10]#[N:11].[SH0-2:2]"
+                   ">>[Ag+0:1][SH0+0:2][Ag+0:3].[C-:4]#[N:5].[C-:6]#[N:7]"
+                   ".[C-:8]#[N:9].[C-:10]#[N:11]",
     evidence="literature",
     confidence=0.5,
     conditions={"medium": "aqueous, alkaline"},
@@ -2183,6 +2261,13 @@ PHOSPHOGLYCERATE_KINASE = ReactionTemplate(
                     "[CH1:4]([OH:5])[CH2:6][O:7][P:8]"
                     ".[OH:13][P:14][O:15][P:16]",
     reaction_class="phosphorylation",
+    reversible=True,
+    # ADP + the bisphosphoglycerate come back, arity 2. Near-equilibrium
+    # enzyme, pulled over by the next step; that coupling is not here.
+    reverse_smarts="[OH:9][P:10](=[O:11])([OH:12])[O:1][C:2](=[O:3])"
+                   "[CH1:4]([OH:5])[CH2:6][O:7][P:8].[OH:13][P:14][O:15][P:16]"
+                   ">>[OH:1][C:2](=[O:3])[CH1:4]([OH:5])[CH2:6][O:7][P:8]."
+                   "[OH:9][P:10](=[O:11])([OH:12])[O:13][P:14][O:15][P:16]",
     evidence="literature",
     confidence=0.6,
     conditions={"ec_number": "2.7.2.3"},
@@ -2209,6 +2294,10 @@ TRIOSE_PHOSPHATE_ISOMERASE = ReactionTemplate(
     reaction_smarts="[CH1:1](=[O:2])[CH1:3]([OH:4])[CH2:5][O:6][P:7]"
                     ">>[CH2:1]([OH:2])[CH0:3](=[O:4])[CH2:5][O:6][P:7]",
     reaction_class="isomerization",
+    reversible=True,
+    # The same edit read right to left; every atom is carried.
+    reverse_smarts="[CH2:1]([OH:2])[CH0:3](=[O:4])[CH2:5][O:6][P:7]"
+                   ">>[CH1:1](=[O:2])[CH1:3]([OH:4])[CH2:5][O:6][P:7]",
     evidence="literature",
     confidence=0.6,
     conditions={"ec_number": "5.3.1.1"},
@@ -2274,6 +2363,12 @@ RIBOSE_PHOSPHATE_ISOMERASE = ReactionTemplate(
                     ">>[CH2:1]([OH:2])[CH0:3](=[O:4])[CH1:5]([OH:6])"
                     "[CH1:7]([OH:8])[CH2:9][O:10][P:11]",
     reaction_class="isomerization",
+    reversible=True,
+    # The same edit read right to left; every atom is carried.
+    reverse_smarts="[CH2:1]([OH:2])[CH0:3](=[O:4])[CH1:5]([OH:6])"
+                   "[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                   ">>[CH1:1](=[O:2])[CH1:3]([OH:4])[CH1:5]([OH:6])"
+                   "[CH1:7]([OH:8])[CH2:9][O:10][P:11]",
     evidence="literature",
     confidence=0.6,
     conditions={"ec_number": "5.3.1.6"},
@@ -2937,6 +3032,11 @@ PHENOL_DEPROTONATION = ReactionTemplate(
     # deprotonate it, and the carboxylic acid is `acid_base_neutralization`'s.
     reaction_smarts="[c:1][OH1:2].[OH-:3]>>[c:1][O-:2].[OH2+0:3]",
     reaction_class="acid_base",
+    reversible=True,
+    # Protonation by the water the forward step made. Neither the water
+    # nor the hydroxide is carried back, same choice as
+    # `enolate_formation`; where the proton comes from is not in the graph.
+    reverse_smarts="[c:1][O-:2]>>[c:1][OH1+0:2]",
     evidence="literature",
     confidence=0.7,
     notes="Phenol + hydroxide -> phenoxide + water. A phenol with strongly "
@@ -3033,6 +3133,12 @@ BICARBONATE_ACIDIFICATION = ReactionTemplate(
     reaction_smarts="[O-:1][C:2](=[O:3])[OH1:4].[H+:5]"
                     ">>[O:3]=[C:2]=[OH0:4].[OH1+0:1][H+0:5]",
     reaction_class="acid_base",
+    reversible=True,
+    # The closed system the notes set aside: CO2 + water back to the
+    # bicarbonate and the proton, arity 2, every atom carried. The water's
+    # implicit hydrogens are unmapped, so the proton is created.
+    reverse_smarts="[O:3]=[C:2]=[OH0:4].[OH2+0:1]"
+                   ">>[OH0-:1][C:2](=[O:3])[OH1:4].[H+]",
     evidence="literature",
     confidence=0.8,
     notes="Bicarbonate + proton -> carbon dioxide + water, the second step "
@@ -3046,6 +3152,13 @@ AMMONIUM_CARBOXYLATE_FORMATION = ReactionTemplate(
     reaction_smarts=f"[C:1](=[O:2])[OH1:3].{_AMINE_N}:4]"
                     ">>[C:1](=[O:2])[O-:3].[NX4+:4]",
     reaction_class="acid_base",
+    reversible=True,
+    # The salt falls apart into the acid and the amine, arity 2. Primary
+    # ammonium only: RDKit keeps a bracket atom's hydrogen count, so the
+    # secondary, tertiary and ammonium salts would each need their own
+    # rule, as the four deprotonation templates do.
+    reverse_smarts="[C:1](=[O:2])[O-:3].[NX4+;H3:4]"
+                   ">>[C:1](=[O:2])[OH1+0:3].[NX3;H2+0;!$([N][C,S]=[O,N,S]):4]",
     evidence="literature",
     confidence=0.6,
     notes="Carboxylic acid + amine -> ammonium carboxylate: the salt that "
@@ -3090,6 +3203,11 @@ PARAFFIN_DEHYDROGENATION = ReactionTemplate(
     name="paraffin_dehydrogenation",
     reaction_smarts="[CH3:1][CH2;!R:2]>>[CH2:1]=[CH1:2].[H][H]",
     reaction_class="dehydrogenation",
+    reversible=True,
+    # Hydrogenation of the 1-alkene, arity 2; the H2 the forward step
+    # released is consumed back. The ;!R keeps the reverse off ring
+    # alkenes the forward rule never made.
+    reverse_smarts="[CH2:1]=[CH1:2].[H][H]>>[CH3:1][CH2;!R:2]",
     evidence="literature",
     confidence=0.6,
     conditions={"catalyst": "Pt-Sn or Cr2O3", "temperature_C": "~600"},
@@ -3165,6 +3283,10 @@ ALKANE_ISOMERIZATION = ReactionTemplate(
     name="alkane_isomerization",
     reaction_smarts="[CH3:1][CH2:2][CH2:3][CH3:4]>>[CH3:1][CH:2]([CH3:3])[CH3:4]",
     reaction_class="isomerization",
+    reversible=True,
+    # The branched isomer read back to the straight one; every atom is
+    # carried. n-Butane both ways, exactly.
+    reverse_smarts="[CH3:1][CH:2]([CH3:3])[CH3:4]>>[CH3:1][CH2:2][CH2:3][CH3:4]",
     evidence="literature",
     confidence=0.7,
     conditions={"catalyst": "Pt on chlorided alumina", "temperature_C": "~150"},
@@ -3334,6 +3456,11 @@ AMMONIUM_CARBAMATE_FORMATION = ReactionTemplate(
     reaction_smarts="[NH3:1].[NH3:2].[O:3]=[C:4]=[O:5]"
     ">>[NH2:1][C:4](=[O:3])[O-:5].[NH4+:2]",
     reaction_class="addition",
+    reversible=True,
+    # The pressure let down: the salt falls apart to ammonia and CO2,
+    # which is the recycle stream. Arity 2, every atom carried.
+    reverse_smarts="[NH2:1][C:4](=[O:3])[O-:5].[NH4+:2]"
+                   ">>[NH3:1].[NH3+0:2].[O:3]=[C:4]=[O+0:5]",
     evidence="literature",
     confidence=0.7,
     notes="First step of urea synthesis: fast and exothermic, ~150-200 bar.",
@@ -3345,6 +3472,11 @@ CARBAMATE_DEHYDRATION = ReactionTemplate(
     reaction_smarts="[NH2:1][C:2](=[O:3])[O-:4].[NH4+:5]"
     ">>[NH2:1][C:2](=[O:3])[NH2+0:5].[OH2+0:4]",
     reaction_class="dehydration",
+    reversible=True,
+    # Hydrolysis of the urea back to the carbamate, arity 2: the water
+    # returns. That the plant runs this way to recycle is not here.
+    reverse_smarts="[NH2:1][C:2](=[O:3])[NH2+0:5].[OH2+0:4]"
+                   ">>[NH2:1][C:2](=[O:3])[O-:4].[NH4+:5]",
     evidence="literature",
     confidence=0.6,
     notes="Second step of urea synthesis: slow, endothermic and incomplete, "
@@ -3476,6 +3608,12 @@ PYRANOSE_RING_OPENING = ReactionTemplate(
     reaction_smarts="[OH1:1][CH1:2]1[O:3][C:4][C:5][C:6][C:7]1"
     ">>[O:1]=[CH1:2][C:7][C:6][C:5][C:4][OH1:3]",
     reaction_class="isomerization",
+    reversible=True,
+    # Ring closure; the whole ring is mapped both ways, every atom carried.
+    # An equilibrium that lies towards the ring says nothing about which
+    # anomer closes.
+    reverse_smarts="[O:1]=[CH1:2][C:7][C:6][C:5][C:4][OH1:3]"
+                   ">>[OH1:1][CH1:2]1[O:3][C:4][C:5][C:6][C:7]1",
     evidence="literature",
     confidence=0.6,
     notes="Hemiacetal to open-chain aldehyde, the form the fragmentations "
@@ -3681,6 +3819,11 @@ METHANOL_SYNTHESIS = ReactionTemplate(
     reaction_smarts="[C-:1]#[O+:2].[H:3][H:4].[H:5][H:6]"
     ">>[C+0:1]([H:3])([H:4])([H:5])[O+0:2][H:6]",
     reaction_class="reduction",
+    reversible=True,
+    # Methanol decomposition, arity 1; the H2 molecules are created
+    # unmapped, as the hydrogens of a CH3 cannot be mapped back. The
+    # low per-pass conversion is the equilibrium this rule claims.
+    reverse_smarts="[CH3:1][OH:2]>>[C-:1]#[O+:2].[H][H].[H][H]",
     evidence="literature",
     confidence=0.6,
     conditions={"temperature_C": "~200-300", "pressure_bar": "~50-100"},
@@ -4273,6 +4416,11 @@ DIALKYL_CARBONATE_FORMATION = ReactionTemplate(
     reaction_smarts="[O:1]=[C:2]=[O:3].[OH1:4][CX4:5].[OH1:6][CX4:7]"
     ">>[O:3]=[C:2]([O:4][C:5])[O:6][C:7].[OH2:1]",
     reaction_class="condensation",
+    reversible=True,
+    # Hydrolysis, arity 2: the water comes back to split the carbonate.
+    # How poor the equilibrium is, is not represented.
+    reverse_smarts="[O:3]=[C:2]([O:4][C:5])[O:6][C:7].[OH2:1]"
+                   ">>[O:1]=[C:2]=[O:3].[OH1:4][CX4:5].[OH1:6][CX4:7]",
     evidence="literature",
     confidence=0.4,
     conditions={"catalyst": "dialkyltin oxide or alkoxide"},
@@ -4314,6 +4462,12 @@ KOLBE_SCHMITT_CARBOXYLATION = ReactionTemplate(
     reaction_smarts="[O:1]=[C:2]=[O:3].[O-:4][c:5][cH1:6]"
     ">>[OH1+0:4][c:5][cH0:6][C:2](=[O:3])[O-:1]",
     reaction_class="electrophilic_aromatic_substitution",
+    reversible=True,
+    # Decarboxylation of the salicylate: the CO2 comes back off, and the
+    # hydrogen the forward step moved to the phenoxide returns to the
+    # ring. Arity 1, every atom carried.
+    reverse_smarts="[OH1+0:4][c:5][cH0:6][C:2](=[O:3])[O-:1]"
+                   ">>[O+0:1]=[C:2]=[O:3].[O-:4][c:5][cH1:6]",
     evidence="literature",
     confidence=0.6,
     conditions={"temperature_C": "~125", "pressure_bar": "~100"},
@@ -4375,6 +4529,12 @@ GLYCOSYLAMINE_FORMATION = ReactionTemplate(
     reaction_smarts="[OH1:1][CH1;R:2][O;R:3].[NX3;H2:4][CX4:5]"
                     ">>[N:4]([C:5])[CH1:2][O:3].[OH2:1]",
     reaction_class="substitution",
+    reversible=True,
+    # Hydrolysis, same choice as the glycosidation above: the anomeric
+    # oxygen is not carried back. Glycosylamines are labile to exactly
+    # this, which is why the Amadori step competes.
+    reverse_smarts="[N:4]([C:5])[CH1:2][O:3]"
+                   ">>[OH][CH1:2][O:3].[NX3;H2:4][CX4:5]",
     evidence="literature",
     confidence=0.5,
     notes="Sugar + primary amine -> N-glycoside + water. This is the step "

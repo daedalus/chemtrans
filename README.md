@@ -124,6 +124,19 @@ writes water needs that water in the frontier, which is what a reverse of
 arity 2 does and why `fischer_esterification` has one rather than a
 disconnection.
 
+Twenty-eight more templates now carry a reverse, 46 of 267 in all, most of
+them equilibria their own notes already named: sulfonation and the
+Boudouard balance, the contact-process, water-gas and arc equilibria, the
+near-equilibrium enzymes of the Krebs and Calvin cycles, the imine, acetal,
+hemiacetal, glycoside and glycosylamine hydrolyses, the enolate and phenol
+protonations, the carbamate pair of urea synthesis, the ammonium carboxylate
+salt. The count is the claim: each one says the reaction runs backwards, not
+merely that a forward route exists, and where that equilibrium sits is
+nowhere in it. Templates whose backward direction already ships as another
+template's forward -- the ester and glycoside hydrolyses against the Fischer
+condensations, the ammonium deprotonations against `amine_protonation` --
+are left as they were.
+
 Each disconnection is checked by a round trip in
 `tests/test_disconnections.py`: run the forward reaction, apply the
 disconnection to the product, require the forward reactants back. A
@@ -131,6 +144,13 @@ disconnection that returns something else plans a route that does not run,
 and both sides balance and sanitize, so nothing else would catch it. A
 decoy that fails exactly that way is in the same file, and the suite
 asserts the round trip rejects it.
+
+Every `reverse_smarts` gets the same treatment in
+`tests/test_reversibility.py`, with one allowance a disconnection does not
+need: a reverse may decline to carry a small molecule -- the water the
+forward step wrote, or the hydrogen it consumed -- and the curated input
+table records which. A reverse wider than the search's arity bound is
+silently skipped by `synthesize`, so that bound is asserted too.
 
 ## Tests
 

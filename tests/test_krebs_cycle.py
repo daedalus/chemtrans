@@ -201,8 +201,8 @@ def test_the_search_terminates_on_a_cyclic_template_set():
         reaction_smarts="[CH2:1][CH2:2]>>[CH:1]=[CH:2]",
         reverse_smarts="[CH:1]=[CH:2]>>[CH2:1][CH2:2]",
         evidence="literature", confidence=0.6)
-    # The shipped hydration, made reversible here: the dehydration it needs
-    # for the cycle is not part of the template the library ships.
+    # The shipped hydration, which now ships reversible; spelt out here so
+    # the engine holds exactly the two templates this cycle needs.
     fumarase = replace(
         template("fumarase"), reversible=True,
         reverse_smarts="[C:1]([OH:3])[C:2]>>[C:1]=[C:2].[OH2:3]")

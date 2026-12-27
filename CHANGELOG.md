@@ -4,6 +4,51 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Reversible templates
+
+- **Twenty-eight more templates carry `reversible` + `reverse_smarts`**, 46
+  of 267 in all, each an equilibrium the template's own notes already named
+  or a hydrolysis textbook-reversible in both directions: the hemiacetal,
+  N-H imine and Maillard Schiff base hydrolyses and the enolate
+  protonation in the organic set; the phenol protonation and the ammonium
+  carboxylate salt of the new `acid_base` family, and the bicarbonate read
+  as the closed system its notes set aside; sulfonation and the Boudouard,
+  contact-process, water-gas and arc equilibria; the near-equilibrium
+  enzymes (fumarase, aconitase, the triose and ribose phosphate
+  isomerases, phosphoglycerate kinase); the carbamate pair of urea
+  synthesis; methanol synthesis, alkane isomerization and paraffin
+  dehydrogenation; the pyranose ring closure, the glycosylamine hydrolysis,
+  the Kolbe-Schmitt decarboxylation, the dialkyl carbonate and the
+  un-pulled silver cyanidation. Every reverse says the reaction runs
+  backwards; none says where the equilibrium sits. The ammonium salt's
+  reverse is primary-ammonium only: RDKit keeps a bracket atom's hydrogen
+  count, so each ammonium would need its own rule, as the four
+  deprotonation templates already do.
+- **Left alone on purpose**: templates whose backward direction already
+  ships as another template's forward -- the ester and glycoside
+  hydrolyses against the Fischer condensations, the ammonium
+  deprotonations against `amine_protonation`, `carboxylate_protonation`
+  against `acid_base_neutralization`, the hydrogen, Mond and ammonia
+  stores, the reverse water-gas shift. `hydrohalic_acid_neutralization`
+  because the template cannot say fluoride's reverse is real and
+  hydrochloric's is not.
+- **The reverse round trip** in `tests/test_reversibility.py` is the
+  oracle, the same one disconnections get: run the forward reaction, apply
+  the reverse to the products, require the curated precursors back. A
+  reverse may decline to carry a small molecule -- the water written
+  forward, the hydrogen consumed -- and the table records which. A decoy
+  one atom off is in the same file, and the suite asserts the oracle
+  rejects it. Every reverse's arity is asserted within
+  `MAX_REVERSE_ARITY`, which the search enforces by silent skip.
+- `water_gas_shift`'s reverse is `reverse_water_gas_shift`'s forward
+  reaction, inlined because the syngas template is defined later in the
+  file.
+- Notes that said "only one direction is written" now say which direction
+  the reverse is, and `tests/test_krebs_cycle.py`'s remark that the
+  library ships no reversible fumarase went with them: it does now.
+- Baseline moved in `FINDINGS.md`: `synthesize` expands 60 templates, 46
+  reverse and 14 disconnection.
+
 ### Reaction families
 
 - **`acid_base`**: ten proton-transfer templates, as net ionic equations.
