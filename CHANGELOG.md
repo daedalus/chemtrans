@@ -4,6 +4,12 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### CAS numbers
+
+- **`chemtrans/cas.py`**: CAS numbers for the library's molecules, `None`
+  where unrecorded. `tools/cas_numbers.py` finds them with `ast`; source is
+  the `chemicals` package, matched by InChIKey.
+
 ### Discovery
 
 - **`SHELVES` and `shelf(name)`**: the eight shelves `FINDINGS.md` runs, as

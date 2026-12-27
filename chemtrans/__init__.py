@@ -1,4 +1,4 @@
-from . import library, pubchem
+from . import cas, library, pubchem
 from .catalysis import (
     CycleStep,
     analyze_cycle,
@@ -205,6 +205,7 @@ __all__ = [
     "arrhenius_rate",
     "bond_character",
     "canonical_resonance",
+    "cas",
     "cell_potential",
     "check_reported",
     "chelate_rings",

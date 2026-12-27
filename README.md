@@ -965,6 +965,18 @@ A reference says which compound PubChem files a structure under. It does not
 say the reaction occurs or is recorded there. Molecules named only in prose,
 such as a decoy's counterexample, are not covered.
 
+The same molecules have CAS numbers in `chemtrans/cas.py`:
+
+```python
+from chemtrans import cas
+
+cas.cas("CCO")  # "64-17-5"
+```
+
+`None` means unrecorded. The numbers come from the `chemicals` package's
+tables, matched by InChIKey, not from CAS itself. Regenerate with
+`python tools/cas_numbers.py write path/to/chemicals/Identifiers`.
+
 `FINDINGS.md` is the ledger of what running this module has actually turned
 up -- the over-match bugs, what was fixed, what is wrong on purpose, and the
 counts each shelf gives -- and is updated per run.
