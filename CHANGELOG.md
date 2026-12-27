@@ -68,6 +68,18 @@ Notable changes, newest first. Dates are UTC.
 
 ### Reaction families
 
+- **`strong_acid_base`**: nine templates for the strong acids and bases. HCl,
+  HBr and HI, nitric, sulfuric (first proton) and perchloric acid ionize into
+  water as hydronium; hydronium + hydroxide; nitric, sulfuric and perchloric
+  acid with hydroxide; alkali and Ca, Sr, Ba hydroxide dissociation; CO2 +
+  hydroxide -> bicarbonate. Strong is a list the SMARTS names, not a
+  computed strength: HF neutralizes (`hydrohalic_acid_neutralization`) and
+  does not ionize, hydrogen sulfate neutralizes and does not ionize. No
+  reverse, no Ka. RDKit stores perchloric acid as Cl+3 with three O-, so
+  those templates are written for that form. `all_templates()` is 276;
+  `default_engine()` is unchanged. A `strong_acid_base` shelf makes 9, and
+  the run found `no2_reduction_by_oxygen_atom` reading nitric acid as NO2
+  (open, `FINDINGS.md`). `tests/test_strong_acid_base.py`.
 - **`acid_base`**: ten proton-transfer templates, as net ionic equations.
   Phenol, ammonium, alkylammonium, dialkylammonium and trialkylammonium with
   hydroxide; amine, carboxylate and bicarbonate with a proton; a hydrogen

@@ -124,7 +124,7 @@ writes water needs that water in the frontier, which is what a reverse of
 arity 2 does and why `fischer_esterification` has one rather than a
 disconnection.
 
-Twenty-eight more templates now carry a reverse, 46 of 267 in all, most of
+Twenty-eight more templates now carry a reverse, 46 of 276 in all, most of
 them equilibria their own notes already named: sulfonation and the
 Boudouard balance, the contact-process, water-gas and arc equilibria, the
 near-equilibrium enzymes of the Krebs and Calvin cycles, the imine, acetal,
@@ -788,7 +788,7 @@ $ chemtrans query "SELECT ... FROM discoveries" --shelf CCO --family all
 ```
 
 `organic` is the standard set and `all` is everything shipped. The default
-is still the organic set: `all_templates()` is 267 templates, and sweeping a
+is still the organic set: `all_templates()` is 276 templates, and sweeping a
 shelf with every one of them answers a different question from "what can the
 general-purpose set do with this?".
 
@@ -866,6 +866,22 @@ here whatever the solvent, and an amide's nitrogen, which does not protonate
 as an amine does, is excluded by structure rather than by any acidity. It is
 a family for the reason `basic_chemistry` is one: the templates take bare
 ions.
+
+`strong_acid_base` adds the strong acids and bases of general chemistry, nine
+templates. Hydrochloric, hydrobromic, hydroiodic, nitric, sulfuric (first
+proton) and perchloric acid ionize into water, written as hydronium so the
+proton has a mapped origin and no bare `[H+]` is conjured; hydronium
+neutralizes with hydroxide; nitric, sulfuric and perchloric acid neutralize
+with hydroxide directly; the alkali hydroxides and calcium, strontium and
+barium hydroxide dissociate; and carbon dioxide is taken up by hydroxide as
+bicarbonate. Strong is a list the SMARTS names, not a strength it computes:
+hydrogen fluoride neutralizes with hydroxide through the `acid_base` family
+but does not ionize here, hydrogen sulfate neutralizes but is not ionized, and
+no template carries a Ka, a concentration or a counter-ion. None has a reverse,
+since complete ionization is the claim. RDKit stores perchloric acid as Cl+3
+with three O-, so those templates are written for that form. Like `acid_base`,
+a family and not part of the organic set, for the reason the bare ions give.
+`tests/test_strong_acid_base.py`.
 
 ## Reaction discovery
 

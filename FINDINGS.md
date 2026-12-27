@@ -26,9 +26,9 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 267 | 2026-12-26, `acid-base` |
-| Shelves registered (`library.SHELVES`) | 8, over 12 runs | 2026-12-27, `shelves` |
-| Families (`library.groups()`) | 33 | 2026-12-26, `acid-base` |
+| Templates shipped | 276 | 2026-12-27, `strong-acid-base` |
+| Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
+| Families (`library.groups()`) | 34 | 2026-12-27, `strong-acid-base` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
 | `DECOYS` | 28 — 19 validation, 4 sanitization, 4 scope, 1 connectivity | 2026-12-26, `acid-base` |
@@ -48,8 +48,50 @@ Compare a run against these, and update them when they move.
 | All templates over the acid/base shelf | 21 findings, 14 templates, 0 collisions | 2026-12-27, `shelves` |
 | All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 14 findings, 9 templates, 2 collisions, one pair | 2026-12-27, `shelves` |
 | All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 5 findings, 5 templates, 1 collision | 2026-12-27, `shelves` |
+| `strong_acid_base` over its own shelf | 10 findings, 8 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
+| All templates over the `strong_acid_base` shelf | 16 findings, 12 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-27 — the `strong_acid_base` family, and its shelf
+
+Nine templates, and a ninth shelf: `Cl`, sulfuric acid, nitric acid, perchloric
+acid, `[OH-]`, `O`, `[Na]O`, `O[Ca]O` and `O=C=O`. `chemtrans explore
+--max-reactants 2`, findings / templates / collisions, 0 set aside.
+
+| shelf, families | found |
+|---|---|
+| strong_acid_base, `strong_acid_base` | 10 / 8 / 0 |
+| strong_acid_base, organic + `strong_acid_base` | 10 / 8 / 0 |
+| strong_acid_base, all | 16 / 12 / 0 |
+
+The ten in-family findings are the four ionizations, the three oxoacid
+neutralizations, the two hydroxide dissociations and the CO2 absorption.
+`hydronium_neutralization` is not among them: hydronium is a product on this
+shelf, not a substrate. Every other shelf is unchanged by the family.
+
+- **`no2_reduction_by_oxygen_atom` reads nitric acid as NO2. Open.** The
+  SMARTS is `[O]=[N+][O-].[O]`: nitric acid has that nitrogen and water is an
+  `[O]`, so nitric acid + water gives nitrous acid and O2, and nitric acid +
+  sodium or calcium hydroxide gives nitrous acid and an O2 bound to the metal.
+  Three findings. The water one loses two hydrogens, the hydroxide ones one,
+  and only `atoms_accounted` says so. The same shape as `ozone_formation`
+  taking the oxygen of water. Not fixed here: the template is the ozone
+  family's.
+- **Scope the family refuses, by design:** sulfonic acids, hydrogen fluoride,
+  hydrogen sulfate (as an acid that ionizes), chloric acid, Mg and Be
+  hydroxide. Each is a refusal in `tests/test_strong_acid_base.py`, with the
+  sound input asserted first.
+- **Caught while writing, not shipped:** the sulfur clause of
+  `strong_oxoacid_neutralization` first asked for `[OH1]` on the sulfur, which
+  the O-H being matched already satisfies, so methanesulfonic acid matched.
+  Chemically that product is right, so it is not a decoy, but it was not the
+  scope intended; the clause now asks for two single-bonded oxygens.
+- **Read, and as named:** the four `*_ionization` templates, the three
+  neutralizations, the two dissociations. `hydrohalic_acid_neutralization`
+  (acid_base family) and `carbonic_acid_formation` appear in the `all` run
+  beside them, as expected; `water_electrolysis` on `O + O` is the existing
+  two-water finding.
 
 ### 2026-12-27 — the unsaturated and redox shelves, defined; `SHELVES`
 
