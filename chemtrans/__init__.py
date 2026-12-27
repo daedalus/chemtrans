@@ -1,4 +1,4 @@
-from . import library
+from . import library, pubchem
 from .catalysis import (
     CycleStep,
     analyze_cycle,
@@ -242,6 +242,7 @@ __all__ = [
     "parse_query",
     "percent_yield",
     "pressure_effect",
+    "pubchem",
     "query_database",
     "query_schema",
     "reaction_thermodynamics",

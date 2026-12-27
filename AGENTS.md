@@ -21,6 +21,7 @@ if a change makes it untrue, the change is wrong, not the section.
 | `chemtrans/library.py` | Adding or changing a template, a known reaction, or a decoy. |
 | `tools/spec_coverage.py` | Asking what is formally modelled and what is not. |
 | `chemtrans/query.py` | Adding a table or a clause to the query language. |
+| `tools/pubchem_refs.py` | Adding a molecule to `KNOWN_REACTIONS` or a shelf: `write`, then `check`. |
 
 ## Hard Rules
 

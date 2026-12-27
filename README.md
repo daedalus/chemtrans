@@ -929,6 +929,26 @@ engine = ChemTransEngine(library.templates_for(["all"]))
 explore(engine, list(shelf("redox").substrates), max_reactants=2)
 ```
 
+Every molecule `library.py` names in a `KnownReaction` or a `Shelf` has a
+PubChem reference in `chemtrans/pubchem.py`: its InChIKey, which RDKit computes
+and PubChem indexes, and its CID once one is confirmed.
+
+```python
+from chemtrans import pubchem
+
+pubchem.ref("CCO").page_url      # https://pubchem.ncbi.nlm.nih.gov/compound/702
+pubchem.ref("C=CC").lookup_url   # PUG REST query by InChIKey; no CID confirmed yet
+```
+
+Most rows have a key and no CID yet. A CID is never written from memory: it is
+filled by `python tools/pubchem_refs.py resolve --verify` (PUG REST, checked
+back against the InChIKey) or entered after a source was found that lists it
+beside the same key. The tool finds the molecules with `ast`; `check` fails
+when the table and the library disagree, and `tests/test_pubchem.py` runs it.
+A reference says which compound PubChem files a structure under. It does not
+say the reaction occurs or is recorded there. Molecules named only in prose,
+such as a decoy's counterexample, are not covered.
+
 `FINDINGS.md` is the ledger of what running this module has actually turned
 up -- the over-match bugs, what was fixed, what is wrong on purpose, and the
 counts each shelf gives -- and is updated per run.

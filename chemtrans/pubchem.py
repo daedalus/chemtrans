@@ -1,0 +1,189 @@
+"""PubChem cross-references for the molecules `library.py` names.
+
+Every molecule written into a `KnownReaction` or a `Shelf` has a row here,
+keyed by its canonical SMILES. A row carries the molecule's InChIKey, which
+RDKit computes and PubChem indexes, and its CID when one has been confirmed.
+
+A CID is never written from memory. It is entered only by
+`tools/pubchem_refs.py resolve` (PUG REST, looked up by InChIKey and checked
+back against it), or by hand after a source was found that lists that CID
+beside the same InChIKey; `source` says which. A molecule with no CID still
+has a reference: `lookup_url` is the PUG REST query that returns it.
+
+`_REFS` is generated. `tools/pubchem_refs.py` finds the molecules with `ast`,
+rewrites only the rows below, and `check` fails when `library.py` and this
+table disagree. Molecules named only in prose, such as a `Decoy`'s
+counterexample, are not covered.
+
+A reference says which compound PubChem files a structure under. It does not
+say the reaction in `library.py` is recorded there, or that it occurs.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+PAGE = "https://pubchem.ncbi.nlm.nih.gov/compound"
+REST = "https://pubchem.ncbi.nlm.nih.gov/rest/pug"
+
+
+@dataclass(frozen=True)
+class PubChemRef:
+    """One molecule's PubChem reference.
+
+    `source` is `"pug"` for a CID resolved and checked through PUG REST,
+    `"web"` for one confirmed by hand against a page that lists the CID and
+    the InChIKey together, and empty when there is no CID.
+    """
+
+    smiles: str
+    inchikey: str
+    cid: int | None = None
+    source: str = ""
+
+    @property
+    def page_url(self) -> str | None:
+        """The compound page, or None while the CID is unconfirmed."""
+        return None if self.cid is None else f"{PAGE}/{self.cid}"
+
+    @property
+    def lookup_url(self) -> str:
+        """PUG REST query for this molecule's CIDs, by InChIKey."""
+        return f"{REST}/compound/inchikey/{self.inchikey}/cids/TXT"
+
+    def to_dict(self) -> dict:
+        return {
+            "smiles": self.smiles,
+            "inchikey": self.inchikey,
+            "cid": self.cid,
+            "source": self.source,
+            "page_url": self.page_url,
+            "lookup_url": self.lookup_url,
+        }
+
+
+def refs() -> list[PubChemRef]:
+    """Every registered reference, in SMILES order."""
+    return [PubChemRef(smiles, *row) for smiles, row in sorted(_REFS.items())]
+
+
+def ref(smiles: str) -> PubChemRef:
+    """The reference for one molecule.
+
+    An exact canonical SMILES is looked up as written. Anything else is
+    canonicalized first, which needs RDKit: `CCO` and `OCC` are one row.
+    """
+    row = _REFS.get(smiles)
+    if row is None:
+        from .chemistry import parse_molecule
+
+        canonical = parse_molecule(smiles).canonical_smiles
+        row = _REFS.get(canonical)
+        if row is None:
+            raise KeyError(
+                f"No PubChem reference for {smiles!r}. Only molecules "
+                "named in library.py are registered; "
+                "`python tools/pubchem_refs.py write` adds a new one."
+            )
+        smiles = canonical
+    return PubChemRef(smiles, *row)
+
+
+# smiles -> (InChIKey, CID or None, source). Generated: edit with
+# `python tools/pubchem_refs.py`, not by hand.
+_REFS: dict[str, tuple[str, int | None, str]] = {
+    "Br": ("CPELXLSAUQHCOX-UHFFFAOYSA-N", None, ""),
+    "BrBr": ("GDTBXPJZTBHREO-UHFFFAOYSA-N", None, ""),
+    "BrCCBr": ("PAAZPARNPHGIKF-UHFFFAOYSA-N", None, ""),
+    "Brc1ccccc1": ("QARVLSVVCXYDNA-UHFFFAOYSA-N", None, ""),
+    "C": ("VNWKTOKETHGBQD-UHFFFAOYSA-N", None, ""),
+    "C#C": ("HSFWRNGVRCDJHI-UHFFFAOYSA-N", None, ""),
+    "C#CC": ("MWWATHDPGQKSAR-UHFFFAOYSA-N", None, ""),
+    "C#N": ("LELOWRISYMNNSU-UHFFFAOYSA-N", None, ""),
+    "C1=CCCCC1": ("HGCIXCUEYOPUTN-UHFFFAOYSA-N", None, ""),
+    "C1CO1": ("IAYPIBMASNFSPL-UHFFFAOYSA-N", None, ""),
+    "C=C": ("VGGSQFUCUMXWEO-UHFFFAOYSA-N", None, ""),
+    "C=CC": ("QQONPFPTGQHPMA-UHFFFAOYSA-N", None, ""),
+    "C=CC(Br)CBr": ("ZBQFRDTZYRRHRU-UHFFFAOYSA-N", None, ""),
+    "C=CC1CC=CCC1": ("BBDKZWKEPDTENS-UHFFFAOYSA-N", None, ""),
+    "C=CC=C": ("KAKZBPTYRLMSJV-UHFFFAOYSA-N", None, ""),
+    "C=CC=O": ("HGINCPLSRVDWNT-UHFFFAOYSA-N", None, ""),
+    "C=CCC": ("VXNZUUAINFGPBY-UHFFFAOYSA-N", None, ""),
+    "CBr": ("GZUXJHMPEANEGY-UHFFFAOYSA-N", None, ""),
+    "CC": ("OTMSDBZUPAUEDD-UHFFFAOYSA-N", None, ""),
+    "CC#N": ("WEVYAHXRMPXWCK-UHFFFAOYSA-N", None, ""),
+    "CC(=O)Cl": ("WETWJCDKMRHUPV-UHFFFAOYSA-N", None, ""),
+    "CC(=O)O": ("QTBSBXVTEAMEQO-UHFFFAOYSA-N", None, ""),
+    "CC(=O)OC(C)=O": ("WFDIJRYMOXRFFG-UHFFFAOYSA-N", None, ""),
+    "CC(=O)OC(C)OC(C)=O": ("ACKALUBLCWJVNB-UHFFFAOYSA-N", None, ""),
+    "CC(=O)ON1C(=O)CCC1=O": ("SIFCHNIAAPMMKG-UHFFFAOYSA-N", None, ""),
+    "CC(=O)[O-]": ("QTBSBXVTEAMEQO-UHFFFAOYSA-M", None, ""),
+    "CC(=O)c1ccccc1": ("KWOLFJPFCHCOCG-UHFFFAOYSA-N", None, ""),
+    "CC(C)=O": ("CSCPPACGZOOCGX-UHFFFAOYSA-N", None, ""),
+    "CC(C)O": ("KFZMGEQAYNKOFK-UHFFFAOYSA-N", None, ""),
+    "CC(N)=O": ("DLFVBJFMPXGRIB-UHFFFAOYSA-N", None, ""),
+    "CC=N": ("MPAYEWNVIPXRDP-UHFFFAOYSA-N", None, ""),
+    "CC=NC": ("OHACMJAMDKRMSW-UHFFFAOYSA-N", None, ""),
+    "CC=O": ("IKHGUXGNUITLKF-UHFFFAOYSA-N", None, ""),
+    "CCBr": ("RDHPKYGYEGBMSE-UHFFFAOYSA-N", None, ""),
+    "CCN": ("QUSNBJAOOMFDIB-UHFFFAOYSA-N", None, ""),
+    "CCO": ("LFQSCWFLJHTTHZ-UHFFFAOYSA-N", 702, "web"),
+    "CCOC": ("XOBKSJJDNFUZPF-UHFFFAOYSA-N", None, ""),
+    "CCOC(C)=O": ("XEKOWRVHYACXOJ-UHFFFAOYSA-N", None, ""),
+    "CCOC(C)O": ("CAFAOQIVXSSFSY-UHFFFAOYSA-N", None, ""),
+    "CCOC(C)OC(C)=O": ("FAIARWOGQAQTPS-UHFFFAOYSA-N", None, ""),
+    "CCOC(C)OCC": ("DHKHKXVYLBGOIT-UHFFFAOYSA-N", None, ""),
+    "CCOCC": ("RTZKZFJDLAIYFH-UHFFFAOYSA-N", None, ""),
+    "CCl": ("NEHMKBQYUWJMIP-UHFFFAOYSA-N", None, ""),
+    "CI": ("INQOMBQAUSQDDS-UHFFFAOYSA-N", None, ""),
+    "CN": ("BAVYZALUXZFZLV-UHFFFAOYSA-N", None, ""),
+    "CN=C(C)C": ("GPASKFIFXOCRNP-UHFFFAOYSA-N", None, ""),
+    "CNC": ("ROSDSFDQCJNGOL-UHFFFAOYSA-N", None, ""),
+    "CNC(C)=O": ("OHLUUHNLEMFGTQ-UHFFFAOYSA-N", None, ""),
+    "CNc1ccccc1": ("AFBPFSWMIHJQDM-UHFFFAOYSA-N", None, ""),
+    "CO": ("OKKJLVBELUTLKV-UHFFFAOYSA-N", None, ""),
+    "COC(C)OC": ("SPEUIVXLLWOEMJ-UHFFFAOYSA-N", None, ""),
+    "Cc1ccccc1": ("YXFVVABEGXRONW-UHFFFAOYSA-N", None, ""),
+    "Cl": ("VEXZGXHMUGYJMC-UHFFFAOYSA-N", None, ""),
+    "N": ("QGZKDVFQNNGYKY-UHFFFAOYSA-N", None, ""),
+    "N#CCC=C[O-]": ("ZQRCECACYULUGI-UHFFFAOYSA-M", None, ""),
+    "NCCCNCCCCN(CCCN)C(=O)c1cccc(=O)n1O": ("BRYZKYRUCAQSGM-UHFFFAOYSA-N", None, ""),
+    "NCCCNCCCCNCCCN": ("PFNFFQXMRSDOHW-UHFFFAOYSA-N", None, ""),
+    "NCCCNCCCCNCCCNC(=O)c1cccc(=O)n1O": ("MCYJFEWPDYUKMH-UHFFFAOYSA-N", None, ""),
+    "Nc1ccccc1": ("PAYRUJLWNCNPSJ-UHFFFAOYSA-N", None, ""),
+    "O": ("XLYOFNOQVPJJNP-UHFFFAOYSA-N", 962, "web"),
+    "O=C(CO)[C@@H](O)[C@H](O)[C@H](O)CO": ("BJHIKXHVCXFQLS-UYFOZJQFSA-N", None, ""),
+    "O=C(ON1C(=O)CCC1=O)c1cccc(=O)n1O": ("MEUJXOGSJMAZII-UHFFFAOYSA-N", None, ""),
+    "O=C([O-])O": ("BVKZGUZCCUSVTD-UHFFFAOYSA-M", None, ""),
+    "O=C([O-])c1ccccc1": ("WPYMKLBDIGXBTP-UHFFFAOYSA-M", None, ""),
+    "O=C1CCC(=O)N1O": ("NQTADLQHYWFPDB-UHFFFAOYSA-N", None, ""),
+    "O=C=O": ("CURLTUGMZLYLDI-UHFFFAOYSA-N", None, ""),
+    "O=CO": ("BDAGIHXWWSANSR-UHFFFAOYSA-N", None, ""),
+    "O=COO": ("SCKXCAADGDQQCS-UHFFFAOYSA-N", None, ""),
+    "O=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO": ("GZCGUPFRVQAUEE-SLPGGIOYSA-N", None, ""),
+    "O=Cc1ccccc1": ("HUMNYLRZRPPJDN-UHFFFAOYSA-N", None, ""),
+    "O=O": ("MYMOFIZGZYHOMD-UHFFFAOYSA-N", None, ""),
+    "O=P(c1ccccc1)(c1ccccc1)c1ccccc1": ("FIQMHBFVRAXMOP-UHFFFAOYSA-N", None, ""),
+    "O=S(=O)(O)O": ("QAOWNCQODCNURD-UHFFFAOYSA-N", None, ""),
+    "O=S(=O)(O)c1ccccc1": ("SRSXLGNVWSONIS-UHFFFAOYSA-N", None, ""),
+    "O=[N+]([O-])[O-]": ("NHNBFGGVMKEFGY-UHFFFAOYSA-N", None, ""),
+    "OB(O)c1ccccc1": ("HXITXNWTGFUOAU-UHFFFAOYSA-N", None, ""),
+    "OCCO": ("LYCAIKOWRPUZTN-UHFFFAOYSA-N", None, ""),
+    "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O": ("WQZGKKKJIJFFOK-VFUOTHLCSA-N", None, ""),
+    "OCc1ccccc1": ("WVDDGKGOMKODPV-UHFFFAOYSA-N", None, ""),
+    "Oc1ccccc1": ("ISWSIDIOOBJBQZ-UHFFFAOYSA-N", None, ""),
+    "[Au]": ("PCHJSUWPFVWCPO-UHFFFAOYSA-N", None, ""),
+    "[Br-]": ("CPELXLSAUQHCOX-UHFFFAOYSA-M", None, ""),
+    "[C-]#N": ("XFXPMWWXUTWYJX-UHFFFAOYSA-N", None, ""),
+    "[CH2-]C(C)=O": ("QWOJMRHUQHTCJG-UHFFFAOYSA-N", None, ""),
+    "[CH2-][P+](c1ccccc1)(c1ccccc1)c1ccccc1": ("XYDYWTJEGDZLTH-UHFFFAOYSA-N", None, ""),
+    "[Cl-]": ("VEXZGXHMUGYJMC-UHFFFAOYSA-M", None, ""),
+    "[Cu+2]": ("JPVYNHNXODAKFH-UHFFFAOYSA-N", None, ""),
+    "[Fe]": ("XEEYBQQBJWHFJM-UHFFFAOYSA-N", None, ""),
+    "[H+]": ("GPRLSGONYQIRFK-UHFFFAOYSA-N", None, ""),
+    "[H][H]": ("UFHFLCQGNIYNRP-UHFFFAOYSA-N", None, ""),
+    "[OH-]": ("XLYOFNOQVPJJNP-UHFFFAOYSA-M", None, ""),
+    "[Zn]": ("HCHKCACWOHOZIP-UHFFFAOYSA-N", None, ""),
+    "c1ccc(-c2ccccc2)cc1": ("ZUOUZKKEUPVFJK-UHFFFAOYSA-N", None, ""),
+    "c1ccccc1": ("UHOVQNZJYSORNB-UHFFFAOYSA-N", None, ""),
+}

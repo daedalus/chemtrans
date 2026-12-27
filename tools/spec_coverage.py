@@ -113,6 +113,7 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
     "repl.py": (None, "A read-eval-print loop over query.py; I/O only."),
     "resonance.py": (None, "Canonicalization; covered by the idempotence property."),
     "library.py": (None, "Data and accessors."),
+    "pubchem.py": (None, "A lookup table and two URL builders; no search to model."),
     "models.py": (None, "Dataclasses."),
     "cli.py": (None, "Argument parsing."),
 }

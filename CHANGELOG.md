@@ -13,6 +13,13 @@ Notable changes, newest first. Dates are UTC.
   open: `fumarase` hydrates any alkene and collides with
   `markovnikov_hydration`, and `ozone_formation` takes the oxygen of water.
   Ledger in `FINDINGS.md`.
+- **PubChem references**: `chemtrans/pubchem.py` holds a row for each of the
+  94 molecules in `KNOWN_REACTIONS` and `SHELVES`: InChIKey always, CID where
+  confirmed (ethanol 702 and water 962; the rest wait for
+  `tools/pubchem_refs.py resolve`, which needs network). The tool finds the
+  molecules and rewrites only the `_REFS` lines with `ast`; `check` and
+  `tests/test_pubchem.py` fail on drift. Its PUG REST paths were tested
+  against a stand-in, not the live service.
 
 ### Reversible templates
 
