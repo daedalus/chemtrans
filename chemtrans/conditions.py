@@ -167,7 +167,7 @@ class Conditions:
 
 def _number_or_range(raw) -> Range:
     """Read `450`, `"450"` or `"400-500"`, and nothing cleverer."""
-    if isinstance(raw, (int, float)):
+    if isinstance(raw, int | float):
         return float(raw)
     text = str(raw).strip()
     if "-" in text[1:]:                       # not a leading minus sign

@@ -34,8 +34,6 @@ ignore = [
 "tools/fuzz.py" = ["BLE001"]
 "tools/fuzzkit/mutators.py" = ["BLE001"]
 "tools/fuzzkit/regress.py" = ["BLE001"]
-# Tests write multi-line SMARTS as adjacent string literals inside lists,
-# which reads better than the alternatives at the cost of ISC004.
-"tests/*.py" = ["ISC004", "B017", "F402", "RUF015", "E741", "RUF005"]
+"tests/*.py" = ["B017", "F402", "RUF015", "E741", "RUF005"]
 "chemtrans/engine.py" = ["BLE001", "S110", "S112", "RUF005"]
 "chemtrans/oxidation.py" = ["BLE001", "SIM105", "B905"]
