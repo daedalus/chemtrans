@@ -4,6 +4,18 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Basic elements, third batch
+
+- **`elements` grows from 59 to 71** with 11 more elements: arsenic,
+  vanadium, hafnium, yttrium, scandium, thallium, xenon, ruthenium,
+  rhodium, iridium and osmium. New templates: `arsenic_oxidation`,
+  `vanadium_acid_displacement`, `hafnium_oxidation`, `yttrium_oxidation`,
+  `scandium_oxidation`, `thallium_acid_displacement`, `thallium_oxidation`,
+  `xenon_difluoride_formation`, `ruthenium_oxidation`, `rhodium_oxidation`,
+  `iridium_oxidation`, `osmium_oxidation`. Library 352 templates, 36
+  families. All 12 are in `KNOWN_REACTIONS` (now 95 entries); the PubChem and
+  CAS tables now cover 183 molecules. `tests/test_elements.py`.
+
 ### More basic elements, continued
 
 - **`elements` grows from 41 to 59** with 14 more elements: rubidium,

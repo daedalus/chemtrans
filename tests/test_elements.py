@@ -1,4 +1,4 @@
-"""The elements' own reactions: `library.group("elements")`, 59 templates.
+"""The elements' own reactions: `library.group("elements")`, 71 templates.
 
 Hydrogen with chlorine; phosphorus with oxygen and then water; potassium with
 water and chlorine; iron with oxygen and acid; copper with oxygen, chlorine
@@ -10,7 +10,10 @@ lead and mercury: oxides where they are characteristic, water for barium and
 acid displacement for manganese and cobalt. Then rubidium, caesium and
 strontium with water, oxygen or chlorine; gallium and indium with acid;
 germanium, selenium, tellurium, antimony, bismuth, zirconium, cadmium,
-molybdenum and tungsten with oxygen, plus cadmium with acid. N, C, O and Au
+molybdenum and tungsten with oxygen, plus cadmium with acid. A third batch
+adds arsenic, vanadium, hafnium, yttrium, scandium, thallium, xenon,
+ruthenium, rhodium, iridium and osmium: oxides for most, vanadium and
+thallium with acid, and xenon with fluorine. N, C, O and Au
 are not here: `birkeland_eyde`, `haber_process`, `syngas`, `hydrogen`,
 `ozone` and `precious_metals` already hold their basic reactions, and
 `find_gaps` over this family's equations plus those controls is what said so.
@@ -137,6 +140,25 @@ CASES = [
      ["MoO3", "MoO3"]),
     ("tungsten_oxidation", ["[W]", "[W]"] + [O2] * 3,
      ["O3W", "O3W"]),
+    ("arsenic_oxidation", ["[As]"] * 4 + [O2] * 3,
+     ["As2O3", "As2O3"]),
+    ("vanadium_acid_displacement", ["[V]", PROTON, PROTON],
+     ["H2", "V+2"]),
+    ("hafnium_oxidation", ["[Hf]", O2], ["HfO2"]),
+    ("yttrium_oxidation", ["[Y]"] * 4 + [O2] * 3,
+     ["O3Y2", "O3Y2"]),
+    ("scandium_oxidation", ["[Sc]"] * 4 + [O2] * 3,
+     ["O3Sc2", "O3Sc2"]),
+    ("thallium_acid_displacement", ["[Tl]", "[Tl]", PROTON, PROTON],
+     ["H2", "Tl+", "Tl+"]),
+    ("thallium_oxidation", ["[Tl]"] * 4 + [O2],
+     ["OTl2", "OTl2"]),
+    ("xenon_difluoride_formation", ["[Xe]", "FF"], ["F2Xe"]),
+    ("ruthenium_oxidation", ["[Ru]", O2], ["O2Ru"]),
+    ("rhodium_oxidation", ["[Rh]"] * 4 + [O2] * 3,
+     ["O3Rh2", "O3Rh2"]),
+    ("iridium_oxidation", ["[Ir]", O2], ["IrO2"]),
+    ("osmium_oxidation", ["[Os]", O2, O2], ["O4Os"]),
 ]
 
 
@@ -146,8 +168,8 @@ def _predict(name, reactants):
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 59
-    assert len(ChemTransEngine(templates).templates) == 59
+    assert len(templates) == 71
+    assert len(ChemTransEngine(templates).templates) == 71
     assert {t.name for t in templates} == {c[0] for c in CASES}
 
 
@@ -203,6 +225,15 @@ def test_each_step_fires_and_validates(name, reactants, formulas):
         pytest.param(["[Mo]", "[Mo]"] + [O2] * 3,
                      ["[O]=[Mo](=[O])=[O]"] * 2,
                      id="molybdenum_oxidation"),
+        pytest.param(["[As]"] * 4 + [O2] * 3,
+                     ["O=[As]O[As]=O"] * 2,
+                     id="arsenic_oxidation"),
+        pytest.param(["[V]", PROTON, PROTON], ["[V+2]", H2],
+                     id="vanadium_acid"),
+        pytest.param(["[Xe]", "FF"], ["F[Xe]F"],
+                     id="xenon_difluoride"),
+        pytest.param(["[Os]", O2, O2], ["[O]=[Os](=[O])(=[O])=[O]"],
+                     id="osmium_oxidation"),
     ],
 )
 def test_atoms_balance(lhs, rhs):
@@ -278,6 +309,18 @@ def test_phosphorus_burns_and_the_oxide_takes_up_water_end_to_end():
         pytest.param("tungsten_oxidation", ["[W]", "[W]"] + [O2] * 3,
                      ["[Mo]", "[Mo]"] + [O2] * 3,
                      id="molybdenum_is_not_tungsten"),
+        pytest.param("hafnium_oxidation", ["[Hf]", O2],
+                     ["[Ti]", O2], id="titanium_is_not_hafnium"),
+        pytest.param("arsenic_oxidation",
+                     ["[As]"] * 4 + [O2] * 3,
+                     ["[Sb]"] * 4 + [O2] * 3,
+                     id="antimony_is_not_arsenic"),
+        pytest.param("xenon_difluoride_formation", ["[Xe]", "FF"],
+                     ["[Kr]", "FF"], id="krypton_is_not_xenon"),
+        pytest.param("thallium_acid_displacement",
+                     ["[Tl]", "[Tl]", PROTON, PROTON],
+                     ["[Pb]", "[Pb]", PROTON, PROTON],
+                     id="lead_is_not_thallium"),
     ],
 )
 def test_a_template_refuses_the_element_it_was_not_written_for(

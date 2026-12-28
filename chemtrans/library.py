@@ -1039,6 +1039,49 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("[W]", "[W]", "O=O", "O=O", "O=O"),
                   ("[O]=[W](=[O])=[O]", "[O]=[W](=[O])=[O]"),
                   "tungsten -> tungsten trioxide"),
+    KnownReaction("arsenic_oxidation",
+                  ("[As]", "[As]", "[As]", "[As]", "O=O", "O=O", "O=O"),
+                  ("O=[As]O[As]=O", "O=[As]O[As]=O"),
+                  "arsenic -> arsenic(III) oxide"),
+    KnownReaction("vanadium_acid_displacement",
+                  ("[V]", "[H+]", "[H+]"),
+                  ("[V+2]", "[H][H]"),
+                  "vanadium + acid -> vanadium(II) + hydrogen"),
+    KnownReaction("hafnium_oxidation", ("[Hf]", "O=O"),
+                  ("[O]=[Hf]=[O]",),
+                  "hafnium -> hafnium dioxide"),
+    KnownReaction("yttrium_oxidation",
+                  ("[Y]", "[Y]", "[Y]", "[Y]", "O=O", "O=O", "O=O"),
+                  ("[O]=[Y][O][Y]=[O]", "[O]=[Y][O][Y]=[O]"),
+                  "yttrium -> yttrium oxide"),
+    KnownReaction("scandium_oxidation",
+                  ("[Sc]", "[Sc]", "[Sc]", "[Sc]", "O=O", "O=O", "O=O"),
+                  ("[O]=[Sc][O][Sc]=[O]", "[O]=[Sc][O][Sc]=[O]"),
+                  "scandium -> scandium oxide"),
+    KnownReaction("thallium_acid_displacement",
+                  ("[Tl]", "[Tl]", "[H+]", "[H+]"),
+                  ("[Tl+]", "[Tl+]", "[H][H]"),
+                  "thallium + acid -> thallium(I) + hydrogen"),
+    KnownReaction("thallium_oxidation",
+                  ("[Tl]", "[Tl]", "[Tl]", "[Tl]", "O=O"),
+                  ("[Tl][O][Tl]", "[Tl][O][Tl]"),
+                  "thallium -> thallium(I) oxide"),
+    KnownReaction("xenon_difluoride_formation", ("[Xe]", "FF"),
+                  ("F[Xe]F",),
+                  "xenon + fluorine -> xenon difluoride"),
+    KnownReaction("ruthenium_oxidation", ("[Ru]", "O=O"),
+                  ("[O]=[Ru]=[O]",),
+                  "ruthenium -> ruthenium dioxide"),
+    KnownReaction("rhodium_oxidation",
+                  ("[Rh]", "[Rh]", "[Rh]", "[Rh]", "O=O", "O=O", "O=O"),
+                  ("[O]=[Rh][O][Rh]=[O]", "[O]=[Rh][O][Rh]=[O]"),
+                  "rhodium -> rhodium(III) oxide"),
+    KnownReaction("iridium_oxidation", ("[Ir]", "O=O"),
+                  ("[O]=[Ir]=[O]",),
+                  "iridium -> iridium dioxide"),
+    KnownReaction("osmium_oxidation", ("[Os]", "O=O", "O=O"),
+                  ("[O]=[Os](=[O])(=[O])=[O]",),
+                  "osmium -> osmium tetroxide"),
 )
 
 
@@ -4972,11 +5015,12 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 #
 # H, P, K, Fe, Cu, Ag, Li, Na, Mg, Ca, Al, Zn, Si, S and the halogens, then
 # Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb and Hg, then Rb, Cs, Sr, Ga, In, Ge,
-# Se, Te, Sb, Bi, Zr, Cd, Mo and W, with Cl2, O2, water and acid. N, C, O and
-# Au are not here because they were already covered: `birkeland_eyde` and
-# `haber_process` (N2), `syngas` (carbon burning), `hydrogen`
-# (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold with Cl2,
-# aqua regia, cyanide). A second copy would be two templates for one reaction.
+# Se, Te, Sb, Bi, Zr, Cd, Mo and W, then As, V, Hf, Y, Sc, Tl, Xe, Ru, Rh, Ir
+# and Os, with Cl2, O2, water and acid. N, C, O and Au are not here because
+# they were already covered: `birkeland_eyde` and `haber_process` (N2),
+# `syngas` (carbon burning), `hydrogen` (`hydrogen_oxidation`), `ozone` (O3),
+# `precious_metals` (gold with Cl2, aqua regia, cyanide). A second copy would
+# be two templates for one reaction.
 #
 # A family, not `_STANDARD`: every one takes a bare atom or ion, and the
 # organic set should not sweep metals over organic substrates. Written the
@@ -5748,6 +5792,158 @@ TUNGSTEN_OXIDATION = ReactionTemplate(
           "not written; heating is required.",
 )
 
+ARSENIC_OXIDATION = ReactionTemplate(
+    name="arsenic_oxidation",
+    reaction_smarts="[As+0;X0:1].[As+0;X0:2].[As+0;X0:3].[As+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[As:1][O:9][As:2]=[O:6]"
+                    ".[O:7]=[As:3][O:10][As:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"hazard": "arsenic and its oxides are acutely toxic"},
+    notes="4 As + 3 O2 -> 2 As2O3, written as a two-arsenic graph; the "
+          "molecular vapour is As4O6 and the solid is a glass. Both, and "
+          "the toxicity, are not represented.",
+)
+
+VANADIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="vanadium_acid_displacement",
+    reaction_smarts="[V+0;X0:1].[H+:2].[H+:3]>>[V+2:1].[H+0:2][H+0:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="V + 2 H+ -> V2+ + H2, the violet vanadium(II) ion from a "
+          "non-oxidising acid. Air oxidises V2+ onwards to V3+, VO2+ and "
+          "VO2+, which are not written. Net ionic, no counter-ion.",
+)
+
+HAFNIUM_OXIDATION = ReactionTemplate(
+    name="hafnium_oxidation",
+    reaction_smarts="[Hf+0;X0:1].[O:2]=[O:3]>>[O:2]=[Hf:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Hf + O2 -> HfO2, with HfO2 as the graph O=Hf=O, not the hafnia "
+          "lattice. Bulk hafnium passivates; powder can burn. Heating is "
+          "required.",
+)
+
+YTTRIUM_OXIDATION = ReactionTemplate(
+    name="yttrium_oxidation",
+    reaction_smarts="[Y+0;X0:1].[Y+0;X0:2].[Y+0;X0:3].[Y+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[Y:1][O:9][Y:2]=[O:6]"
+                    ".[O:7]=[Y:3][O:10][Y:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 Y + 3 O2 -> 2 Y2O3, with Y2O3 as the graph O=Y-O-Y=O, not "
+          "the lattice. Yttrium also forms the fluoride and the oxide "
+          "handled by the rare_earths family; neither is this template.",
+)
+
+SCANDIUM_OXIDATION = ReactionTemplate(
+    name="scandium_oxidation",
+    reaction_smarts="[Sc+0;X0:1].[Sc+0;X0:2].[Sc+0;X0:3].[Sc+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[Sc:1][O:9][Sc:2]=[O:6]"
+                    ".[O:7]=[Sc:3][O:10][Sc:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 Sc + 3 O2 -> 2 Sc2O3, with Sc2O3 as the graph O=Sc-O-Sc=O, "
+          "not the lattice. The rare_earths templates cover scandium "
+          "compounds separately; this is the bare metal.",
+)
+
+THALLIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="thallium_acid_displacement",
+    reaction_smarts="[Tl+0;X0:1].[Tl+0;X0:2].[H+:3].[H+:4]"
+                    ">>[Tl+:1].[Tl+:2].[H+0:3][H+0:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"hazard": "thallium and its compounds are acutely toxic"},
+    notes="2 Tl + 2 H+ -> 2 Tl+ + H2, the thallium(I) ion from a "
+          "non-oxidising acid. Thallium(III) and the toxicity are not "
+          "represented. Net ionic, no counter-ion.",
+)
+
+THALLIUM_OXIDATION = ReactionTemplate(
+    name="thallium_oxidation",
+    reaction_smarts="[Tl+0;X0:1].[Tl+0;X0:2].[Tl+0;X0:3].[Tl+0;X0:4]"
+                    ".[O:5]=[O:6]>>[Tl:1][O:5][Tl:2].[Tl:3][O:6][Tl:4]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"hazard": "thallium and its compounds are acutely toxic"},
+    notes="4 Tl + O2 -> 2 Tl2O, with Tl2O as the graph Tl-O-Tl, not a "
+          "lattice. Thallium(III) oxide Tl2O3 is also formed under "
+          "oxidising conditions and is not written.",
+)
+
+XENON_DIFLUORIDE_FORMATION = ReactionTemplate(
+    name="xenon_difluoride_formation",
+    reaction_smarts="[Xe+0;X0:1].[F:2][F:3]>>[F:2][Xe:1][F:3]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"hazard": "xenon difluoride is a strong fluorinating agent"},
+    notes="Xe + F2 -> XeF2, the first binary noble-gas compound to be made. "
+          "It needs heat or ultraviolet light and a sealed vessel; none of "
+          "that is represented. Xenon tetrafluoride and hexafluoride are "
+          "not written.",
+)
+
+RUTHENIUM_OXIDATION = ReactionTemplate(
+    name="ruthenium_oxidation",
+    reaction_smarts="[Ru+0;X0:1].[O:2]=[O:3]>>[O:2]=[Ru:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="Ru + O2 -> RuO2, with RuO2 as the graph O=Ru=O, not the rutile "
+          "lattice. Heating is required; ruthenium tetroxide is a separate "
+          "oxidant and is not written.",
+)
+
+RHODIUM_OXIDATION = ReactionTemplate(
+    name="rhodium_oxidation",
+    reaction_smarts="[Rh+0;X0:1].[Rh+0;X0:2].[Rh+0;X0:3].[Rh+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[Rh:1][O:9][Rh:2]=[O:6]"
+                    ".[O:7]=[Rh:3][O:10][Rh:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 Rh + 3 O2 -> 2 Rh2O3, with Rh2O3 as the graph "
+          "O=Rh-O-Rh=O, not a lattice. Heating is required, and the higher "
+          "oxide is not written.",
+)
+
+IRIDIUM_OXIDATION = ReactionTemplate(
+    name="iridium_oxidation",
+    reaction_smarts="[Ir+0;X0:1].[O:2]=[O:3]>>[O:2]=[Ir:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="Ir + O2 -> IrO2, with IrO2 as the graph O=Ir=O, not the rutile "
+          "lattice. Heating is required.",
+)
+
+OSMIUM_OXIDATION = ReactionTemplate(
+    name="osmium_oxidation",
+    reaction_smarts="[Os+0;X0:1].[O:2]=[O:3].[O:4]=[O:5]"
+                    ">>[O:2]=[Os:1](=[O:3])(=[O:4])=[O:5]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"hazard": "osmium tetroxide is volatile and acutely toxic"},
+    notes="Os + 2 O2 -> OsO4, with OsO4 as the graph O=Os(=O)(=O)=O. "
+          "Finely divided osmium oxidises in air; the volatile, toxic "
+          "tetroxide is the hazard and is not represented.",
+)
+
 # --- uranium: the conversion chemistry, oxide to fluorides to metal ---
 #
 # Five graph edits, from the metal to uranyl fluoride and back from the
@@ -6109,6 +6305,18 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         CADMIUM_ACID_DISPLACEMENT,
         MOLYBDENUM_OXIDATION,
         TUNGSTEN_OXIDATION,
+        ARSENIC_OXIDATION,
+        VANADIUM_ACID_DISPLACEMENT,
+        HAFNIUM_OXIDATION,
+        YTTRIUM_OXIDATION,
+        SCANDIUM_OXIDATION,
+        THALLIUM_ACID_DISPLACEMENT,
+        THALLIUM_OXIDATION,
+        XENON_DIFLUORIDE_FORMATION,
+        RUTHENIUM_OXIDATION,
+        RHODIUM_OXIDATION,
+        IRIDIUM_OXIDATION,
+        OSMIUM_OXIDATION,
     ),
     "uranium": (
         URANIUM_OXIDATION,
