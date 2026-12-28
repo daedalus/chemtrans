@@ -23,6 +23,9 @@ def lookup(smiles: str) -> str | None:
     product the library never names usually has no row, and a SMILES that
     does not parse has none.
 
+    A tautomer of a recorded molecule gets None, not its neighbour's number:
+    the match is on the fixed-H InChI, not the standard InChIKey.
+
     Known limit: `chemicals` keeps one primary number per structure, and
     for a monomer that has a polymer it can be the polymer's. `C=CO` would
     give 9002-89-5 (polyvinyl alcohol) there. `_OVERRIDES` corrects the
@@ -64,9 +67,28 @@ def _search(smiles: str) -> str | None:
         found = search_chemical(f"InChIKey={key}")
     except Exception:  # chemicals raises ValueError for an unknown key
         return None
-    if found.InChI_key != key:
+    if found.InChI_key != key or not same_structure(smiles, found.smiles):
         return None
     return found.CASs if valid(found.CASs) else None
+
+
+def same_structure(a: str, b: str) -> bool:
+    """Whether two SMILES are one structure, tautomers told apart.
+
+    A standard InChIKey ignores mobile hydrogens, so an amide and its imidic
+    acid share one key and would share one CAS number. The fixed-H InChI
+    keeps them apart. False if either does not parse or RDKit is missing.
+    """
+    try:
+        from rdkit import Chem
+        from rdkit.Chem import inchi
+    except ImportError:
+        return False
+    mols = [Chem.MolFromSmiles(s) for s in (a, b)]
+    if None in mols:
+        return False
+    first, second = (inchi.MolToInchi(m, options="-FixedH") for m in mols)
+    return bool(first) and first == second
 
 
 def valid(number: str) -> bool:

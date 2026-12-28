@@ -82,3 +82,20 @@ def test_route_to_dict_carries_cas():
 def test_lookup_corrects_vinyl_alcohol():
     # chemicals gives the polymer's 9002-89-5; 557-75-5 was checked by hand.
     assert lookup("C=CO") == lookup("OC=C") == "557-75-5"
+
+
+def test_tautomer_does_not_borrow_a_number():
+    pytest.importorskip("chemicals")
+    # Standard InChIKeys ignore mobile H, so the imidic acid used to get the
+    # amide's number.
+    assert lookup("CNC(C)=O") == "79-16-3"
+    assert lookup("CN=C(C)O") is None
+
+
+def test_same_structure():
+    from chemtrans.cas import same_structure
+
+    assert same_structure("OCC", "CCO")
+    assert same_structure("[H][H]", "[HH]")
+    assert not same_structure("CNC(C)=O", "CN=C(C)O")
+    assert not same_structure("CCO", "not a smiles")

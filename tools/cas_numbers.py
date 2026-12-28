@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from chemtrans.cas import valid
+from chemtrans.cas import same_structure, valid
 from tools.pubchem_refs import LIBRARY, inchikey, named_molecules
 
 TABLE = LIBRARY.with_name("cas.py")
@@ -60,16 +60,22 @@ def splice(source: str, table: dict[str, str | None]) -> str:
     return "".join(lines)
 
 
-def lookup(directory: Path, keys: set[str]) -> dict[str, str]:
-    """InChIKey -> CAS. Columns: CID, CAS, ..., InChIKey in the seventh."""
-    found: dict[str, str] = {}
+def lookup(directory: Path, keys: set[str]) -> dict[str, list[tuple[str, str]]]:
+    """InChIKey -> [(CAS, SMILES)] in source order. Columns: CID, CAS, formula,
+    mass, SMILES, InChI body, InChIKey. Several structures can share a key."""
+    found: dict[str, list[tuple[str, str]]] = {}
     for name in DATABASES:
         with (directory / name).open(encoding="utf-8") as handle:
             for line in handle:
                 row = line.rstrip("\n").split("\t")
                 if len(row) > 6 and row[6] in keys and valid(row[1]):
-                    found.setdefault(row[6], row[1])
+                    found.setdefault(row[6], []).append((row[1], row[4]))
     return found
+
+
+def pick(smiles: str, candidates: list[tuple[str, str]]) -> str | None:
+    """The first number whose recorded structure is `smiles` itself."""
+    return next((n for n, s in candidates if same_structure(smiles, s)), None)
 
 
 def check(library_source: str, table_source: str) -> list[str]:
@@ -91,7 +97,7 @@ def main(argv: list[str]) -> int:
             raise SystemExit("\n".join(problems))
         keys = {s: inchikey(s) for s in named}
         found = lookup(Path(argv[1]), {k for k in keys.values() if k})
-        table = {s: found.get(k or "") for s, k in keys.items()}
+        table = {s: pick(s, found.get(k or "", [])) for s, k in keys.items()}
         TABLE.write_text(splice(TABLE.read_text(), table))
     elif argv != ["check"]:
         raise SystemExit(__doc__)

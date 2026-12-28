@@ -990,6 +990,10 @@ database (that one); nothing detects another. The shipped table, which covers
 only molecules `library.py` names, is not affected. A product the library does not name should have its
 number checked against CAS before use.
 
+A tautomer of a recorded molecule gets `None`, not its neighbour's number: the
+match is on the fixed-H InChI, since a standard InChIKey would give an amide
+and its imidic acid one number.
+
 `None` means unrecorded. The numbers come from the `chemicals` package's
 tables, matched by InChIKey, not from CAS itself. Regenerate with
 `python tools/cas_numbers.py write path/to/chemicals/Identifiers`.
