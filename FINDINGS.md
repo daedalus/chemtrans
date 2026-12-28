@@ -26,11 +26,11 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 357 | 2026-12-28, `more-elements-5` |
+| Templates shipped | 362 | 2026-12-28, `hydrogen-isotopes` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 100 | 2026-12-28, `more-elements-5` |
+| `KNOWN_REACTIONS` | 107 | 2026-12-28, `hydrogen-isotopes` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
@@ -52,6 +52,37 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — deuterium and tritium
+
+Deuterium and tritium are hydrogen isotopes, not new elements.
+
+- Existing isotope-blind templates already accept D2/T2 and preserve the label:
+  `hydrogen_oxidation`, `hydrogen_chlorine_combustion`,
+  `hydrogen_bromine_combustion`, `hydrogen_sulfide_formation` and acid
+  displacement were exercised with `[2H]`/`[3H]` and pass.
+- `water_electrolysis` refuses D2O/T2O because their hydrogen atoms are
+  explicit graph atoms (RDKit valence failure on the oxygen). Added
+  `deuterium_oxide_electrolysis` and `tritium_oxide_electrolysis` in the
+  `electrolysis` family (now 3 templates). Mixed HDO is deliberately outside
+  both.
+- **Catalogue and reference tables regenerated**: `KNOWN_REACTIONS` 103 -> 107;
+  PubChem and CAS tables 199 -> 203 molecules. No registered shelf baseline
+  moved.
+
+### 2026-12-28 — basic elements, fifth batch (lanthanides, cerium, thorium)
+
+`elements` grows from 76 to 79 templates and covers 13 more elements:
+
+- **`lanthanide_oxidation`** covers La, Nd, Sm, Eu, Gd, Dy, Ho, Er, Tm, Yb
+  and Lu as `4 Ln + 3 O2 -> 2 Ln2O3`. Ce is excluded (CeO2,
+  `cerium_oxidation`), Pr and Tb form mixed-valence oxides (not written), and
+  Pm is radioactive. Sc and Y already have their own templates.
+- **`cerium_oxidation`** (`Ce + O2 -> CeO2`) and **`thorium_oxidation`**
+  (`Th + O2 -> ThO2`) are separate templates.
+- **Catalogue and reference tables regenerated**: `KNOWN_REACTIONS` 100 -> 103;
+  PubChem and CAS tables 193 -> 199 molecules. No registered shelf baseline
+  moved.
 
 ### 2026-12-28 — basic elements, fourth batch
 

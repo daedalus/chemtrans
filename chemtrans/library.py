@@ -1104,6 +1104,34 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
     KnownReaction("platinum_oxidation", ("[Pt]", "O=O"),
                   ("[O]=[Pt]=[O]",),
                   "platinum -> platinum dioxide"),
+    KnownReaction("lanthanide_oxidation",
+                  ("[La]", "[La]", "[La]", "[La]", "O=O", "O=O", "O=O"),
+                  ("[O]=[La][O][La]=[O]", "[O]=[La][O][La]=[O]"),
+                  "lanthanide -> lanthanide(III) oxide, shown for lanthanum"),
+    KnownReaction("cerium_oxidation", ("[Ce]", "O=O"),
+                  ("[O]=[Ce]=[O]",),
+                  "cerium -> cerium dioxide"),
+    KnownReaction("thorium_oxidation", ("[Th]", "O=O"),
+                  ("[O]=[Th]=[O]",),
+                  "thorium -> thorium dioxide"),
+    KnownReaction("hydrogen_oxidation",
+                  ("[2H][2H]", "[2H][2H]", "O=O"),
+                  ("[2H]O[2H]", "[2H]O[2H]"),
+                  "deuterium -> deuterium oxide through the isotope-blind "
+                  "hydrogen_oxidation template"),
+    KnownReaction("hydrogen_oxidation",
+                  ("[3H][3H]", "[3H][3H]", "O=O"),
+                  ("[3H]O[3H]", "[3H]O[3H]"),
+                  "tritium -> tritium oxide through the isotope-blind "
+                  "hydrogen_oxidation template"),
+    KnownReaction("deuterium_oxide_electrolysis",
+                  ("[2H]O[2H]", "[2H]O[2H]"),
+                  ("O=O", "[2H][2H]", "[2H][2H]"),
+                  "heavy water -> deuterium + oxygen"),
+    KnownReaction("tritium_oxide_electrolysis",
+                  ("[3H]O[3H]", "[3H]O[3H]"),
+                  ("O=O", "[3H][3H]", "[3H][3H]"),
+                  "tritiated water -> tritium + oxygen"),
 )
 
 
@@ -1621,6 +1649,36 @@ WATER_ELECTROLYSIS = ReactionTemplate(
     confidence=0.5,
     notes="Net cell reaction. Requires at least 1.23 V plus overpotential; "
           "no potential, electrode or electrolyte is represented.",
+)
+
+DEUTERIUM_OXIDE_ELECTROLYSIS = ReactionTemplate(
+    name="deuterium_oxide_electrolysis",
+    reaction_smarts="[2H:1][OH2:2][2H:3].[2H:4][OH2:5][2H:6]"
+                    ">>[O+0:2]=[O+0:5].[2H:1][2H:3].[2H:4][2H:6]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    notes="2 D2O -> 2 D2 + O2. Deuterium is not a separate element, and "
+          "water_electrolysis cannot carry it: D2O's deuteriums are explicit "
+          "graph atoms rather than implicit hydrogens. Requires at least the "
+          "cell voltage plus overpotential; no potential, electrode or "
+          "electrolyte is represented.",
+)
+
+TRITIUM_OXIDE_ELECTROLYSIS = ReactionTemplate(
+    name="tritium_oxide_electrolysis",
+    reaction_smarts="[3H:1][OH2:2][3H:3].[3H:4][OH2:5][3H:6]"
+                    ">>[O+0:2]=[O+0:5].[3H:1][3H:3].[3H:4][3H:6]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"hazard": "tritium is radioactive"},
+    notes="2 T2O -> 2 T2 + O2. The tritiums are explicit graph atoms, so "
+          "water_electrolysis refuses T2O; this template maps them. Tritium's "
+          "beta decay is nuclear and cannot be written, and no radiation is "
+          "represented here. Requires at least the cell voltage plus "
+          "overpotential; no potential, electrode or electrolyte is "
+          "represented.",
 )
 
 
@@ -5038,11 +5096,13 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 # H, P, K, Fe, Cu, Ag, Li, Na, Mg, Ca, Al, Zn, Si, S and the halogens, then
 # Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb and Hg, then Rb, Cs, Sr, Ga, In, Ge,
 # Se, Te, Sb, Bi, Zr, Cd, Mo and W, then As, V, Hf, Y, Sc, Tl, Xe, Ru, Rh, Ir
-# and Os, then Nb, Ta, Re, Pd and Pt, with Cl2, O2, water and acid. N, C, O
-# and Au are not here because they were already covered: `birkeland_eyde` and
-# `haber_process` (N2), `syngas` (carbon burning), `hydrogen`
-# (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold with Cl2,
-# aqua regia, cyanide). A second copy would be two templates for one reaction.
+# and Os, then Nb, Ta, Re, Pd and Pt, then the trivalent lanthanides, cerium
+# and thorium, with Cl2, O2, water and acid. N, C, O, Au and U are not here
+# because they were already covered: `birkeland_eyde` and `haber_process`
+# (N2), `syngas` (carbon burning), `hydrogen` (`hydrogen_oxidation`), `ozone`
+# (O3), `precious_metals` (gold with Cl2, aqua regia, cyanide) and the
+# `uranium` family (uranium). A second copy would be two templates for one
+# reaction.
 #
 # A family, not `_STANDARD`: every one takes a bare atom or ion, and the
 # organic set should not sweep metals over organic substrates. Written the
@@ -5057,6 +5117,11 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 
 # P4 as RDKit sees it: an aromatic tetrahedron, matched by atomic number.
 P4_PATTERN = "[#15:1]12[#15:2]3[#15:3]1[#15:4]23"
+
+#: Lanthanides that burn to the sesquioxide Ln2O3:
+#: La, Nd, Sm, Eu, Gd, Dy, Ho, Er, Tm, Yb, Lu. Ce gives CeO2, Pr and Tb
+#: give mixed-valence oxides (not written), and Pm is radioactive.
+_TRIVALENT_LANTHANIDES = "#57,#60,#62,#63,#64,#66,#67,#68,#69,#70,#71"
 
 HYDROGEN_CHLORINE_COMBUSTION = ReactionTemplate(
     name="hydrogen_chlorine_combustion",
@@ -6032,6 +6097,51 @@ PLATINUM_OXIDATION = ReactionTemplate(
           "is a different reaction; PtO2 decomposes on strong heating.",
 )
 
+LANTHANIDE_OXIDATION = ReactionTemplate(
+    name="lanthanide_oxidation",
+    reaction_smarts=f"[{_TRIVALENT_LANTHANIDES};+0;X0:1]."
+                    f"[{_TRIVALENT_LANTHANIDES};+0;X0:2]."
+                    f"[{_TRIVALENT_LANTHANIDES};+0;X0:3]."
+                    f"[{_TRIVALENT_LANTHANIDES};+0;X0:4]."
+                    "[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[*:1][O:9][*:2]=[O:6]"
+                    ".[O:7]=[*:3][O:10][*:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 Ln + 3 O2 -> 2 Ln2O3 for La, Nd, Sm, Eu, Gd, Dy, Ho, Er, Tm, "
+          "Yb and Lu, with Ln2O3 as the graph O=Ln-O-Ln=O, not a lattice. "
+          "Ce gives CeO2 (`cerium_oxidation`); Pr and Tb give mixed-valence "
+          "oxides, which are not written, and Pm is radioactive. Sc and Y "
+          "have their own oxidation templates.",
+)
+
+CERIUM_OXIDATION = ReactionTemplate(
+    name="cerium_oxidation",
+    reaction_smarts="[Ce+0;X0:1].[O:2]=[O:3]>>[O:2]=[Ce:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="Ce + O2 -> CeO2, with CeO2 as the graph O=Ce=O, not the fluorite "
+          "lattice. Cerium is the exception among the lanthanides: it "
+          "oxidises to Ce(IV) in air, and `cerium_air_oxidation` in "
+          "rare_earths writes the hydroxide route.",
+)
+
+THORIUM_OXIDATION = ReactionTemplate(
+    name="thorium_oxidation",
+    reaction_smarts="[Th+0;X0:1].[O:2]=[O:3]>>[O:2]=[Th:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"hazard": "thorium is radioactive and finely divided metal "
+                           "is pyrophoric"},
+    notes="Th + O2 -> ThO2, with ThO2 as the graph O=Th=O, not the lattice. "
+          "Thorium is a naturally occurring radioactive actinide; its "
+          "decay and the radiation are not represented. Uranium has its own "
+          "family.",
+)
+
 # --- uranium: the conversion chemistry, oxide to fluorides to metal ---
 #
 # Five graph edits, from the metal to uranyl fluoride and back from the
@@ -6178,6 +6288,8 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     ),
     "electrolysis": (
         WATER_ELECTROLYSIS,
+        DEUTERIUM_OXIDE_ELECTROLYSIS,
+        TRITIUM_OXIDE_ELECTROLYSIS,
     ),
     "gold_chloride": (
         GOLD_CHLORIDE_COMPLEXATION,
@@ -6410,6 +6522,9 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         RHENIUM_OXIDATION,
         PALLADIUM_OXIDATION,
         PLATINUM_OXIDATION,
+        LANTHANIDE_OXIDATION,
+        CERIUM_OXIDATION,
+        THORIUM_OXIDATION,
     ),
     "uranium": (
         URANIUM_OXIDATION,

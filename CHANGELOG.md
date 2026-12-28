@@ -4,6 +4,30 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Deuterium and tritium
+
+- **`electrolysis` adds `deuterium_oxide_electrolysis` and
+  `tritium_oxide_electrolysis`**: `2 D2O -> 2 D2 + O2` and
+  `2 T2O -> 2 T2 + O2`. `water_electrolysis` cannot carry D2O or T2O because
+  their hydrogen atoms are explicit graph atoms; the isotope-specific
+  templates map them. Existing isotope-blind hydrogen and element templates
+  already accept D2 and T2 and keep the label.
+- **Catalogue**: `KNOWN_REACTIONS` gains four entries (D2 and T2 oxidation
+  through `hydrogen_oxidation`, and the two heavy-water electrolyses), now
+  107. The PubChem and CAS tables now cover 203 molecules. Library 362
+  templates, 36 families. `tests/test_hydrogen_isotopes.py`.
+
+### Basic elements, fifth batch
+
+- **`elements` grows from 76 to 79** and now covers the trivalent
+  lanthanides (La, Nd, Sm, Eu, Gd, Dy, Ho, Er, Tm, Yb, Lu) through
+  `lanthanide_oxidation`, plus `cerium_oxidation` and `thorium_oxidation`.
+  Cerium is excluded from the generic sesquioxide template because it gives
+  CeO2; Pr and Tb form mixed-valence oxides and Pm is radioactive, so none
+  of the three is written. Library 360 templates, 36 families. All three are
+  in `KNOWN_REACTIONS` (now 103 entries); the PubChem and CAS tables now
+  cover 199 molecules. `tests/test_elements.py`.
+
 ### Basic elements, fourth batch
 
 - **`elements` grows from 71 to 76** with niobium, tantalum, rhenium,

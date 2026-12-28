@@ -317,6 +317,15 @@ electrons and the charge check rejects it, with the size of the imbalance equal
 to the number of electrons missing. The anode half-reaction comes out at +4 and
 needs four; the cathode at -2 and needs two.
 
+Deuterium and tritium are isotopes of hydrogen, not separate elements. Most
+hydrogen and element templates name `H`, which RDKit matches for `D` and `T`,
+and the isotope label is kept on the product. Heavy-water electrolysis is the
+exception: `[2H]O[2H]` and `[3H]O[3H]` carry explicit isotope atoms where water
+has implicit hydrogens, so `water_electrolysis` refuses them and `electrolysis`
+adds `deuterium_oxide_electrolysis` and `tritium_oxide_electrolysis`.
+`tests/test_hydrogen_isotopes.py` pins both paths. Tritium's beta decay is
+nuclear and is not written.
+
 `tests/test_haber_process.py` covers ammonia synthesis, an equilibrium handled
 by a template with no concept of equilibrium. (`chemtrans/thermo.py` computes
 the equilibrium itself; see "Thermodynamics and kinetics" below. The engine
@@ -889,7 +898,7 @@ with three O-, so those templates are written for that form. Like `acid_base`,
 a family and not part of the organic set, for the reason the bare ions give.
 `tests/test_strong_acid_base.py`.
 
-`elements` holds 76 reactions of the bare elements with the usual
+`elements` holds 79 reactions of the bare elements with the usual
 partners: hydrogen with chlorine and with bromine; phosphorus with oxygen (P4
 to P4O10) and the oxide with water (to phosphoric acid); lithium, sodium,
 magnesium and calcium with water, oxygen, chlorine or acid; potassium with
@@ -902,11 +911,13 @@ mercury with oxygen, water or acid; rubidium, caesium, strontium, gallium,
 indium, germanium, selenium, tellurium, antimony, bismuth, zirconium,
 cadmium, molybdenum and tungsten with water, oxygen, chlorine or acid;
 arsenic, vanadium, hafnium, yttrium, scandium, thallium, xenon, ruthenium,
-rhodium, iridium and osmium with oxygen, acid or fluorine; and niobium and
-tantalum with chlorine, rhenium, palladium and platinum with oxygen.
-Nitrogen,
-carbon, oxygen and gold are absent because `birkeland_eyde`, `haber_process`, `syngas`,
-`hydrogen`, `ozone` and `precious_metals` already hold their basic reactions.
+rhodium, iridium and osmium with oxygen, acid or fluorine; niobium and
+tantalum with chlorine, rhenium, palladium and platinum with oxygen; and the
+trivalent lanthanides (La, Nd, Sm, Eu, Gd, Dy, Ho, Er, Tm, Yb, Lu) plus
+cerium and thorium with oxygen. Nitrogen,
+carbon, oxygen, gold and uranium are absent because `birkeland_eyde`,
+`haber_process`, `syngas`, `hydrogen`, `ozone`, `precious_metals` and the
+`uranium` family already hold their basic reactions.
 Each is a net equation with its stoichiometry written out, so most take five
 to seven reactants. Whether a metal reacts is the activity series, which no
 template carries: `iron_acid_displacement` refuses copper only because its

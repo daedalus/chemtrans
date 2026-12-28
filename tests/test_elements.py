@@ -1,4 +1,4 @@
-"""The elements' own reactions: `library.group("elements")`, 76 templates.
+"""The elements' own reactions: `library.group("elements")`, 79 templates.
 
 Hydrogen with chlorine; phosphorus with oxygen and then water; potassium with
 water and chlorine; iron with oxygen and acid; copper with oxygen, chlorine
@@ -15,7 +15,8 @@ adds arsenic, vanadium, hafnium, yttrium, scandium, thallium, xenon,
 ruthenium, rhodium, iridium and osmium: oxides for most, vanadium and
 thallium with acid, and xenon with fluorine. A fourth batch adds niobium and
 tantalum pentachlorides, rhenium(VII) oxide, and palladium and platinum
-oxides. N, C, O and Au
+oxides. A fifth batch adds the trivalent lanthanides as one oxidation
+template, plus cerium dioxide and thorium dioxide. N, C, O and Au
 are not here: `birkeland_eyde`, `haber_process`, `syngas`, `hydrogen`,
 `ozone` and `precious_metals` already hold their basic reactions, and
 `find_gaps` over this family's equations plus those controls is what said so.
@@ -169,6 +170,16 @@ CASES = [
      ["O7Re2", "O7Re2"]),
     ("palladium_oxidation", ["[Pd]", "[Pd]", O2], ["OPd", "OPd"]),
     ("platinum_oxidation", ["[Pt]", O2], ["O2Pt"]),
+    ("lanthanide_oxidation", ["[La]"] * 4 + [O2] * 3,
+     ["La2O3", "La2O3"]),
+    ("cerium_oxidation", ["[Ce]", O2], ["CeO2"]),
+    ("thorium_oxidation", ["[Th]", O2], ["O2Th"]),
+]
+
+#: Lanthanides in the shared `lanthanide_oxidation` template; each gives its
+#: sesquioxide. Ce, Pr, Tb and Pm are deliberately absent.
+TRIVALENT_LANTHANIDES = [
+    "La", "Nd", "Sm", "Eu", "Gd", "Dy", "Ho", "Er", "Tm", "Yb", "Lu",
 ]
 
 
@@ -178,9 +189,32 @@ def _predict(name, reactants):
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 76
-    assert len(ChemTransEngine(templates).templates) == 76
+    assert len(templates) == 79
+    assert len(ChemTransEngine(templates).templates) == 79
     assert {t.name for t in templates} == {c[0] for c in CASES}
+
+
+@pytest.mark.parametrize("symbol", TRIVALENT_LANTHANIDES)
+def test_every_trivalent_lanthanide_fires_and_gives_its_sesquioxide(symbol):
+    predictions = _predict("lanthanide_oxidation",
+                            [f"[{symbol}]"] * 4 + [O2] * 3)
+    assert predictions
+    assert predictions[0].validation.valid
+    expected = parse_molecule(f"O=[{symbol}]O[{symbol}]=O").formula
+    assert sorted(m.formula for m in predictions[0].products) == \
+        [expected, expected]
+
+
+def test_the_lanthanide_template_excludes_the_exceptions():
+    """Control first: lanthanum fires. Cerium is CeO2, praseodymium and
+    terbium have mixed-valence oxides, and promethium is radioactive, so the
+    generic sesquioxide template leaves them alone."""
+    assert _predict("lanthanide_oxidation", ["[La]"] * 4 + [O2] * 3)
+    for symbol in ("Ce", "Pr", "Pm", "Tb"):
+        assert _predict("lanthanide_oxidation",
+                         [f"[{symbol}]"] * 4 + [O2] * 3) == []
+    assert _predict("cerium_oxidation", ["[Ce]", O2])
+    assert _predict("lanthanide_oxidation", ["[Ce]"] * 4 + [O2] * 3) == []
 
 
 @pytest.mark.parametrize("name,reactants,formulas", CASES,
@@ -252,6 +286,13 @@ def test_each_step_fires_and_validates(name, reactants, formulas):
                      id="rhenium_oxidation"),
         pytest.param(["[Pt]", O2], ["[O]=[Pt]=[O]"],
                      id="platinum_oxidation"),
+        pytest.param(["[La]"] * 4 + [O2] * 3,
+                     ["[O]=[La][O][La]=[O]"] * 2,
+                     id="lanthanide_oxidation"),
+        pytest.param(["[Ce]", O2], ["[O]=[Ce]=[O]"],
+                     id="cerium_oxidation"),
+        pytest.param(["[Th]", O2], ["[O]=[Th]=[O]"],
+                     id="thorium_oxidation"),
     ],
 )
 def test_atoms_balance(lhs, rhs):
@@ -349,6 +390,10 @@ def test_phosphorus_burns_and_the_oxide_takes_up_water_end_to_end():
                      id="osmium_is_not_rhenium"),
         pytest.param("platinum_oxidation", ["[Pt]", O2],
                      ["[Pd]", O2], id="palladium_is_not_platinum"),
+        pytest.param("cerium_oxidation", ["[Ce]", O2],
+                     ["[Th]", O2], id="thorium_is_not_cerium"),
+        pytest.param("thorium_oxidation", ["[Th]", O2],
+                     ["[Ce]", O2], id="cerium_is_not_thorium"),
     ],
 )
 def test_a_template_refuses_the_element_it_was_not_written_for(
