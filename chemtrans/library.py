@@ -1082,6 +1082,28 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
     KnownReaction("osmium_oxidation", ("[Os]", "O=O", "O=O"),
                   ("[O]=[Os](=[O])(=[O])=[O]",),
                   "osmium -> osmium tetroxide"),
+    KnownReaction("niobium_chlorination",
+                  ("[Nb]", "[Nb]", "ClCl", "ClCl", "ClCl", "ClCl", "ClCl"),
+                  ("[Cl][Nb]([Cl])([Cl])([Cl])[Cl]",
+                   "[Cl][Nb]([Cl])([Cl])([Cl])[Cl]"),
+                  "niobium + chlorine -> niobium pentachloride"),
+    KnownReaction("tantalum_chlorination",
+                  ("[Ta]", "[Ta]", "ClCl", "ClCl", "ClCl", "ClCl", "ClCl"),
+                  ("[Cl][Ta]([Cl])([Cl])([Cl])[Cl]",
+                   "[Cl][Ta]([Cl])([Cl])([Cl])[Cl]"),
+                  "tantalum + chlorine -> tantalum pentachloride"),
+    KnownReaction("rhenium_oxidation",
+                  ("[Re]", "[Re]", "[Re]", "[Re]", "O=O", "O=O", "O=O",
+                   "O=O", "O=O", "O=O", "O=O"),
+                  ("[O]=[Re](=[O])(=[O])[O][Re](=[O])(=[O])=[O]",
+                   "[O]=[Re](=[O])(=[O])[O][Re](=[O])(=[O])=[O]"),
+                  "rhenium -> rhenium(VII) oxide"),
+    KnownReaction("palladium_oxidation", ("[Pd]", "[Pd]", "O=O"),
+                  ("[O]=[Pd]", "[O]=[Pd]"),
+                  "palladium -> palladium(II) oxide"),
+    KnownReaction("platinum_oxidation", ("[Pt]", "O=O"),
+                  ("[O]=[Pt]=[O]",),
+                  "platinum -> platinum dioxide"),
 )
 
 
@@ -5016,11 +5038,11 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 # H, P, K, Fe, Cu, Ag, Li, Na, Mg, Ca, Al, Zn, Si, S and the halogens, then
 # Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb and Hg, then Rb, Cs, Sr, Ga, In, Ge,
 # Se, Te, Sb, Bi, Zr, Cd, Mo and W, then As, V, Hf, Y, Sc, Tl, Xe, Ru, Rh, Ir
-# and Os, with Cl2, O2, water and acid. N, C, O and Au are not here because
-# they were already covered: `birkeland_eyde` and `haber_process` (N2),
-# `syngas` (carbon burning), `hydrogen` (`hydrogen_oxidation`), `ozone` (O3),
-# `precious_metals` (gold with Cl2, aqua regia, cyanide). A second copy would
-# be two templates for one reaction.
+# and Os, then Nb, Ta, Re, Pd and Pt, with Cl2, O2, water and acid. N, C, O
+# and Au are not here because they were already covered: `birkeland_eyde` and
+# `haber_process` (N2), `syngas` (carbon burning), `hydrogen`
+# (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold with Cl2,
+# aqua regia, cyanide). A second copy would be two templates for one reaction.
 #
 # A family, not `_STANDARD`: every one takes a bare atom or ion, and the
 # organic set should not sweep metals over organic substrates. Written the
@@ -5944,6 +5966,72 @@ OSMIUM_OXIDATION = ReactionTemplate(
           "tetroxide is the hazard and is not represented.",
 )
 
+NIOBIUM_CHLORINATION = ReactionTemplate(
+    name="niobium_chlorination",
+    reaction_smarts="[Nb+0;X0:1].[Nb+0;X0:2].[Cl:3][Cl:4].[Cl:5][Cl:6]."
+                    "[Cl:7][Cl:8].[Cl:9][Cl:10].[Cl:11][Cl:12]"
+                    ">>[Cl:3][Nb:1]([Cl:4])([Cl:5])([Cl:6])[Cl:7]"
+                    ".[Cl:8][Nb:2]([Cl:9])([Cl:10])([Cl:11])[Cl:12]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 Nb + 5 Cl2 -> 2 NbCl5, with NbCl5 as a five-coordinate graph, "
+          "not the dimeric liquid. Heating is required.",
+)
+
+TANTALUM_CHLORINATION = ReactionTemplate(
+    name="tantalum_chlorination",
+    reaction_smarts="[Ta+0;X0:1].[Ta+0;X0:2].[Cl:3][Cl:4].[Cl:5][Cl:6]."
+                    "[Cl:7][Cl:8].[Cl:9][Cl:10].[Cl:11][Cl:12]"
+                    ">>[Cl:3][Ta:1]([Cl:4])([Cl:5])([Cl:6])[Cl:7]"
+                    ".[Cl:8][Ta:2]([Cl:9])([Cl:10])([Cl:11])[Cl:12]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 Ta + 5 Cl2 -> 2 TaCl5, with TaCl5 as a five-coordinate graph, "
+          "not the dimeric liquid. Heating is required.",
+)
+
+RHENIUM_OXIDATION = ReactionTemplate(
+    name="rhenium_oxidation",
+    reaction_smarts="[Re+0:1].[Re+0:2].[Re+0:3].[Re+0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10].[O:11]=[O:12]."
+                    "[O:13]=[O:14].[O:15]=[O:16].[O:17]=[O:18]"
+                    ">>[O:5]=[Re:1](=[O:7])(=[O:9])[O:11][Re:2](=[O:6])"
+                    "(=[O:8])=[O:10].[O:12]=[Re:3](=[O:14])(=[O:16])[O:18]"
+                    "[Re:4](=[O:13])(=[O:15])=[O:17]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"hazard": "rhenium(VII) oxide is corrosive"},
+    notes="4 Re + 7 O2 -> 2 Re2O7, with Re2O7 as a bridged pair of "
+          "seven-coordinate graphs. Rhenium also forms ReO3 and ReO2, "
+          "which are not written; heating is required.",
+)
+
+PALLADIUM_OXIDATION = ReactionTemplate(
+    name="palladium_oxidation",
+    reaction_smarts="[Pd+0;X0:1].[Pd+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Pd:1].[O:4]=[Pd:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 Pd + O2 -> 2 PdO, with PdO as the graph O=Pd, not a lattice. "
+          "The precious_metals family writes palladium chlorination, which "
+          "is a different reaction; PdO is reduced back to Pd on heating.",
+)
+
+PLATINUM_OXIDATION = ReactionTemplate(
+    name="platinum_oxidation",
+    reaction_smarts="[Pt+0;X0:1].[O:2]=[O:3]>>[O:2]=[Pt:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="Pt + O2 -> PtO2, with PtO2 as the graph O=Pt=O, not a lattice. "
+          "The precious_metals family writes platinum chlorination, which "
+          "is a different reaction; PtO2 decomposes on strong heating.",
+)
+
 # --- uranium: the conversion chemistry, oxide to fluorides to metal ---
 #
 # Five graph edits, from the metal to uranyl fluoride and back from the
@@ -6317,6 +6405,11 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         RHODIUM_OXIDATION,
         IRIDIUM_OXIDATION,
         OSMIUM_OXIDATION,
+        NIOBIUM_CHLORINATION,
+        TANTALUM_CHLORINATION,
+        RHENIUM_OXIDATION,
+        PALLADIUM_OXIDATION,
+        PLATINUM_OXIDATION,
     ),
     "uranium": (
         URANIUM_OXIDATION,

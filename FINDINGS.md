@@ -26,11 +26,11 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 352 | 2026-12-28, `more-elements-4` |
+| Templates shipped | 357 | 2026-12-28, `more-elements-5` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 95 | 2026-12-28, `more-elements-4` |
+| `KNOWN_REACTIONS` | 100 | 2026-12-28, `more-elements-5` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
@@ -52,6 +52,18 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — basic elements, fourth batch
+
+`elements` grows from 71 to 76 templates over five more transition metals:
+
+- **Nb, Ta, Re, Pd, Pt**: `niobium_chlorination`,
+  `tantalum_chlorination`, `rhenium_oxidation`, `palladium_oxidation`,
+  `platinum_oxidation`. Confirmed against RDKit and valid on atom and charge
+  balance, with refusal controls for the neighbouring elements.
+- **Catalogue and reference tables regenerated**: `KNOWN_REACTIONS` 95 -> 100;
+  PubChem and CAS tables 183 -> 193 molecules. No registered shelf baseline
+  moved.
 
 ### 2026-12-28 — basic elements, third batch
 

@@ -4,6 +4,15 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Basic elements, fourth batch
+
+- **`elements` grows from 71 to 76** with niobium, tantalum, rhenium,
+  palladium and platinum. New templates: `niobium_chlorination`,
+  `tantalum_chlorination`, `rhenium_oxidation`, `palladium_oxidation`,
+  `platinum_oxidation`. Library 357 templates, 36 families. All five are in
+  `KNOWN_REACTIONS` (now 100 entries); the PubChem and CAS tables now cover
+  193 molecules. `tests/test_elements.py`.
+
 ### Basic elements, third batch
 
 - **`elements` grows from 59 to 71** with 11 more elements: arsenic,
