@@ -468,6 +468,25 @@ there to show.
   wrong, pinned by two tests in `tests/test_discovery.py` and by README
   §"Reaction discovery". Fixing the template would delete the demonstration.
 
+### 2026-12-27 — sense check over every shelf, every family
+
+- **`stable_products` added to triage** (`chemtrans/sense.py`). Over all nine
+  shelves with all 276 templates it flags 6 of 218 ranked findings, from two
+  templates, and none of the 50 `KNOWN_REACTIONS` products.
+- **`imine_formation` on an acid no longer scores 1.0.** Its product,
+  `CN=C(C)O`, is an imidic acid and scores 5/6. The finding is still a
+  conservation-clean wrong answer, so the worked example it was for now
+  lives in `test_the_wrong_reaction_scores_as_high_as_the_right_one`, with a
+  methyl transfer whose products are stable. The entry above is as written
+  at the time.
+- **`paraffin_dehydrogenation` matches ethanol** and gives vinyl alcohol
+  (`C=CO`, an enol) in the organic, ammonia and co2 shelves. Flagged by the
+  new check; the template's scope is **open**. The check sees the enol, not
+  the scope: a substrate whose dehydrogenation product is stable would pass.
+- **Left unflagged on purpose:** carbonic, alkylcarbonic and carbamic acid
+  (the library ships templates for them), nitric oxide, and bare metal atoms,
+  which RDKit reports with radical electrons.
+
 ## Standing gaps these runs did not close
 
 - **No validator can see a scope or a connectivity mistake.** Charge, mass and

@@ -1003,7 +1003,8 @@ from the declared known set". What the module genuinely offers is coverage and
 filtering. The boundary is pinned as a test: the imine template matches any
 C=O, including a carboxylic acid's, so exploring acetic acid with methylamine
 "discovers" an imine where the real reaction gives an amide -- and charge, mass
-and every check are content. **The filter removes results that break
+and every conservation check are content. (Triage now ranks that one lower,
+because its product is an imidic acid; see below.) **The filter removes results that break
 conservation laws; it cannot remove results that obey them and are still
 wrong.**
 
@@ -1011,7 +1012,7 @@ wrong.**
 
 A shelf of ten substrates produces more findings than anyone will read, and
 `explore` orders them only by the template's curated confidence. `triage`
-supplies a reading order from five criteria, each decidable from the finding
+supplies a reading order from six criteria, each decidable from the finding
 itself:
 
 | Criterion | Met when |
@@ -1019,6 +1020,7 @@ itself:
 | `novel_product` | a product is absent from the declared known set |
 | `atoms_accounted` | every reactant atom appears in the products |
 | `fully_specified` | no wildcard atoms in the reactants or products |
+| `stable_products` | no product carries a motif that rearranges or decomposes on its own |
 | `curated_transformation` | the template cites literature, not a hypothesis |
 | `confident_template` | the template's curated confidence is at least 0.5 |
 
@@ -1026,18 +1028,40 @@ itself:
 from chemtrans import explore, render_report, triage, triage_report
 
 found = explore(default_engine(), ["CC(=O)O", "CCO", "CN"], max_reactants=2)
-best = triage(found, min_score=1.0)        # the findings meeting all five
+best = triage(found, min_score=1.0)        # the findings meeting all six
 best[0].score, best[0].met, best[0].unmet  # the arithmetic, not just the rank
 print(render_report(triage_report(found)))
 ```
 
-`score` is the fraction of criteria met -- all five count equally, because
+`score` is the fraction of criteria met -- all six count equally, because
 weighting them would invent a precision the inputs do not have -- and `met`
 and `unmet` name every one, so a rank can be audited rather than trusted.
 Findings that fail validation are dropped rather than ranked low: a result
 that breaks conservation of charge or matter is not worth reading whatever
 else is true of it. Ties break on confidence and then the deduplication key,
 so a report does not reshuffle between runs.
+
+`stable_products` is the chemical sense check, `chemtrans/sense.py`. It reads
+the *products* for four curated motifs that collapse on their own -- an
+enol, an imidic acid, a geminal diol, a carbon radical or carbene -- and
+names them: `Triaged.concerns` maps each flagged product to its motifs, and
+the text report prints a `concern:` line. It is also callable alone:
+
+```python
+from chemtrans import unstable_motifs
+
+unstable_motifs("C=CO")      # ('enol',)  -- vinyl alcohol, to acetaldehyde
+unstable_motifs("CN=C(C)O")  # ('imidic_acid',)  -- to N-methylacetamide
+unstable_motifs("CC=O")      # ()
+```
+
+Over every shelf with every family, it flags 6 of 218 findings, from two
+templates: `imine_formation` applied to an acid, and
+`paraffin_dehydrogenation` applied to ethanol. An empty result means no
+listed motif matched, not that the product is stable. Carbonic and carbamic
+acid are left out on purpose: they decompose, but they are real species in
+solution and the library ships templates for them. It cannot see a wrong
+template whose product is stable.
 
 `triage_report` attaches the counts, the criteria and the limitations;
 `render_report` prints it with the limitations first. A report may shorten
@@ -1053,11 +1077,13 @@ $ chemtrans explore "CC(=O)O" "CCO" --min-score 1.0 --json
 **A rank is a reading order and nothing else.** No criterion is evidence that
 a reaction occurs, and `curated_transformation` means the template cites
 literature for the transformation *class*, not that a validated procedure
-backs this application of it. The imine above makes the point, and is pinned
-as a triage test too: it and the amide are both novel, balanced, fully
-specified, literature-backed and confident, so **both score 1.0**. Triage
-orders reading; it does not know which one is chemistry. Nothing in this
-package detects a breakthrough.
+backs this application of it. The imine is caught only because its product is
+an imidic acid. A template that moves the methyl group from methylamine onto
+acetic acid, giving methyl acetate and ammonia, balances and makes only stable
+products, so it and the amide are both novel, balanced, fully specified,
+literature-backed and confident: **both score 1.0**, and the pair is pinned as
+a triage test. Triage orders reading; it does not know which one is chemistry.
+Nothing in this package detects a breakthrough.
 
 ## Querying the library
 

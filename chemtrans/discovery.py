@@ -11,7 +11,7 @@ library to each, then filtering hard. It is forward search where
 `synthesize` is backward search.
 
 `triage` ranks what comes out, because a shelf of ten substrates produces
-more findings than a person will read: it scores each by five criteria that
+more findings than a person will read: it scores each by six criteria that
 are decidable from the finding itself, and `triage_report` and
 `render_report` present the ranking with the arithmetic and the caveats
 attached. A rank is a reading order, never a claim about the chemistry.
@@ -53,6 +53,7 @@ from .chemistry import (
     reaction_arity,
 )
 from .models import Molecule, ValidationReport
+from .sense import unstable_motifs
 
 
 @dataclass
@@ -372,20 +373,23 @@ def summarize(discoveries: Sequence[Discovery]) -> dict[str, Any]:
 # `explore` over a real shelf returns hundreds of findings and no reading
 # order beyond template confidence. Triage supplies one, from criteria that
 # are checkable without leaving the data: is the product new to the caller,
-# did every atom arrive, is the structure fully specified, does the template
-# cite literature, is its curated confidence high. It is a reading order and
-# nothing else. None of these criteria is evidence that a reaction occurs,
-# and a finding that meets all five is still a template application -- the
-# imine the library "finds" from acetic acid and methylamine meets every one
-# of them and is the wrong reaction.
+# did every atom arrive, is the structure fully specified, can the products
+# exist as drawn, does the template cite literature, is its curated
+# confidence high. It is a reading order and nothing else. None of these
+# criteria is evidence that a reaction occurs, and a finding that meets all
+# six is still a template application -- the methyl transfer that
+# `tests/test_discovery.py` builds from acetic acid and methylamine meets
+# every one of them and is the wrong reaction.
 
 #: Each criterion: why it argues for a person's attention, and how it is
-#: decided. All five count equally -- weighting them would invent a
+#: decided. All six count equally -- weighting them would invent a
 #: precision the inputs do not have.
 TRIAGE_CRITERIA: dict[str, str] = {
     "novel_product": "a product is absent from the declared known set",
     "atoms_accounted": "every reactant atom appears in the products",
     "fully_specified": "no wildcard atoms in the reactants or products",
+    "stable_products": "no product carries a motif that rearranges or "
+                       "decomposes on its own (`chemtrans.sense`)",
     "curated_transformation": "the template cites literature, not a hypothesis",
     "confident_template": "the template's curated confidence is at least 0.5",
 }
@@ -396,7 +400,23 @@ TRIAGE_CRITERIA: dict[str, str] = {
 CONFIDENT_AT = 0.5
 
 
-def _criteria_met(discovery: Discovery) -> dict[str, bool]:
+def _product_concerns(discovery: Discovery) -> dict[str, list[str]]:
+    """Each product that carries a listed unstable motif, with the motifs.
+
+    Products only: the shelf is the caller's, and a reactant that is itself
+    an enol is not the library's doing. Keyed by canonical SMILES, so two
+    products that are the same molecule are one entry.
+    """
+    concerns: dict[str, list[str]] = {}
+    for product in discovery.products:
+        names = unstable_motifs(product)
+        if names:
+            concerns[product.canonical_smiles] = list(names)
+    return concerns
+
+
+def _criteria_met(discovery: Discovery,
+                  concerns: dict[str, list[str]]) -> dict[str, bool]:
     """Decide each criterion for one finding.
 
     `atoms_accounted` reads the check rather than the validity flag: atoms
@@ -407,6 +427,10 @@ def _criteria_met(discovery: Discovery) -> dict[str, bool]:
     `fully_specified` asks about wildcards directly rather than reading the
     validation warnings, because missing atoms raise a warning too: scored
     off the warning list, one lost leaving group would cost two criteria.
+
+    `stable_products` is unmet when `concerns` names any product, and says
+    nothing more than that a listed motif matched. It is decided from the
+    products alone, never the reactants.
     """
     checks = discovery.validation.checks
     return {
@@ -415,6 +439,7 @@ def _criteria_met(discovery: Discovery) -> dict[str, bool]:
         "fully_specified": all(
             "*" not in m.canonical_smiles
             for m in (*discovery.reactants, *discovery.products)),
+        "stable_products": not concerns,
         "curated_transformation": discovery.evidence == "literature",
         "confident_template": discovery.confidence >= CONFIDENT_AT,
     }
@@ -434,12 +459,16 @@ class Triaged:
     score: float
     met: list[str]
     unmet: list[str]
+    #: product SMILES -> the unstable motifs it carries. Empty when
+    #: `stable_products` is met; it is the reason when it is not.
+    concerns: dict[str, list[str]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "score": self.score,
             "met": list(self.met),
             "unmet": list(self.unmet),
+            "concerns": {s: list(n) for s, n in self.concerns.items()},
             "discovery": self.discovery.to_dict(),
         }
 
@@ -455,7 +484,7 @@ def triage(discoveries: Sequence[Discovery],
     already removed them; this matters only for the unfiltered view.
 
     `min_score` keeps only findings meeting at least that fraction of the
-    criteria -- `min_score=1.0` for the handful that meet all five. Order
+    criteria -- `min_score=1.0` for the handful that meet all six. Order
     is by score, then curated confidence, then the deduplication key, so a
     repeated run over the same findings gives the same order.
 
@@ -471,7 +500,8 @@ def triage(discoveries: Sequence[Discovery],
     for discovery in discoveries:
         if not discovery.validation.valid:
             continue
-        decided = _criteria_met(discovery)
+        concerns = _product_concerns(discovery)
+        decided = _criteria_met(discovery, concerns)
         met = [name for name, ok in decided.items() if ok]
         score = len(met) / len(TRIAGE_CRITERIA)
         if score < min_score:
@@ -481,6 +511,7 @@ def triage(discoveries: Sequence[Discovery],
             score=score,
             met=met,
             unmet=[name for name, ok in decided.items() if not ok],
+            concerns=concerns,
         ))
 
     ranked.sort(key=lambda t: (t.score, t.discovery.confidence,
@@ -507,6 +538,9 @@ TRIAGE_LIMITATIONS: tuple[str, ...] = (
     "this application of it.",
     "The criteria reject findings that break conservation laws. They "
     "cannot reject findings that obey them and are still wrong.",
+    "'stable_products' reads a short curated list of motifs. Meeting it "
+    "does not make a product stable, and a wrong template whose product "
+    "is stable passes.",
 )
 
 
@@ -588,6 +622,8 @@ def render_report(report: dict[str, Any]) -> str:
                          + ", ".join(f"{s} {n}" for s, n in sorted(known.items())))
         lines.append("       unmet: "
                      + (", ".join(finding["unmet"]) or "none"))
+        for smiles, names in sorted(finding["concerns"].items()):
+            lines.append(f"       concern: {smiles} {', '.join(names)}")
     if report["truncated"]:
         lines.append(f"  ... {report['ranked'] - len(report['findings'])} "
                      f"more ranked findings not listed.")

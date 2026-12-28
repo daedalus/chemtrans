@@ -38,6 +38,18 @@ IMINE_FORMATION = template("imine_formation")
 
 DEHYDRATION = template("alcohol_dehydration")
 
+# The right answer to acetic acid + methylamine, written here rather than
+# shipped: the imine template's wrong answer needs something to be compared
+# with.
+AMIDE_FORMATION = ReactionTemplate(
+    name="amide_formation",
+    reaction_smarts="[C:1](=[O:2])[OH:3].[NH2:4][C:5]"
+                    ">>[C:1](=[O:2])[N:4][C:5].[OH2:3]",
+    reaction_class="condensation",
+    evidence="literature", confidence=0.5)
+
+PARAFFIN_DEHYDROGENATION = template("paraffin_dehydrogenation")
+
 BAD_REDUCTION = template("reduction_without_a_reductant")
 
 ACETIC_ACID = "CC(=O)O"
@@ -460,26 +472,105 @@ def test_the_order_is_stable_across_runs():
 
 
 # ==========================================================================
+# The sense check
+# ==========================================================================
+
+def test_an_unstable_product_costs_one_criterion():
+    """`paraffin_dehydrogenation` is written for alkanes and matches ethanol,
+    giving vinyl alcohol. It balances and cites literature, so before the
+    sense check it scored 1.0. It is an enol, so it now scores 5/6."""
+    found = explore(ChemTransEngine([PARAFFIN_DEHYDROGENATION]), [ETHANOL],
+                    max_reactants=1)
+    (item,) = triage(found)
+    assert {m.canonical_smiles for m in item.discovery.products} == {
+        "C=CO", "[H][H]"}
+    assert item.unmet == ["stable_products"]
+    assert item.score == pytest.approx(5 / 6)
+    assert item.concerns == {"C=CO": ["enol"]}
+
+
+def test_a_finding_with_stable_products_has_no_concerns():
+    found = explore(library(), [ACETIC_ACID, ETHANOL], max_reactants=2)
+    ranked = triage(found)
+    assert any("stable_products" in t.met for t in ranked)
+    for item in ranked:
+        if "stable_products" in item.met:
+            assert item.concerns == {}
+
+
+def test_only_products_are_judged_not_reactants():
+    """The shelf is the caller's. An enol on the shelf is not a concern; an
+    enol the library makes is. This template turns the enol into the
+    aldehyde: the reactant is the unstable one, the product is fine, and the
+    finding meets every criterion that does not depend on literature."""
+    tautomerisation = ReactionTemplate(
+        name="keto_enol_tautomerisation",
+        reaction_smarts="[CH2:1]=[CH:2][OH:3]>>[CH3:1][CH:2]=[O:3]",
+        reaction_class="tautomerisation",
+        evidence="literature", confidence=0.5)
+    found = explore(ChemTransEngine([tautomerisation]), ["C=CO"],
+                    max_reactants=1)
+    (item,) = triage(found)
+    assert [m.canonical_smiles for m in item.discovery.reactants] == ["C=CO"]
+    assert [m.canonical_smiles for m in item.discovery.products] == ["CC=O"]
+    assert item.concerns == {}
+    assert "stable_products" in item.met
+
+
+def test_concerns_survive_serialisation_and_rendering():
+    found = explore(ChemTransEngine([PARAFFIN_DEHYDROGENATION]), [ETHANOL],
+                    max_reactants=1)
+    report = triage_report(found)
+    assert report["findings"][0]["concerns"] == {"C=CO": ["enol"]}
+    assert json.loads(json.dumps(report))["findings"][0]["concerns"]
+    assert "concern: C=CO enol" in render_report(report)
+
+
+def test_the_criterion_is_described_and_counted():
+    assert "stable_products" in TRIAGE_CRITERIA
+    found = explore(library(), [ACETIC_ACID, ETHANOL], max_reactants=2)
+    report = triage_report(found)
+    assert report["met_counts"]["stable_products"] == sum(
+        1 for t in triage(found) if "stable_products" in t.met)
+
+
+# ==========================================================================
 # What triage cannot do
 # ==========================================================================
 
-def test_the_wrong_reaction_scores_as_high_as_the_right_one():
-    """The boundary, and the reason the word "breakthrough" is not used
-    anywhere in this module. The imine template matches any C=O, including
-    a carboxylic acid's, so acetic acid and methylamine give both the imine
-    (wrong) and the amide (right). Both are novel, balanced, fully
-    specified, literature-backed and confident, so both score 1.0. Triage
-    orders reading; it does not know which one is chemistry."""
-    engine = ChemTransEngine([IMINE_FORMATION, ReactionTemplate(
-        name="amide_formation",
-        reaction_smarts="[C:1](=[O:2])[OH:3].[NH2:4][C:5]"
-                        ">>[C:1](=[O:2])[N:4][C:5].[OH2:3]",
-        reaction_class="condensation",
-        evidence="literature", confidence=0.5)])
-    ranked = {t.discovery.template_name: t.score
+def test_the_imine_from_an_acid_is_caught_by_its_imidic_acid():
+    """The imine template matches any C=O, including a carboxylic acid's, so
+    acetic acid and methylamine give the imine (wrong) and the amide (right).
+    The wrong one is an imidic acid, a motif that collapses to the amide, so
+    the sense check ranks it below the amide. Both once scored 1.0."""
+    engine = ChemTransEngine([IMINE_FORMATION, AMIDE_FORMATION])
+    ranked = {t.discovery.template_name: t
               for t in triage(explore(engine, [ACETIC_ACID, METHYLAMINE],
                                       max_reactants=2))}
-    assert ranked["imine_formation"] == ranked["amide_formation"] == 1.0
+    assert ranked["amide_formation"].score == 1.0
+    assert ranked["imine_formation"].unmet == ["stable_products"]
+    assert ranked["imine_formation"].concerns == {"CN=C(C)O": ["imidic_acid"]}
+
+
+def test_the_wrong_reaction_scores_as_high_as_the_right_one():
+    """The boundary, and the reason the word "breakthrough" is not used
+    anywhere in this module. This template moves the methyl group from the
+    amine onto the acid's oxygen, giving methyl acetate and ammonia. It
+    balances and every product is stable, so it meets every criterion --
+    as the amide does. Triage orders reading; it does not know which one is
+    chemistry, and the sense check only sees unstable products."""
+    engine = ChemTransEngine([AMIDE_FORMATION, ReactionTemplate(
+        name="methyl_transfer_to_acid",
+        reaction_smarts="[C:1](=[O:2])[OH:3].[NH2:4][CH3:5]"
+                        ">>[C:1](=[O:2])[O:3][CH3:5].[NH3:4]",
+        reaction_class="substitution",
+        evidence="literature", confidence=0.5)])
+    found = explore(engine, [ACETIC_ACID, METHYLAMINE], max_reactants=2)
+    ranked = {t.discovery.template_name: t.score for t in triage(found)}
+    assert ranked["methyl_transfer_to_acid"] == ranked["amide_formation"] == 1.0
+    wrong = next(d for d in found
+                 if d.template_name == "methyl_transfer_to_acid")
+    assert "COC(C)=O" in {m.canonical_smiles for m in wrong.products}
 
 
 # ==========================================================================

@@ -4,6 +4,17 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Sense check
+
+- **`chemtrans/sense.py`**: `unstable_motifs(molecule)` names the listed
+  motifs a molecule carries: `enol`, `gem_diol`, `imidic_acid`,
+  `carbon_radical`. `UNSTABLE_MOTIFS` is the table.
+- **`stable_products`** is a sixth triage criterion, so every score is now a
+  fraction of six. `Triaged` gains `concerns` (product SMILES -> motifs),
+  `to_dict()` carries it and the text report prints a `concern:` line.
+  Scores change: `imine_formation` on an acid and `paraffin_dehydrogenation`
+  on ethanol drop from 1.0 to 5/6. Ledger in `FINDINGS.md`.
+
 ### CAS numbers
 
 - **`chemtrans/cas.py`**: CAS numbers for the library's molecules, `None`

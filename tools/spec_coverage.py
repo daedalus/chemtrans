@@ -97,6 +97,14 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
         "formula. Nothing to model: the patterns are data and the matcher is "
         "RDKit's.",
     ),
+    "sense.py": (
+        None,
+        "Substructure matching against a curated motif list, plus one atom "
+        "property. Nothing to model: no state, and the matcher is RDKit's. "
+        "The property worth stating -- that no curated product is flagged "
+        "and every listed motif has a flagged example and a look-alike "
+        "that passes -- is checked by tests/test_sense.py.",
+    ),
     "inorganic.py": (
         None,
         "Table lookups and electron bookkeeping per atom. The VSEPR table is "

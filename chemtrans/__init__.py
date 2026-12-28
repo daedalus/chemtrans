@@ -122,6 +122,7 @@ from .resonance import (
     same_resonance_system,
     unify,
 )
+from .sense import UNSTABLE_MOTIFS, UnstableMotif, unstable_motifs
 from .supercritical import co2_saturation_pressure, co2_state
 from .thermo import (
     arrhenius_rate,
@@ -159,6 +160,7 @@ __all__ = [
     "TEMPLATE_LIMITATIONS",
     "TRIAGE_CRITERIA",
     "TRIAGE_LIMITATIONS",
+    "UNSTABLE_MOTIFS",
     "VSEPR_SHAPES",
     "AtomOxidation",
     "BondCharacter",
@@ -196,6 +198,7 @@ __all__ = [
     "TemplateFailure",
     "ThermodynamicsReport",
     "Triaged",
+    "UnstableMotif",
     "ValidationReport",
     "analyze_chelation",
     "analyze_cycle",
@@ -270,6 +273,7 @@ __all__ = [
     "turn_over",
     "turnover_number",
     "unify",
+    "unstable_motifs",
     "vsepr_shape",
 ]
 __version__ = "0.1.0"
