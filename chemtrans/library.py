@@ -5015,6 +5015,283 @@ SILVER_TARNISH = ReactionTemplate(
           "tarnish it. Ag2S is the graph Ag-S-Ag, not a lattice.",
 )
 
+LITHIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="lithium_water_hydrogen",
+    reaction_smarts="[Li+0;X0:1].[Li+0;X0:2].[OH2:3].[OH2:4]>>[Li+:1].[Li+:2]."
+                    "[OH1-:3].[OH1-:4].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Li + 2 H2O -> 2 LiOH + H2, the lithium counterpart of "
+          "`sodium_water_hydrogen`. Steadier than sodium: it does not "
+          "ignite the hydrogen. Net ionic, no lattice.",
+)
+
+LITHIUM_CHLORINATION = ReactionTemplate(
+    name="lithium_chlorination",
+    reaction_smarts="[Li+0;X0:1].[Li+0;X0:2].[Cl:3][Cl:4]>>[Li+:1].[Li+:2]."
+                    "[Cl-:3].[Cl-:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="2 Li + Cl2 -> 2 LiCl, as the ions. Direct synthesis, not how "
+          "lithium chloride is made; the heat and the flame are not "
+          "represented.",
+)
+
+SODIUM_CHLORINATION = ReactionTemplate(
+    name="sodium_chlorination",
+    reaction_smarts="[Na+0;X0:1].[Na+0;X0:2].[Cl:3][Cl:4]>>[Na+:1].[Na+:2]."
+                    "[Cl-:3].[Cl-:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="2 Na + Cl2 -> 2 NaCl, as the ions. Burns with a yellow flame; "
+          "the industrial source of both elements is the electrolysis of "
+          "brine, which `brine_electrolysis` writes. Heat and flame are "
+          "not represented.",
+)
+
+MAGNESIUM_COMBUSTION = ReactionTemplate(
+    name="magnesium_combustion",
+    reaction_smarts="[Mg+0;X0:1].[Mg+0;X0:2].[O:3]=[O:4]>>[O:3]=[Mg:1].[O:4]=[Mg:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.8,
+    notes="2 Mg + O2 -> 2 MgO, with MgO as the graph O=Mg, not a "
+          "lattice. Magnesium burning in air also takes up nitrogen to "
+          "give Mg3N2, which is not written, and the bright white light "
+          "is not represented.",
+)
+
+MAGNESIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="magnesium_acid_displacement",
+    reaction_smarts="[Mg+0;X0:1].[H+:2].[H+:3]>>[Mg+2:1].[H+0:2][H+0:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"cell_potential_V": "+2.37"},
+    notes="Mg + 2 H+ -> Mg2+ + H2, the magnesium counterpart of "
+          "`iron_acid_displacement` and `metal_acid_displacement`. Net "
+          "ionic, no counter-ion; the activity series that lets "
+          "magnesium do this is not represented.",
+)
+
+CALCIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="calcium_water_hydrogen",
+    reaction_smarts="[Ca+0;X0:1].[OH2:2].[OH2:3]>>[Ca+2:1].[OH1-:2].[OH1-:3].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="Ca + 2 H2O -> Ca(OH)2 + H2, written as the ions. Calcium "
+          "hydroxide is sparingly soluble and precipitates, which is not "
+          "represented; `lime_slaking` is the oxide's route to the same "
+          "hydroxide.",
+)
+
+CALCIUM_COMBUSTION = ReactionTemplate(
+    name="calcium_combustion",
+    reaction_smarts="[Ca+0;X0:1].[Ca+0;X0:2].[O:3]=[O:4]>>[O:3]=[Ca:1].[O:4]=[Ca:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Ca + O2 -> 2 CaO, with CaO as the graph O=Ca that "
+          "`slag_formation` uses. Calcium in air also forms the nitride, "
+          "which is not written.",
+)
+
+ALUMINIUM_OXIDATION = ReactionTemplate(
+    name="aluminium_oxidation",
+    reaction_smarts="[Al+0;X0:1].[Al+0;X0:2].[Al+0;X0:3].[Al+0;X0:4]."
+                    "[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]>>"
+                    "[O:5]=[Al:1][O:6][Al:2]=[O:7]."
+                    "[O:8]=[Al:3][O:9][Al:4]=[O:10]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 Al + 3 O2 -> 2 Al2O3, with Al2O3 as the graph `thermite` "
+          "uses. Bulk aluminium does not burn: the oxide film it forms "
+          "stops further reaction, and that passivation is not "
+          "represented. Powder does burn.",
+)
+
+ALUMINIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="aluminium_acid_displacement",
+    reaction_smarts="[Al+0;X0:1].[Al+0;X0:2].[H+:3].[H+:4].[H+:5].[H+:6]."
+                    "[H+:7].[H+:8]>>[Al+3:1].[Al+3:2].[H+0:3][H+0:4]."
+                    "[H+0:5][H+0:6].[H+0:7][H+0:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Al + 6 H+ -> 2 Al3+ + 3 H2. Net ionic. The oxide film "
+          "delays the reaction with some acids and the template cannot "
+          "say which; `aluminium_caustic_hydrolysis` is the reaction "
+          "with base.",
+)
+
+ZINC_OXIDATION = ReactionTemplate(
+    name="zinc_oxidation",
+    reaction_smarts="[Zn+0;X0:1].[Zn+0;X0:2].[O:3]=[O:4]>>[O:3]=[Zn:1].[O:4]=[Zn:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Zn + O2 -> 2 ZnO, with ZnO as the graph O=Zn, not a "
+          "lattice. Zinc burns with a bluish-white flame above its "
+          "boiling point; the flame and the heat are not represented.",
+)
+
+SILICON_OXIDATION = ReactionTemplate(
+    name="silicon_oxidation",
+    reaction_smarts="[Si+0;X0:1].[O:2]=[O:3]>>[O:2]=[Si:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="Si + O2 -> SiO2, with silica as the molecule O=Si=O, which it "
+          "is not: it is a network solid with four-coordinate silicon, "
+          "and a graph cannot hold that. The oxide layer on a wafer is "
+          "this reaction at a surface.",
+)
+
+IRON_SULFIDE_FORMATION = ReactionTemplate(
+    name="iron_sulfide_formation",
+    reaction_smarts="[Fe+0;X0:1].[S+0;X0:2]>>[Fe:1]=[S:2]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.7,
+    notes="Fe + S -> FeS, written Fe=S. Sulfur is the atom, not the S8 "
+          "ring, and iron sulfide is a non-stoichiometric lattice. The "
+          "reaction needs heating to start and then sustains itself; "
+          "neither is represented.",
+)
+
+HYDROGEN_SULFIDE_FORMATION = ReactionTemplate(
+    name="hydrogen_sulfide_formation",
+    reaction_smarts="[H:1][H:2].[S+0;X0:3]>>[H:1][S:3][H:2]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.6,
+    notes="H2 + S -> H2S, with sulfur as the atom. A reversible "
+          "equilibrium at the temperatures where it runs, and it lies "
+          "towards H2S only in part; the equilibrium is not represented.",
+)
+
+CHLORINE_DISPLACES_BROMIDE = ReactionTemplate(
+    name="chlorine_displaces_bromide",
+    reaction_smarts="[Cl:1][Cl:2].[Br-:3].[Br-:4]>>[Cl-:1].[Cl-:2].[Br+0:3][Br+0:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="Cl2 + 2 Br- -> 2 Cl- + Br2. The direction is the halogens' "
+          "reactivity series, which is not represented: bromine does not "
+          "displace chloride, and the template is silent on that only "
+          "because no reverse is written. Excess chlorine oxidises "
+          "bromine further, which is not written.",
+)
+
+CHLORINE_DISPLACES_IODIDE = ReactionTemplate(
+    name="chlorine_displaces_iodide",
+    reaction_smarts="[Cl:1][Cl:2].[I-:3].[I-:4]>>[Cl-:1].[Cl-:2].[I+0:3][I+0:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="Cl2 + 2 I- -> 2 Cl- + I2. As for bromide, the direction is "
+          "the reactivity series. Excess chlorine takes iodine on to "
+          "iodate, which is not written.",
+)
+
+BROMINE_DISPLACES_IODIDE = ReactionTemplate(
+    name="bromine_displaces_iodide",
+    reaction_smarts="[Br:1][Br:2].[I-:3].[I-:4]>>[Br-:1].[Br-:2].[I+0:3][I+0:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="Br2 + 2 I- -> 2 Br- + I2. The direction is the reactivity "
+          "series, not represented.",
+)
+
+HYDROGEN_BROMINE_COMBUSTION = ReactionTemplate(
+    name="hydrogen_bromine_combustion",
+    reaction_smarts="[H:1][H:2].[Br:3][Br:4]>>[H:1][Br:3].[H:2][Br:4]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.7,
+    notes="H2 + Br2 -> 2 HBr. A radical chain like the chlorine reaction "
+          "but far slower and not explosive: it needs heat or a "
+          "catalyst. Neither is represented. HBr is the molecule, not "
+          "the ions it gives in water.",
+)
+
+# --- uranium: the conversion chemistry, oxide to fluorides to hydrolysis ---
+#
+# Four graph edits, from the metal to uranyl fluoride. A family, not part of
+# `elements`: a different part of the periodic table with its own hazards,
+# and a reader who wants it should be able to ask for it by name.
+#
+# What is NOT here, on purpose: reduction of the fluoride or oxide to the
+# metal, the hydride route, and anything nuclear. The first two are not basic
+# chemistry of the element. The third cannot be written at all: fission,
+# decay and enrichment change nuclei and isotope ratios, not bonds, and a
+# reaction SMARTS edits bonds. Nothing in this family sees an isotope, so
+# nothing in it is separation, and a template that fires here says nothing
+# about enrichment or about a reactor.
+
+URANIUM_OXIDATION = ReactionTemplate(
+    name="uranium_oxidation",
+    reaction_smarts="[U+0;X0:1].[O:2]=[O:3]>>[O:2]=[U:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"hazard": "finely divided uranium is pyrophoric and toxic"},
+    notes="U + O2 -> UO2, with UO2 as the graph O=U=O. Uranium in air "
+          "mostly gives U3O8, which is not written, and the graph says "
+          "nothing about a lattice or a stoichiometry range. Nothing "
+          "here is nuclear: the template does not see isotopes.",
+)
+
+URANIUM_DIOXIDE_HYDROFLUORINATION = ReactionTemplate(
+    name="uranium_dioxide_hydrofluorination",
+    reaction_smarts="[O:1]=[U:2]=[O:3].[FH1:4].[FH1:5].[FH1:6].[FH1:7]>>"
+                    "[F:4][U:2]([F:5])([F:6])[F:7].[OH2:1].[OH2:3]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"hazard": "hydrogen fluoride is acutely toxic"},
+    notes="UO2 + 4 HF -> UF4 + 2 H2O, the step that makes the "
+          "tetrafluoride. HF is the neutral molecule. Hydrogen fluoride "
+          "is acutely toxic and corrosive, and nothing here represents "
+          "that; neither the conditions nor the lattice are written.",
+)
+
+URANIUM_TETRAFLUORIDE_FLUORINATION = ReactionTemplate(
+    name="uranium_tetrafluoride_fluorination",
+    reaction_smarts="[F:1][U:2]([F:3])([F:4])[F:5].[F:6][F:7]>>"
+                    "[F:1][U:2]([F:3])([F:4])([F:5])([F:6])[F:7]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"hazard": "fluorine and uranium hexafluoride are corrosive and toxic"},
+    notes="UF4 + F2 -> UF6. The hexafluoride is the volatile compound; "
+          "the template is a graph edit and says nothing of its "
+          "volatility, its corrosiveness or the fluorine it needs. "
+          "Isotopes are not seen, so nothing here is separation.",
+)
+
+URANIUM_HEXAFLUORIDE_HYDROLYSIS = ReactionTemplate(
+    name="uranium_hexafluoride_hydrolysis",
+    reaction_smarts="[F:1][U:2]([F:3])([F:4])([F:5])([F:6])[F:7].[OH2:8]."
+                    "[OH2:9]>>[O:8]=[U:2](=[O:9])([F:1])[F:3].[FH1:4].[FH1:5]."
+                    "[FH1:6].[FH1:7]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"hazard": "releases hydrogen fluoride"},
+    notes="UF6 + 2 H2O -> UO2F2 + 4 HF. Uranyl fluoride as the graph "
+          "O=U(=O)(F)F, the ion pair and the hydration are not written. "
+          "Which two fluorines stay is arbitrary; they are equivalent. "
+          "The hydrogen fluoride released is the hazard and is not "
+          "represented.",
+)
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -5235,6 +5512,29 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         COPPER_CHLORINATION,
         COPPER_NITRIC_ACID_DISSOLUTION,
         SILVER_TARNISH,
+        LITHIUM_WATER_HYDROGEN,
+        LITHIUM_CHLORINATION,
+        SODIUM_CHLORINATION,
+        MAGNESIUM_COMBUSTION,
+        MAGNESIUM_ACID_DISPLACEMENT,
+        CALCIUM_WATER_HYDROGEN,
+        CALCIUM_COMBUSTION,
+        ALUMINIUM_OXIDATION,
+        ALUMINIUM_ACID_DISPLACEMENT,
+        ZINC_OXIDATION,
+        SILICON_OXIDATION,
+        IRON_SULFIDE_FORMATION,
+        HYDROGEN_SULFIDE_FORMATION,
+        CHLORINE_DISPLACES_BROMIDE,
+        CHLORINE_DISPLACES_IODIDE,
+        BROMINE_DISPLACES_IODIDE,
+        HYDROGEN_BROMINE_COMBUSTION,
+    ),
+    "uranium": (
+        URANIUM_OXIDATION,
+        URANIUM_DIOXIDE_HYDROFLUORINATION,
+        URANIUM_TETRAFLUORIDE_FLUORINATION,
+        URANIUM_HEXAFLUORIDE_HYDROLYSIS,
     ),
     "strong_acid_base": (
         HYDROHALIC_ACID_IONIZATION,

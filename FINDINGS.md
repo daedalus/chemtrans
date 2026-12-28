@@ -26,9 +26,9 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 287 | 2026-12-28, `elements` |
+| Templates shipped | 308 | 2026-12-28, `more-elements` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
-| Families (`library.groups()`) | 35 | 2026-12-28, `elements` |
+| Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
 | `DECOYS` | 29 — 19 validation, 4 sanitization, 5 scope, 1 connectivity | 2026-12-27, `no2-reduction` |
@@ -46,12 +46,42 @@ Compare a run against these, and update them when they move.
 | Organic set + `acid_base` over `CC(=O)O CN N [OH-] [H+] Oc1ccccc1 OC([O-])=O` | 18 findings, 11 templates (21 before the carboxyl fix) | 2026-12-26, `acid-base` |
 | All templates over the ammonia shelf | 19 findings, 16 templates, 0 collisions | 2026-12-27, `shelves` |
 | All templates over the acid/base shelf | 21 findings, 14 templates, 0 collisions | 2026-12-27, `shelves` |
-| All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 14 findings, 9 templates, 2 collisions, one pair | 2026-12-27, `shelves` |
-| All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 7 findings, 7 templates, 1 collision | 2026-12-28, `elements` |
+| All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 15 findings, 10 templates, 2 collisions, one pair | 2026-12-28, `more-elements` |
+| All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 8 findings, 8 templates, 1 collision | 2026-12-28, `more-elements` |
 | `strong_acid_base` over its own shelf | 10 findings, 8 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — uranium and the other basic elements
+
+`find_gaps` over 23 basic reactions of uranium, Li, Na, Mg, Ca, Al, Zn, Si,
+S and the halogens: **all 23 unreachable** by the 287 templates. Added 21:
+17 into `elements` (now 28) and a four-template `uranium` family. After:
+all 21 reached; the two uranium reactions I chose not to write are not.
+
+- **Uranium stops at the conversion chemistry** (metal -> UO2 -> UF4 -> UF6 ->
+  UO2F2). The reduction to the metal (UF4 + 2 Mg) and the hydride route were
+  prototyped, validated and **not shipped**: not basic chemistry of the
+  element. Nothing nuclear can be written (a SMARTS edits bonds), and
+  `test_isotopes_are_invisible_to_every_template` pins that a labelled
+  `[235U]` fires exactly as `[U]`, so a hit is not evidence of enrichment or a
+  reactor. No operating temperatures or pressures are recorded on any uranium
+  template. **Recorded.**
+- **The sibling gaps the last entry left open are closed** for chlorine:
+  `lithium_chlorination`, `sodium_chlorination`, plus `lithium_water_hydrogen`.
+  Rubidium, caesium and the rest of group 1 remain **open**.
+- **Halogen displacement has a direction nothing in the graph holds.**
+  Chlorine takes bromide and iodide; bromine takes iodide. The reverse
+  returns nothing only because no template is written that way. Pinned.
+- **Silicon dioxide is written as the molecule `O=Si=O`**, which it is not (a
+  network solid). A graph cannot hold that; in the notes. **Open**, and the
+  same for CaO, MgO and ZnO as `O=M`.
+- **Two pinned shelves moved by one finding each, both under all templates.**
+  `redox` 7 -> 8 (`zinc_oxidation`, Zn + Zn + O2) and `unsaturated` 14 -> 15
+  (`hydrogen_bromine_combustion`, H2 + Br2). Collisions did not move (1 and
+  2) and none involves a new template. The other thirteen pinned runs pass
+  unchanged. `tests/test_shelves.py` baselines updated.
 
 ### 2026-12-28 — the elements: P, K, H, N, O, C, Fe, Cu, Au, Ag
 

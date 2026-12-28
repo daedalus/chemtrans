@@ -884,12 +884,15 @@ with three O-, so those templates are written for that form. Like `acid_base`,
 a family and not part of the organic set, for the reason the bare ions give.
 `tests/test_strong_acid_base.py`.
 
-`elements` holds eleven reactions of the bare elements with the usual
-partners: hydrogen with chlorine; phosphorus with oxygen (P4 to P4O10) and
-the oxide with water (to phosphoric acid); potassium with water and with
-chlorine; iron with oxygen and with acid; copper with oxygen, chlorine and
-nitric acid; silver tarnishing in air with sulfide. Nitrogen, carbon, oxygen
-and gold are absent because `birkeland_eyde`, `haber_process`, `syngas`,
+`elements` holds 28 reactions of the bare elements with the usual
+partners: hydrogen with chlorine and with bromine; phosphorus with oxygen (P4
+to P4O10) and the oxide with water (to phosphoric acid); lithium, sodium,
+magnesium and calcium with water, oxygen, chlorine or acid; potassium with
+water and with chlorine; aluminium with oxygen and with acid; iron with
+oxygen, acid and sulfur; zinc, copper and silicon with oxygen; copper with
+chlorine and nitric acid; silver tarnishing in air with sulfide; hydrogen with
+sulfur; and chlorine and bromine displacing the heavier halides. Nitrogen,
+carbon, oxygen and gold are absent because `birkeland_eyde`, `haber_process`, `syngas`,
 `hydrogen`, `ozone` and `precious_metals` already hold their basic reactions.
 Each is a net equation with its stoichiometry written out, so most take five
 to seven reactants. Whether a metal reacts is the activity series, which no
@@ -898,6 +901,15 @@ SMARTS says Fe, and `iron_oxidation` fires without the water rust needs.
 RDKit reads P4 as an aromatic cage, so the phosphorus template matches by
 atomic number. A family and not part of the organic set: every one takes a
 bare atom or ion. `tests/test_elements.py`.
+
+`uranium` holds the conversion chemistry of the element, four templates: the
+metal to the dioxide, the dioxide with hydrogen fluoride to the tetrafluoride,
+the tetrafluoride with fluorine to the hexafluoride, and the hexafluoride's
+hydrolysis to uranyl fluoride. Reduction to the metal and the hydride route
+are deliberately not written, and nothing is nuclear: a reaction SMARTS edits
+bonds, so fission, decay and enrichment cannot be expressed, and the templates
+treat an isotope-labelled atom like any other (pinned in the tests), so a hit
+says nothing about separation or a reactor. `tests/test_uranium.py`.
 
 ## Reaction discovery
 

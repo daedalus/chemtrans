@@ -59,8 +59,8 @@ BASELINES = [
     ("strong_acid_base", ["organic", "strong_acid_base"], 10, 8, 0),
     ("strong_acid_base", ["strong_acid_base"], 10, 8, 0),
     ("strong_acid_base", ["all"], 13, 11, 0),
-    ("unsaturated", ["all"], 14, 9, 2),
-    ("redox", ["all"], 7, 7, 1),
+    ("unsaturated", ["all"], 15, 10, 2),
+    ("redox", ["all"], 8, 8, 1),
 ]
 
 # The template pairs behind the collisions above.

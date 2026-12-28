@@ -1,8 +1,10 @@
-"""The elements' own reactions: `library.group("elements")`, eleven templates.
+"""The elements' own reactions: `library.group("elements")`, 28 templates.
 
 Hydrogen with chlorine; phosphorus with oxygen and then water; potassium with
 water and chlorine; iron with oxygen and acid; copper with oxygen, chlorine
-and nitric acid; silver with sulfide and air. N, C, O and Au are not here:
+and nitric acid; silver with sulfide and air; then lithium, sodium, magnesium, calcium,
+aluminium, zinc, silicon and sulfur with their usual partners, and the
+halogens displacing one another. N, C, O and Au are not here:
 `birkeland_eyde`, `haber_process`, `syngas`, `hydrogen`, `ozone` and
 `precious_metals` already hold their basic reactions, and `find_gaps` over
 this family's equations plus those controls is what said so.
@@ -56,6 +58,32 @@ CASES = [
      ["Cu+2", "NO2", "NO2", "H2O", "H2O"]),
     ("silver_tarnish", ["[Ag]"] * 4 + ["S", "S", O2],
      ["Ag2S", "Ag2S", "H2O", "H2O"]),
+    ("lithium_water_hydrogen", ["[Li]", "[Li]", WATER, WATER],
+     ["H2", "Li+", "Li+", "HO-", "HO-"]),
+    ("lithium_chlorination", ["[Li]", "[Li]", CL2],
+     ["Li+", "Li+", "Cl-", "Cl-"]),
+    ("sodium_chlorination", ["[Na]", "[Na]", CL2],
+     ["Na+", "Na+", "Cl-", "Cl-"]),
+    ("magnesium_combustion", ["[Mg]", "[Mg]", O2], ["MgO", "MgO"]),
+    ("magnesium_acid_displacement", ["[Mg]", PROTON, PROTON],
+     ["Mg+2", "H2"]),
+    ("calcium_water_hydrogen", ["[Ca]", WATER, WATER],
+     ["Ca+2", "H2", "HO-", "HO-"]),
+    ("calcium_combustion", ["[Ca]", "[Ca]", O2], ["CaO", "CaO"]),
+    ("aluminium_oxidation", ["[Al]"] * 4 + [O2] * 3, ["Al2O3", "Al2O3"]),
+    ("aluminium_acid_displacement", ["[Al]"] * 2 + [PROTON] * 6,
+     ["Al+3", "Al+3", "H2", "H2", "H2"]),
+    ("zinc_oxidation", ["[Zn]", "[Zn]", O2], ["OZn", "OZn"]),
+    ("silicon_oxidation", ["[Si]", O2], ["O2Si"]),
+    ("iron_sulfide_formation", ["[Fe]", "[S]"], ["FeS"]),
+    ("hydrogen_sulfide_formation", [H2, "[S]"], ["H2S"]),
+    ("chlorine_displaces_bromide", [CL2, "[Br-]", "[Br-]"],
+     ["Br2", "Cl-", "Cl-"]),
+    ("chlorine_displaces_iodide", [CL2, "[I-]", "[I-]"],
+     ["I2", "Cl-", "Cl-"]),
+    ("bromine_displaces_iodide", ["BrBr", "[I-]", "[I-]"],
+     ["I2", "Br-", "Br-"]),
+    ("hydrogen_bromine_combustion", [H2, "BrBr"], ["HBr", "HBr"]),
 ]
 
 
@@ -65,8 +93,8 @@ def _predict(name, reactants):
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 11
-    assert len(ChemTransEngine(templates).templates) == 11
+    assert len(templates) == 28
+    assert len(ChemTransEngine(templates).templates) == 28
     assert {t.name for t in templates} == {c[0] for c in CASES}
 
 
@@ -94,6 +122,12 @@ def test_each_step_fires_and_validates(name, reactants, formulas):
                      id="copper_nitric_acid"),
         pytest.param(["[Ag]"] * 4 + ["S"] * 2 + [O2],
                      ["[Ag][S][Ag]"] * 2 + [WATER] * 2, id="silver_tarnish"),
+        pytest.param(["[Al]"] * 2 + [PROTON] * 6,
+                     ["[Al+3]"] * 2 + [H2] * 3, id="aluminium_acid"),
+        pytest.param(["[Al]"] * 4 + [O2] * 3, ["O=[Al]O[Al]=O"] * 2,
+                     id="aluminium_oxidation"),
+        pytest.param([CL2, "[I-]", "[I-]"], ["[Cl-]"] * 2 + ["II"],
+                     id="chlorine_displaces_iodide"),
     ],
 )
 def test_atoms_balance(lhs, rhs):
@@ -138,6 +172,12 @@ def test_phosphorus_burns_and_the_oxide_takes_up_water_end_to_end():
                      ["[Au]", "[Au]", O2], id="gold_does_not_burn"),
         pytest.param("silver_tarnish", ["[Ag]"] * 4 + ["S", "S", O2],
                      ["[Ag]"] * 4 + ["O", "O", O2], id="water_is_not_sulfide"),
+        pytest.param("sodium_chlorination", ["[Na]", "[Na]", CL2],
+                     ["[K]", "[K]", CL2], id="potassium_is_not_sodium"),
+        pytest.param("magnesium_combustion", ["[Mg]", "[Mg]", O2],
+                     ["[Ca]", "[Ca]", O2], id="calcium_is_not_magnesium"),
+        pytest.param("chlorine_displaces_iodide", [CL2, "[I-]", "[I-]"],
+                     ["II", "[Cl-]", "[Cl-]"], id="iodine_does_not_displace_chloride"),
     ],
 )
 def test_a_template_refuses_the_element_it_was_not_written_for(
@@ -157,3 +197,15 @@ def test_a_firing_template_is_not_a_reaction_that_goes():
     assert WATER not in reactants
     assert _predict("iron_oxidation", reactants)[0].validation.valid
     assert "water" in template("iron_oxidation").notes
+
+
+def test_a_halogen_displacement_has_a_direction_the_graph_does_not_hold():
+    """Chlorine takes bromide and iodide, bromine takes iodide, and the
+    reverse does not happen. The templates are written one way, and the
+    reverse returns nothing only because no template is written the other
+    way; the reactivity series that decides it is nowhere in the SMARTS."""
+    assert _predict("chlorine_displaces_bromide", [CL2, "[Br-]", "[Br-]"])
+    assert _predict("bromine_displaces_iodide", ["BrBr", "[I-]", "[I-]"])
+    for name in ("chlorine_displaces_bromide", "bromine_displaces_iodide",
+                 "chlorine_displaces_iodide"):
+        assert _predict(name, ["BrBr", "[Cl-]", "[Cl-]"]) == []

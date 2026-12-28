@@ -4,6 +4,15 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### More elements
+
+- **`elements` grows to 28**: lithium, sodium, magnesium, calcium, aluminium,
+  zinc, silicon and sulfur with their usual partners, hydrogen with bromine,
+  and the halogens displacing one another. **New `uranium` family**, four
+  templates (oxide, tetrafluoride, hexafluoride, hydrolysis). Reduction to
+  the metal and anything nuclear are not written. Library 308 templates, 36
+  families. `find_gaps` found all 23 candidate reactions unreachable first.
+
 ### Elements
 
 - **`elements` family**, eleven templates: hydrogen + chlorine; P4 combustion
