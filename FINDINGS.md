@@ -26,11 +26,11 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 369 | 2026-12-28, `more-elements-7` |
+| Templates shipped | 372 | 2026-12-28, `more-elements-8` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 114 | 2026-12-28, `more-elements-7` |
+| `KNOWN_REACTIONS` | 117 | 2026-12-28, `more-elements-8` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
@@ -52,6 +52,22 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — basic elements, seventh batch
+
+`elements` grows from 86 to 89 templates over the last missing
+naturally occurring non-noble-gas elements:
+
+- **At, Ac, Pa**: `hydrogen_astatide_formation` (At- + H+ -> HAt),
+  `actinium_acid_displacement` (2 Ac + 6 H+ -> 2 Ac3+ + 3 H2) and
+  `protactinium_chlorination` (2 Pa + 5 Cl2 -> 2 PaCl5). Confirmed against
+  RDKit and valid on atom and charge balance, with refusal controls.
+- **Catalogue and reference tables regenerated**: `KNOWN_REACTIONS` 114 -> 117;
+  PubChem and CAS tables 217 -> 223 molecules. No registered shelf baseline
+  moved.
+- Every naturally occurring element now has a template except the noble gases
+  Ne, Ar, Kr and Rn: Ne and Ar have no stable compounds, and RDKit refuses a
+  bond to Kr and Rn.
 
 ### 2026-12-28 — basic elements, sixth batch
 

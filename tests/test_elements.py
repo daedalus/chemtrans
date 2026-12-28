@@ -1,4 +1,4 @@
-"""The elements' own reactions: `library.group("elements")`, 86 templates.
+"""The elements' own reactions: `library.group("elements")`, 89 templates.
 
 Hydrogen with chlorine; phosphorus with oxygen and then water; potassium with
 water and chlorine; iron with oxygen and acid; copper with oxygen, chlorine
@@ -18,7 +18,8 @@ tantalum pentachlorides, rhenium(VII) oxide, and palladium and platinum
 oxides. A fifth batch adds the trivalent lanthanides as one oxidation
 template, plus cerium dioxide and thorium dioxide. A sixth batch adds
 praseodymium, terbium and promethium with acid, technetium(VII) oxide,
-polonium dioxide, and radium and francium with water. N, C, O and Au
+polonium dioxide, radium and francium with water, and astatine, actinium and
+protactinium. N, C, O and Au
 are not here: `birkeland_eyde`, `haber_process`, `syngas`, `hydrogen`,
 `ozone` and `precious_metals` already hold their basic reactions, and
 `find_gaps` over this family's equations plus those controls is what said so.
@@ -190,6 +191,11 @@ CASES = [
     ("francium_water_hydrogen",
      ["[Fr]", "[Fr]", WATER, WATER],
      ["H2", "Fr+", "Fr+", "HO-", "HO-"]),
+    ("hydrogen_astatide_formation", ["[At-]", PROTON], ["HAt"]),
+    ("actinium_acid_displacement", ["[Ac]", "[Ac]"] + [PROTON] * 6,
+     ["H2", "H2", "H2", "Ac+3", "Ac+3"]),
+    ("protactinium_chlorination",
+     ["[Pa]", "[Pa]"] + ["ClCl"] * 5, ["Cl5Pa", "Cl5Pa"]),
 ]
 
 #: Lanthanides in the shared `lanthanide_oxidation` template; each gives its
@@ -205,8 +211,8 @@ def _predict(name, reactants):
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 86
-    assert len(ChemTransEngine(templates).templates) == 86
+    assert len(templates) == 89
+    assert len(ChemTransEngine(templates).templates) == 89
     assert {t.name for t in templates} == {c[0] for c in CASES}
 
 
@@ -320,6 +326,11 @@ def test_each_step_fires_and_validates(name, reactants, formulas):
         pytest.param(["[Fr]", "[Fr]", WATER, WATER],
                      ["[Fr+]", "[Fr+]", "[OH-]", "[OH-]", H2],
                      id="francium_water"),
+        pytest.param(["[At-]", PROTON], ["[H][At]"],
+                     id="hydrogen_astatide"),
+        pytest.param(["[Pa]", "[Pa]"] + ["ClCl"] * 5,
+                     ["[Cl][Pa]([Cl])([Cl])([Cl])[Cl]"] * 2,
+                     id="protactinium_chlorination"),
     ],
 )
 def test_atoms_balance(lhs, rhs):
@@ -434,6 +445,13 @@ def test_phosphorus_burns_and_the_oxide_takes_up_water_end_to_end():
                      id="caesium_is_not_francium"),
         pytest.param("polonium_oxidation", ["[Po]", O2],
                      ["[Te]", O2], id="tellurium_is_not_polonium"),
+        pytest.param("hydrogen_astatide_formation",
+                     ["[At-]", PROTON],
+                     ["[I-]", PROTON], id="iodide_is_not_astatide"),
+        pytest.param("protactinium_chlorination",
+                     ["[Pa]", "[Pa]"] + ["ClCl"] * 5,
+                     ["[Th]", "[Th]"] + ["ClCl"] * 5,
+                     id="thorium_is_not_protactinium"),
     ],
 )
 def test_a_template_refuses_the_element_it_was_not_written_for(

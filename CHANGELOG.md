@@ -4,6 +4,15 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Basic elements, seventh batch
+
+- **`elements` grows from 86 to 89** with astatine, actinium and
+  protactinium. New templates: `hydrogen_astatide_formation`,
+  `actinium_acid_displacement`, `protactinium_chlorination`. Library 372
+  templates, 36 families. All three are in `KNOWN_REACTIONS` (now 117
+  entries); the PubChem and CAS tables now cover 223 molecules.
+  `tests/test_elements.py`.
+
 ### Basic elements, sixth batch
 
 - **`elements` grows from 79 to 86** with praseodymium, terbium, promethium,

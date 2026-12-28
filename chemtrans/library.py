@@ -1163,6 +1163,21 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("[Fr]", "[Fr]", "O", "O"),
                   ("[Fr+]", "[Fr+]", "[OH-]", "[OH-]", "[H][H]"),
                   "francium + water -> francium hydroxide + hydrogen"),
+    KnownReaction("hydrogen_astatide_formation",
+                  ("[At-]", "[H+]"),
+                  ("[AtH]",),
+                  "astatide + proton -> hydrogen astatide"),
+    KnownReaction("actinium_acid_displacement",
+                  ("[Ac]", "[Ac]", "[H+]", "[H+]", "[H+]", "[H+]",
+                   "[H+]", "[H+]"),
+                  ("[Ac+3]", "[Ac+3]", "[H][H]", "[H][H]", "[H][H]"),
+                  "actinium + acid -> actinium(III) + hydrogen"),
+    KnownReaction("protactinium_chlorination",
+                  ("[Pa]", "[Pa]", "ClCl", "ClCl", "ClCl", "ClCl",
+                   "ClCl"),
+                  ("[Cl][Pa]([Cl])([Cl])([Cl])[Cl]",
+                   "[Cl][Pa]([Cl])([Cl])([Cl])[Cl]"),
+                  "protactinium + chlorine -> protactinium pentachloride"),
 )
 
 
@@ -5128,12 +5143,12 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 # Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb and Hg, then Rb, Cs, Sr, Ga, In, Ge,
 # Se, Te, Sb, Bi, Zr, Cd, Mo and W, then As, V, Hf, Y, Sc, Tl, Xe, Ru, Rh, Ir
 # and Os, then Nb, Ta, Re, Pd and Pt, then the trivalent lanthanides, cerium
-# and thorium, then Pr, Tb, Pm, Tc, Po, Ra and Fr, with Cl2, O2, water and
-# acid. N, C, O, Au and U are not here because they were already covered:
-# `birkeland_eyde` and `haber_process` (N2), `syngas` (carbon burning),
-# `hydrogen` (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold
-# with Cl2, aqua regia, cyanide) and the `uranium` family (uranium). A second
-# copy would be two templates for one reaction.
+# and thorium, then Pr, Tb, Pm, Tc, Po, Ra and Fr, then At, Ac and Pa, with
+# Cl2, O2, water and acid. N, C, O, Au and U are not here because they were
+# already covered: `birkeland_eyde` and `haber_process` (N2), `syngas`
+# (carbon burning), `hydrogen` (`hydrogen_oxidation`), `ozone` (O3),
+# `precious_metals` (gold with Cl2, aqua regia, cyanide) and the `uranium`
+# family (uranium). A second copy would be two templates for one reaction.
 #
 # A family, not `_STANDARD`: every one takes a bare atom or ion, and the
 # organic set should not sweep metals over organic substrates. Written the
@@ -6270,6 +6285,48 @@ FRANCIUM_WATER_HYDROGEN = ReactionTemplate(
           "elements; its radiation and decay are not represented.",
 )
 
+HYDROGEN_ASTATIDE_FORMATION = ReactionTemplate(
+    name="hydrogen_astatide_formation",
+    reaction_smarts="[At-:1].[H+:2]>>[H+0:1][At+0:2]",
+    reaction_class="acid_base",
+    evidence="literature",
+    confidence=0.4,
+    conditions={"hazard": "astatine is intensely radioactive"},
+    notes="At- + H+ -> HAt, net ionic. Astatine is the heaviest halogen and "
+          "has no stable isotope; only tracer chemistry is known, so this "
+          "is the protonation of the astatide ion and not a preparation. "
+          "Its radiation and decay are not represented.",
+)
+
+ACTINIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="actinium_acid_displacement",
+    reaction_smarts="[Ac+0;X0:1].[Ac+0;X0:2].[H+:3].[H+:4].[H+:5].[H+:6]."
+                    "[H+:7].[H+:8]>>[Ac+3:1].[Ac+3:2].[H+0:3][H+0:4]."
+                    "[H+0:5][H+0:6].[H+0:7][H+0:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"hazard": "actinium is highly radioactive"},
+    notes="2 Ac + 6 H+ -> 2 Ac3+ + 3 H2, by analogy with the lanthanides. "
+          "Actinium is a radioactive actinide; its radiation and decay are "
+          "not represented. Net ionic, no counter-ion.",
+)
+
+PROTACTINIUM_CHLORINATION = ReactionTemplate(
+    name="protactinium_chlorination",
+    reaction_smarts="[Pa+0;X0:1].[Pa+0;X0:2].[Cl:3][Cl:4].[Cl:5][Cl:6]."
+                    "[Cl:7][Cl:8].[Cl:9][Cl:10].[Cl:11][Cl:12]"
+                    ">>[Cl:3][Pa:1]([Cl:4])([Cl:5])([Cl:6])[Cl:7]"
+                    ".[Cl:8][Pa:2]([Cl:9])([Cl:10])([Cl:11])[Cl:12]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"hazard": "protactinium is highly radioactive and toxic"},
+    notes="2 Pa + 5 Cl2 -> 2 PaCl5, with PaCl5 as a five-coordinate graph, "
+          "not the solid. Protactinium is a rare radioactive actinide; its "
+          "radiation and decay are not represented.",
+)
+
 # --- uranium: the conversion chemistry, oxide to fluorides to metal ---
 #
 # Five graph edits, from the metal to uranyl fluoride and back from the
@@ -6660,6 +6717,9 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         POLONIUM_OXIDATION,
         RADIUM_WATER_HYDROGEN,
         FRANCIUM_WATER_HYDROGEN,
+        HYDROGEN_ASTATIDE_FORMATION,
+        ACTINIUM_ACID_DISPLACEMENT,
+        PROTACTINIUM_CHLORINATION,
     ),
     "uranium": (
         URANIUM_OXIDATION,
