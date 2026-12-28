@@ -153,6 +153,15 @@ Notable changes, newest first. Dates are UTC.
   now capped at two, four and six neighbours. The three real conversion steps
   still fire. Ledger in `FINDINGS.md`.
 
+### Fixed
+
+- **`imine_formation` took any C=O**, including an acid's, an ester's, an
+  amide's, CO2 and bicarbonate, and wrote imidic acids and isocyanates where
+  the real reaction gives an amide or a carbamic acid. It now takes aldehydes
+  and ketones only. Seven findings leave five pinned shelves; nothing else
+  moves. The old template is kept as a test fixture for the two tests that
+  show a conservation-clean wrong answer.
+
 ### More elements
 
 - **`elements` grows to 28**: lithium, sodium, magnesium, calcium, aluminium,

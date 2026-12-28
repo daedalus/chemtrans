@@ -34,24 +34,64 @@ Compare a run against these, and update them when they move.
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
-| Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 19 findings, 8 templates | 2026-12-26, `gap-three` |
-| All templates, same shelf | 25 findings, 14 templates | 2026-12-27, `shelves` |
+| Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 18 findings, 8 templates | 2026-12-28, `imine-fix` |
+| All templates, same shelf | 24 findings, 14 templates | 2026-12-28, `imine-fix` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
-| All templates over `O=C=O CCO CO CN O OCCO` | 26 findings, 11 templates | 2026-12-26, `gap-three` |
+| All templates over `O=C=O CCO CO CN O OCCO` | 25 findings, 10 templates | 2026-12-28, `imine-fix` |
 | Template collisions on that CO2 shelf | 6, one pair | 2026-12-26, `f80365f` |
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
 | All templates over the sugar shelf | 91 findings, 15 templates, 1 collision | 2026-12-26, `gap-three` |
 | Organic set over `CC(=O)O CCO CC=O N` | 12 findings, 9 templates, 0 novel against `known_molecules()` | 2026-12-26, `gap-three` |
-| Organic set + `acid_base` over `CC(=O)O CN N [OH-] [H+] Oc1ccccc1 OC([O-])=O` | 17 findings, 11 templates, 0 collisions (21 before the carboxyl fix, 18 before the alcohol guard) | 2026-12-28, `carbonic-alcohol` |
+| Organic set + `acid_base` over `CC(=O)O CN N [OH-] [H+] Oc1ccccc1 OC([O-])=O` | 15 findings, 10 templates, 0 collisions (21 before the carboxyl fix, 18 before the alcohol guard, 17 before the imine fix) | 2026-12-28, `imine-fix` |
 | All templates over the ammonia shelf | 19 findings, 16 templates, 0 collisions | 2026-12-27, `shelves` |
-| All templates over the acid/base shelf | 21 findings, 14 templates, 0 collisions | 2026-12-27, `shelves` |
+| All templates over the acid/base shelf | 18 findings, 13 templates, 0 collisions | 2026-12-28, `imine-fix` |
 | All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 12 findings, 9 templates, 0 collisions | 2026-12-28, `fumarase-ozone` |
 | All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 7 findings, 7 templates, 1 collision | 2026-12-28, `fumarase-ozone` |
 | `strong_acid_base` over its own shelf | 10 findings, 8 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — `imine_formation` fixed: aldehydes and ketones only
+
+Found by running `explore` over an amide shelf (acetamide, acetic acid, ethyl
+acetate, acetic anhydride, ammonia, water): 4 of 10 findings were
+`imine_formation` firing on the C=O of an amide, an acid or an ester, giving
+imidic acids and acyl imidates. The template's carbonyl was a bare `[C]=[O]`.
+**Fixed**: it now takes the `_CARBONYL` pattern the acetal, hemiacetal and
+`primary_imine_formation` already use. **This reverses three entries below,
+each marked Deliberate** (bicarbonate and acetic acid; CO2 giving `CN=C=O`;
+"fires on carboxylic acids"). They are left as written, as the ledger does;
+the reason they were kept was the demonstration, and that survives (below).
+
+- **Measured, not assumed.** Diffing every pinned run before and after: 7
+  findings removed across 5 runs, all of them `imine_formation` on acetic
+  acid (`CN=C(C)O`), on CO2 (`CN=C=O`) or on bicarbonate (`CN=C([O-])O`).
+  Nothing added. Collisions did not move (the CO2 shelf is still 6; the
+  imine/Maillard pair on the sugar shelf is aldehyde chemistry and is
+  unchanged). The other ten runs are identical.
+- **Regression test, shown to fail first.** Nine acid derivatives (acid,
+  carboxylate, ester, amide, anhydride, acyl chloride, CO2, carbonic acid,
+  bicarbonate) are refused; acetaldehyde and acetone still react as the
+  control. Against the old pattern all nine fail and both controls pass.
+- **The worked example is kept, not deleted.** `tests/test_discovery.py` now
+  carries the old template verbatim as a local fixture, so the two tests that
+  pin "a finding that passes every conservation check and is still wrong" and
+  "the sense check catches the imidic acid" still run, on the same
+  template as before. `test_cas.py` does the same for the tautomer report.
+- **The sense check's reach shrank, and that is the point.** Over all nine
+  shelves with all templates, `stable_products` flagged 6 of 219 ranked
+  findings from two templates; it now flags 3 of 215 from one,
+  `paraffin_dehydrogenation` on ethanol. The README's "1 of 6 novel" example
+  was already stale (7 findings) and is now 0 of 6.
+- **Open, same pattern, not touched:** `wittig_olefination` and
+  `grignard_addition` also write a bare `[C]=[O]`, and both fire on acetaldehyde
+  (control), acetic acid, ethyl acetate, acetamide and CO2. For the Grignard
+  that is partly real (CO2 gives a carboxylate, an ester takes two
+  additions, not the one written); for the Wittig an ester or amide is not
+  a substrate. Whether to restrict them is a call for whoever owns those
+  templates, so nothing here changes them.
 
 ### 2026-12-28 — basic elements, seventh batch
 

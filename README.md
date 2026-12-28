@@ -728,10 +728,11 @@ a person enumerating pairs tends to skip because reacting a molecule with
 another copy of itself does not occur to them.
 
 Recording findings also sharpens the novelty flag. Re-running the shelf above
-against the catalogue leaves 1 of 6 results marked novel, and it is a case a
-curator should look at: an imine template firing on a carboxylic acid, where
-the real reaction gives an amide. That is not cleverness on the library's part
--- it is what happens when the verified findings are catalogued and the
+against the catalogue now leaves none of its 6 results marked novel. It used to
+leave one, and it was a case a curator should look at: an imine template firing
+on a carboxylic acid, where the real reaction gives an amide. That template now
+takes aldehydes and ketones only. The flag was not cleverness on the library's
+part -- it is what happens when the verified findings are catalogued and the
 doubtful ones are not.
 
 `active_ester_aminolysis` is the newest entry and the one with a target
@@ -1069,8 +1070,10 @@ counts each shelf gives -- and is updated per run.
 a graph-level hypothesis and nothing more. Enumerating hypotheses
 systematically is not discovering chemistry, and `novel` means only "absent
 from the declared known set". What the module genuinely offers is coverage and
-filtering. The boundary is pinned as a test: the imine template matches any
-C=O, including a carboxylic acid's, so exploring acetic acid with methylamine
+filtering. The boundary is pinned as a test, with a copy of the imine template
+the library used to ship, which matched any C=O, including a carboxylic acid's
+(the shipped one now takes aldehydes and ketones only): exploring acetic acid
+with methylamine
 "discovers" an imine where the real reaction gives an amide -- and charge, mass
 and every conservation check are content. (Triage now ranks that one lower,
 because its product is an imidic acid; see below.) **The filter removes results that break
@@ -1124,9 +1127,10 @@ unstable_motifs("CN=C(C)O")  # ('imidic_acid',)  -- to N-methylacetamide
 unstable_motifs("CC=O")      # ()
 ```
 
-Over every shelf with every family, it flags 6 of 218 findings, from two
-templates: `imine_formation` applied to an acid, and
-`paraffin_dehydrogenation` applied to ethanol. An empty result means no
+Over every shelf with every family, it flags 3 of 215 findings, all from one
+template: `paraffin_dehydrogenation` applied to ethanol. It used to flag
+`imine_formation` applied to an acid as well, before that template was
+restricted to aldehydes and ketones. An empty result means no
 listed motif matched, not that the product is stable. Carbonic and carbamic
 acid are left out on purpose: they decompose, but they are real species in
 solution and the library ships templates for them. It cannot see a wrong
@@ -1153,8 +1157,8 @@ $ chemtrans explore "CC(=O)O" "CCO" --min-score 1.0 --json
 **A rank is a reading order and nothing else.** No criterion is evidence that
 a reaction occurs, and `curated_transformation` means the template cites
 literature for the transformation *class*, not that a validated procedure
-backs this application of it. The imine is caught only because its product is
-an imidic acid. A template that moves the methyl group from methylamine onto
+backs this application of it. The loose imine template the library once
+shipped is caught only because its product is an imidic acid. A template that moves the methyl group from methylamine onto
 acetic acid, giving methyl acetate and ammonia, balances and makes only stable
 products, so it and the amide are both novel, balanced, fully specified,
 literature-backed and confident: **both score 1.0**, and the pair is pinned as
