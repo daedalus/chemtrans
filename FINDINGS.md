@@ -26,11 +26,11 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 309 | 2026-12-28, `uranium-reduction` |
+| Templates shipped | 322 | 2026-12-28, `more-elements-2` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
+| `KNOWN_REACTIONS` | 65 | 2026-12-28, `more-elements-2` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
@@ -52,6 +52,25 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — more basic elements, and verified findings catalogued
+
+`elements` grows from 28 to 41 templates over 11 more elements:
+
+- **Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb, Hg**: 13 templates covering
+  oxidation, barium with water, manganese and cobalt with acid, mercury with
+  sulfide. All thirteen equations were unreachable before (no template named
+  these bare metals) and all validate against RDKit with atom and charge
+  balance. Controls assert the wrong element and an oxide in place of the
+  bare metal are refused.
+- **Verified findings are catalogued**: the 13 new element reactions and
+  `uranium_tetrafluoride_reduction` are now in `KNOWN_REACTIONS` (65
+  entries). `tests/test_library.py` and `tests/test_discovery.py` replay and
+  reach-check against `library.all_templates()`, so family findings are
+  replayed too, not only the organic set. The PubChem and CAS tables grew to
+  128 molecules each.
+- **No shelf baseline moved**: none of the registered shelves contains these
+  metals or has a template that fires on its existing compounds.
 
 ### 2026-12-28 — uranium reduction
 

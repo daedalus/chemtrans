@@ -889,14 +889,19 @@ with three O-, so those templates are written for that form. Like `acid_base`,
 a family and not part of the organic set, for the reason the bare ions give.
 `tests/test_strong_acid_base.py`.
 
-`elements` holds 28 reactions of the bare elements with the usual
+`elements` holds 41 reactions of the bare elements with the usual
 partners: hydrogen with chlorine and with bromine; phosphorus with oxygen (P4
 to P4O10) and the oxide with water (to phosphoric acid); lithium, sodium,
 magnesium and calcium with water, oxygen, chlorine or acid; potassium with
 water and with chlorine; aluminium with oxygen and with acid; iron with
 oxygen, acid and sulfur; zinc, copper and silicon with oxygen; copper with
 chlorine and nitric acid; silver tarnishing in air with sulfide; hydrogen with
-sulfur; and chlorine and bromine displacing the heavier halides. Nitrogen,
+sulfur; chlorine and bromine displacing the heavier halides; and beryllium,
+boron, barium, titanium, chromium, manganese, cobalt, nickel, tin, lead and
+mercury with oxygen, water or acid (beryllium and boron oxides, barium oxide
+and hydroxide, titanium dioxide, chromium(III) oxide, manganese(II) and
+cobalt(II) acid displacement, nickel(II) oxide, tin(IV) oxide, lead(II)
+oxide, mercury(II) oxide and sulfide). Nitrogen,
 carbon, oxygen and gold are absent because `birkeland_eyde`, `haber_process`, `syngas`,
 `hydrogen`, `ozone` and `precious_metals` already hold their basic reactions.
 Each is a net equation with its stoichiometry written out, so most take five

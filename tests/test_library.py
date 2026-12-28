@@ -46,7 +46,7 @@ def test_every_known_reaction_still_reproduces(reaction: KnownReaction):
     """Replay the catalogue. A template that stops working, or starts
     producing something else, fails here rather than leaving a stale
     record in the library."""
-    by_name = {t.name: t for t in standard_templates()}
+    by_name = {t.name: t for t in library.all_templates()}
     assert reaction.template_name in by_name, "records a template we do not ship"
     engine = ChemTransEngine([by_name[reaction.template_name]])
 
@@ -64,7 +64,7 @@ def test_every_known_reaction_validates(reaction: KnownReaction):
     """And balances. The one deliberate exception is recorded in its own
     note: oxidation with the oxidant left out loses two hydrogens, which
     validation reports as a warning rather than an error."""
-    by_name = {t.name: t for t in standard_templates()}
+    by_name = {t.name: t for t in library.all_templates()}
     engine = ChemTransEngine([by_name[reaction.template_name]])
     wanted = tuple(sorted(reaction.products))
     for prediction in engine.predict(list(reaction.reactants), top_k=20):
@@ -191,6 +191,17 @@ def test_known_molecules_covers_the_catalogue():
     for reaction in KNOWN_REACTIONS:
         for smiles in reaction.reactants + reaction.products:
             assert smiles in molecules
+
+
+def test_regression_known_molecules_keeps_first_seen_order(monkeypatch):
+    """Deduplicating with a set must not reorder the result: the order is
+    the first occurrence in KNOWN_REACTIONS."""
+    reactions = [
+        KnownReaction("one", ("CCO", "CC(=O)O"), ("CC(=O)OCC", "O")),
+        KnownReaction("two", ("CCO", "CN"), ("CC(=O)O", "CN")),
+    ]
+    monkeypatch.setattr(library, "KNOWN_REACTIONS", reactions)
+    assert known_molecules() == ["CCO", "CC(=O)O", "CC(=O)OCC", "O", "CN"]
 
 
 def test_the_catalogue_suppresses_novelty_in_discovery():

@@ -4,6 +4,24 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### More basic elements
+
+- **`elements` grows from 28 to 41** with 11 more elements: beryllium,
+  boron, barium, titanium, chromium, manganese, cobalt, nickel, tin, lead
+  and mercury. New templates: `beryllium_oxidation`, `boron_oxidation`,
+  `barium_oxidation`, `barium_water_hydrogen`, `titanium_oxidation`,
+  `chromium_oxidation`, `manganese_acid_displacement`,
+  `cobalt_acid_displacement`, `nickel_oxidation`, `tin_oxidation`,
+  `lead_oxidation`, `mercury_oxidation`, `mercury_sulfide_formation`.
+  Every reaction was checked against RDKit, with refusals for the wrong
+  element and the oxide in place of the bare metal. Library 322 templates, 36
+  families. `tests/test_elements.py`.
+- **The new element reactions and `uranium_tetrafluoride_reduction` are
+  catalogued in `KNOWN_REACTIONS`** (now 65 entries). The catalogue replay and
+  reachability tests now look up templates in `library.all_templates()`
+  rather than only the organic set, so family findings are replayable; the
+  PubChem and CAS tables were regenerated to cover the added molecules.
+
 ### Uranium reduction
 
 - **`uranium_tetrafluoride_reduction`**: `UF4 + 2 Mg -> U + 2 MgF2`, the

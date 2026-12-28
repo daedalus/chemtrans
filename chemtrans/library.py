@@ -924,6 +924,56 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   "acetaldehyde + two acetic acids -> ethylidene diacetate "
                   "+ water. Same reading of the acid's OH as the entry "
                   "above; no conditions or selectivity are modelled."),
+
+    # --- the elements family, including the basic elements added later.
+    # --- Each product was confirmed against RDKit.
+    KnownReaction("beryllium_oxidation", ("[Be]", "[Be]", "O=O"),
+                  ("[Be]=[O]", "[Be]=[O]"),
+                  "beryllium -> beryllium oxide"),
+    KnownReaction("boron_oxidation", ("[B]", "[B]", "[B]", "[B]",
+                                       "O=O", "O=O", "O=O"),
+                  ("O=BOB=O", "O=BOB=O"),
+                  "boron -> boron oxide, written as a B-O-B graph"),
+    KnownReaction("barium_oxidation", ("[Ba]", "[Ba]", "O=O"),
+                  ("[O]=[Ba]", "[O]=[Ba]"),
+                  "barium -> barium oxide"),
+    KnownReaction("barium_water_hydrogen", ("[Ba]", "O", "O"),
+                  ("[Ba+2]", "[OH-]", "[OH-]", "[H][H]"),
+                  "barium + water -> barium hydroxide + hydrogen, net ionic"),
+    KnownReaction("titanium_oxidation", ("[Ti]", "O=O"),
+                  ("[O]=[Ti]=[O]",),
+                  "titanium -> titanium dioxide, written as O=Ti=O"),
+    KnownReaction("chromium_oxidation", ("[Cr]", "[Cr]", "[Cr]", "[Cr]",
+                                          "O=O", "O=O", "O=O"),
+                  ("[O]=[Cr][O][Cr]=[O]", "[O]=[Cr][O][Cr]=[O]"),
+                  "chromium -> chromium(III) oxide"),
+    KnownReaction("manganese_acid_displacement",
+                  ("[Mn]", "[H+]", "[H+]"),
+                  ("[Mn+2]", "[H][H]"),
+                  "manganese + acid -> manganese(II) + hydrogen"),
+    KnownReaction("cobalt_acid_displacement", ("[Co]", "[H+]", "[H+]"),
+                  ("[Co+2]", "[H][H]"),
+                  "cobalt + acid -> cobalt(II) + hydrogen"),
+    KnownReaction("nickel_oxidation", ("[Ni]", "[Ni]", "O=O"),
+                  ("[O]=[Ni]", "[O]=[Ni]"),
+                  "nickel -> nickel(II) oxide"),
+    KnownReaction("tin_oxidation", ("[Sn]", "O=O"),
+                  ("[O]=[Sn]=[O]",),
+                  "tin -> tin(IV) oxide, written as O=Sn=O"),
+    KnownReaction("lead_oxidation", ("[Pb]", "[Pb]", "O=O"),
+                  ("[O]=[Pb]", "[O]=[Pb]"),
+                  "lead -> lead(II) oxide"),
+    KnownReaction("mercury_oxidation", ("[Hg]", "[Hg]", "O=O"),
+                  ("[O]=[Hg]", "[O]=[Hg]"),
+                  "mercury -> mercury(II) oxide"),
+    KnownReaction("mercury_sulfide_formation", ("[Hg]", "[S]"),
+                  ("[S]=[Hg]",),
+                  "mercury + sulfur -> mercury(II) sulfide"),
+    KnownReaction("uranium_tetrafluoride_reduction",
+                  ("F[U](F)(F)F", "[Mg]", "[Mg]"),
+                  ("[F][Mg][F]", "[F][Mg][F]", "[U]"),
+                  "uranium tetrafluoride + magnesium -> uranium + magnesium "
+                  "fluoride"),
 )
 
 
@@ -933,12 +983,13 @@ def known_molecules() -> list[str]:
     Intended for `explore(..., known=known_molecules())`, so that a run
     reports only what the library has not already catalogued.
     """
-    seen: list[str] = []
+    # A dict as an ordered set: membership is O(1) and the first mention
+    # keeps its position.
+    seen: dict[str, None] = {}
     for reaction in KNOWN_REACTIONS:
         for smiles in reaction.reactants + reaction.products:
-            if smiles not in seen:
-                seen.append(smiles)
-    return seen
+            seen[smiles] = None
+    return list(seen)
 
 
 def reactions_for(template_name: str) -> list[KnownReaction]:
@@ -4854,12 +4905,13 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 
 # --- elements: what the bare elements do with the usual partners ----------
 #
-# P, K, Fe, Cu, Ag, H, with Cl2, O2, water and acid. N, C, O and Au are not
-# here because they were already covered: `birkeland_eyde` and
-# `haber_process` (N2), `syngas` (carbon burning), `hydrogen`
-# (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold with Cl2,
-# aqua regia, cyanide). A second copy would be two templates for one
-# reaction.
+# H, P, K, Fe, Cu, Ag, Li, Na, Mg, Ca, Al, Zn, Si, S and the halogens, then
+# Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb and Hg, with Cl2, O2, water and acid.
+# N, C, O and Au are not here because they were already covered:
+# `birkeland_eyde` and `haber_process` (N2), `syngas` (carbon burning),
+# `hydrogen` (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold
+# with Cl2, aqua regia, cyanide). A second copy would be two templates for
+# one reaction.
 #
 # A family, not `_STANDARD`: every one takes a bare atom or ion, and the
 # organic set should not sweep metals over organic substrates. Written the
@@ -5243,6 +5295,167 @@ HYDROGEN_BROMINE_COMBUSTION = ReactionTemplate(
           "the ions it gives in water.",
 )
 
+BERYLLIUM_OXIDATION = ReactionTemplate(
+    name="beryllium_oxidation",
+    reaction_smarts="[Be+0;X0:1].[Be+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Be:1].[O:4]=[Be:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"hazard": "beryllium and its compounds are acutely toxic"},
+    notes="2 Be + O2 -> 2 BeO, with BeO as the graph O=Be, not a lattice. "
+          "The passivating oxide film is real, and beryllium's toxicity is "
+          "the hazard this does not represent.",
+)
+
+BORON_OXIDATION = ReactionTemplate(
+    name="boron_oxidation",
+    reaction_smarts="[B+0;X0:1].[B+0;X0:2].[B+0;X0:3].[B+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[B:1][O:9][B:2]=[O:6]"
+                    ".[O:7]=[B:3][O:10][B:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 B + 3 O2 -> 2 B2O3, with B2O3 as a B-O-B graph of two "
+          "three-coordinate borons, not the glass network. Crystalline "
+          "boron ignites only when heated; the heat and ignition are not "
+          "represented.",
+)
+
+BARIUM_OXIDATION = ReactionTemplate(
+    name="barium_oxidation",
+    reaction_smarts="[Ba+0;X0:1].[Ba+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Ba:1].[O:4]=[Ba:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Ba + O2 -> 2 BaO, with BaO as the graph O=Ba, not a lattice. "
+          "Barium also forms the peroxide BaO2 with excess oxygen, which is "
+          "not written.",
+)
+
+BARIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="barium_water_hydrogen",
+    reaction_smarts="[Ba+0;X0:1].[OH2:2].[OH2:3]"
+                    ">>[Ba+2:1].[OH1-:2].[OH1-:3].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="Ba + 2 H2O -> Ba(OH)2 + H2, written as the ions. Barium "
+          "hydroxide is a soluble strong base, unlike the sparingly "
+          "soluble calcium one; the heat and violence of the reaction are "
+          "not represented.",
+)
+
+TITANIUM_OXIDATION = ReactionTemplate(
+    name="titanium_oxidation",
+    reaction_smarts="[Ti+0;X0:1].[O:2]=[O:3]>>[O:2]=[Ti:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Ti + O2 -> TiO2, with TiO2 as the graph O=Ti=O, not the rutile "
+          "lattice. Bulk titanium passivates; powder can burn. The Kroll "
+          "reduction of the chloride is `kroll_reduction`.",
+)
+
+CHROMIUM_OXIDATION = ReactionTemplate(
+    name="chromium_oxidation",
+    reaction_smarts="[Cr+0;X0:1].[Cr+0;X0:2].[Cr+0;X0:3].[Cr+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[Cr:1][O:9][Cr:2]=[O:6]"
+                    ".[O:7]=[Cr:3][O:10][Cr:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 Cr + 3 O2 -> 2 Cr2O3, with Cr2O3 as the graph "
+          "O=Cr-O-Cr=O, not a lattice. This compact oxide is the "
+          "passivating layer on chromium; the alloy chemistry that makes "
+          "stainless steel is not represented.",
+)
+
+MANGANESE_ACID_DISPLACEMENT = ReactionTemplate(
+    name="manganese_acid_displacement",
+    reaction_smarts="[Mn+0;X0:1].[H+:2].[H+:3]>>[Mn+2:1].[H+0:2][H+0:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="Mn + 2 H+ -> Mn2+ + H2, with a non-oxidising acid. Stronger "
+          "oxidants take manganese to MnO2 or permanganate, which are not "
+          "written. Net ionic, no counter-ion.",
+)
+
+COBALT_ACID_DISPLACEMENT = ReactionTemplate(
+    name="cobalt_acid_displacement",
+    reaction_smarts="[Co+0;X0:1].[H+:2].[H+:3]>>[Co+2:1].[H+0:2][H+0:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="Co + 2 H+ -> Co2+ + H2, with a non-oxidising acid. Cobalt(III) "
+          "needs strong oxidation or complexation, which is not written. "
+          "Net ionic, no counter-ion.",
+)
+
+NICKEL_OXIDATION = ReactionTemplate(
+    name="nickel_oxidation",
+    reaction_smarts="[Ni+0;X0:1].[Ni+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Ni:1].[O:4]=[Ni:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Ni + O2 -> 2 NiO, with NiO as the graph O=Ni, not a lattice. "
+          "The oxide film forms slowly; nickel carbonyl is "
+          "`mond_carbonylation` and is a separate route.",
+)
+
+TIN_OXIDATION = ReactionTemplate(
+    name="tin_oxidation",
+    reaction_smarts="[Sn+0;X0:1].[O:2]=[O:3]>>[O:2]=[Sn:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Sn + O2 -> SnO2, with SnO2 as the graph O=Sn=O, not the "
+          "cassiterite lattice. Tin also forms SnO at lower oxygen "
+          "activity, which is not written; heating is required.",
+)
+
+LEAD_OXIDATION = ReactionTemplate(
+    name="lead_oxidation",
+    reaction_smarts="[Pb+0;X0:1].[Pb+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Pb:1].[O:4]=[Pb:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Pb + O2 -> 2 PbO, with PbO as the graph O=Pb, not a lattice. "
+          "Higher oxides (PbO2, Pb3O4) and the insoluble sulfate crust that "
+          "stops lead in sulfuric acid are not written.",
+)
+
+MERCURY_OXIDATION = ReactionTemplate(
+    name="mercury_oxidation",
+    reaction_smarts="[Hg+0;X0:1].[Hg+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Hg:1].[O:4]=[Hg:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Hg + O2 -> 2 HgO, with HgO as the graph O=Hg. The reaction "
+          "runs on heating and reverses at higher temperature; neither is "
+          "represented. Mercury is below hydrogen in the activity series, "
+          "so no acid template is written for it.",
+)
+
+MERCURY_SULFIDE_FORMATION = ReactionTemplate(
+    name="mercury_sulfide_formation",
+    reaction_smarts="[Hg+0;X0:1].[S+0;X0:2]>>[Hg:1]=[S:2]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.7,
+    notes="Hg + S -> HgS, written Hg=S. Sulfur is the atom, not the S8 "
+          "ring, and the red and black polymorphs are not represented. "
+          "The reaction is why sulfur is used on mercury spills, but its "
+          "rate is not represented.",
+)
+
 # --- uranium: the conversion chemistry, oxide to fluorides to metal ---
 #
 # Five graph edits, from the metal to uranyl fluoride and back from the
@@ -5573,6 +5786,19 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         CHLORINE_DISPLACES_IODIDE,
         BROMINE_DISPLACES_IODIDE,
         HYDROGEN_BROMINE_COMBUSTION,
+        BERYLLIUM_OXIDATION,
+        BORON_OXIDATION,
+        BARIUM_OXIDATION,
+        BARIUM_WATER_HYDROGEN,
+        TITANIUM_OXIDATION,
+        CHROMIUM_OXIDATION,
+        MANGANESE_ACID_DISPLACEMENT,
+        COBALT_ACID_DISPLACEMENT,
+        NICKEL_OXIDATION,
+        TIN_OXIDATION,
+        LEAD_OXIDATION,
+        MERCURY_OXIDATION,
+        MERCURY_SULFIDE_FORMATION,
     ),
     "uranium": (
         URANIUM_OXIDATION,

@@ -28,6 +28,7 @@ from chemtrans import (
     triage,
     triage_report,
 )
+from chemtrans import library as shipped_library
 
 # All four ship in the package; imported rather than restated so the two
 # cannot drift apart. BAD_REDUCTION produces two hydrogens from nowhere and
@@ -128,7 +129,7 @@ def test_every_known_reaction_is_reachable_from_its_own_shelf():
     were invisible to discovery however the shelf was written, and raising
     `max_reactants` to reach them costs `len(shelf) ** 3`.
     """
-    engine = default_engine()
+    engine = ChemTransEngine(shipped_library.all_templates())
     unreachable = [
         known.template_name for known in KNOWN_REACTIONS
         if known.template_name not in
@@ -198,6 +199,21 @@ def test_the_per_template_enumeration_refuses_rather_than_truncating():
     # Under the same budget, the flat sweep alone is 20 and runs.
     assert explore(engine, shelf, max_combinations=40, guided=False) == []
     assert explore(engine, shelf, max_combinations=200)
+
+
+def test_regression_guided_bound_is_checked_before_expanding(monkeypatch):
+    """The per-template product can be enormous; its budget is checked from
+    the position sizes before any candidate tuple is built."""
+    import chemtrans.discovery as discovery_module
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the guided product was expanded despite its size")
+
+    monkeypatch.setattr(discovery_module, "_tuples", refuse)
+    engine = ChemTransEngine([template("acetal_formation")])
+    shelf = ["OCC=O", "OCCC=O", "OCCCC=O", "CC(O)C=O"]
+    with pytest.raises(ValueError, match="64 candidate reactant sets"):
+        explore(engine, shelf, max_combinations=40)
 
 
 # ==========================================================================

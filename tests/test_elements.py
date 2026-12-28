@@ -1,10 +1,13 @@
-"""The elements' own reactions: `library.group("elements")`, 28 templates.
+"""The elements' own reactions: `library.group("elements")`, 41 templates.
 
 Hydrogen with chlorine; phosphorus with oxygen and then water; potassium with
 water and chlorine; iron with oxygen and acid; copper with oxygen, chlorine
-and nitric acid; silver with sulfide and air; then lithium, sodium, magnesium, calcium,
-aluminium, zinc, silicon and sulfur with their usual partners, and the
-halogens displacing one another. N, C, O and Au are not here:
+and nitric acid; silver with sulfide and air; then lithium, sodium, magnesium,
+calcium, aluminium, zinc, silicon and sulfur with their usual partners, and
+the halogens displacing one another. The basic elements added later are
+beryllium, boron, barium, titanium, chromium, manganese, cobalt, nickel, tin,
+lead and mercury: oxides where they are characteristic, water for barium and
+acid displacement for manganese and cobalt. N, C, O and Au are not here:
 `birkeland_eyde`, `haber_process`, `syngas`, `hydrogen`, `ozone` and
 `precious_metals` already hold their basic reactions, and `find_gaps` over
 this family's equations plus those controls is what said so.
@@ -84,6 +87,23 @@ CASES = [
     ("bromine_displaces_iodide", ["BrBr", "[I-]", "[I-]"],
      ["I2", "Br-", "Br-"]),
     ("hydrogen_bromine_combustion", [H2, "BrBr"], ["HBr", "HBr"]),
+    ("beryllium_oxidation", ["[Be]", "[Be]", O2], ["BeO", "BeO"]),
+    ("boron_oxidation", ["[B]"] * 4 + [O2] * 3, ["B2O3", "B2O3"]),
+    ("barium_oxidation", ["[Ba]", "[Ba]", O2], ["BaO", "BaO"]),
+    ("barium_water_hydrogen", ["[Ba]", WATER, WATER],
+     ["Ba+2", "H2", "HO-", "HO-"]),
+    ("titanium_oxidation", ["[Ti]", O2], ["O2Ti"]),
+    ("chromium_oxidation", ["[Cr]"] * 4 + [O2] * 3,
+     ["Cr2O3", "Cr2O3"]),
+    ("manganese_acid_displacement", ["[Mn]", PROTON, PROTON],
+     ["Mn+2", "H2"]),
+    ("cobalt_acid_displacement", ["[Co]", PROTON, PROTON],
+     ["Co+2", "H2"]),
+    ("nickel_oxidation", ["[Ni]", "[Ni]", O2], ["NiO", "NiO"]),
+    ("tin_oxidation", ["[Sn]", O2], ["O2Sn"]),
+    ("lead_oxidation", ["[Pb]", "[Pb]", O2], ["OPb", "OPb"]),
+    ("mercury_oxidation", ["[Hg]", "[Hg]", O2], ["HgO", "HgO"]),
+    ("mercury_sulfide_formation", ["[Hg]", "[S]"], ["HgS"]),
 ]
 
 
@@ -93,8 +113,8 @@ def _predict(name, reactants):
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 28
-    assert len(ChemTransEngine(templates).templates) == 28
+    assert len(templates) == 41
+    assert len(ChemTransEngine(templates).templates) == 41
     assert {t.name for t in templates} == {c[0] for c in CASES}
 
 
@@ -128,6 +148,16 @@ def test_each_step_fires_and_validates(name, reactants, formulas):
                      id="aluminium_oxidation"),
         pytest.param([CL2, "[I-]", "[I-]"], ["[Cl-]"] * 2 + ["II"],
                      id="chlorine_displaces_iodide"),
+        pytest.param(["[B]"] * 4 + [O2] * 3, ["O=BOB=O"] * 2,
+                     id="boron_oxidation"),
+        pytest.param(["[Cr]"] * 4 + [O2] * 3,
+                     ["[O]=[Cr][O][Cr]=[O]"] * 2,
+                     id="chromium_oxidation"),
+        pytest.param(["[Ba]"] + [WATER] * 2,
+                     ["[Ba+2]", "[OH-]", "[OH-]", H2],
+                     id="barium_water"),
+        pytest.param(["[Hg]", "[S]"], ["[S]=[Hg]"],
+                     id="mercury_sulfide"),
     ],
 )
 def test_atoms_balance(lhs, rhs):
@@ -178,6 +208,17 @@ def test_phosphorus_burns_and_the_oxide_takes_up_water_end_to_end():
                      ["[Ca]", "[Ca]", O2], id="calcium_is_not_magnesium"),
         pytest.param("chlorine_displaces_iodide", [CL2, "[I-]", "[I-]"],
                      ["II", "[Cl-]", "[Cl-]"], id="iodine_does_not_displace_chloride"),
+        pytest.param("titanium_oxidation", ["[Ti]", O2],
+                     ["[Sn]", O2], id="tin_is_not_titanium"),
+        pytest.param("manganese_acid_displacement",
+                     ["[Mn]", PROTON, PROTON],
+                     ["[Co]", PROTON, PROTON],
+                     id="cobalt_is_not_manganese"),
+        pytest.param("mercury_sulfide_formation", ["[Hg]", "[S]"],
+                     ["[Pb]", "[S]"], id="lead_is_not_mercury"),
+        pytest.param("beryllium_oxidation", ["[Be]", "[Be]", O2],
+                     ["[O]=[Be]", "[O]=[Be]", O2],
+                     id="an_oxide_is_not_the_bare_metal"),
     ],
 )
 def test_a_template_refuses_the_element_it_was_not_written_for(
