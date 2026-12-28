@@ -216,6 +216,83 @@ def halide_templates_skip_acyl_halides(rng: random.Random) -> Check:
     return check
 
 
+def ozone_templates_take_a_bare_oxygen_atom_and_nothing_else(rng: random.Random) -> Check:
+    """Commit "Scope fumarase to fumarate and the ozone templates to a bare
+    oxygen atom" -- `[O:3]` and `[O:4]` matched any oxygen, so water, a
+    hydroxide or a hydroxyl radical supplied the atom and its hydrogens were
+    dropped; and `[O:1]=[O:2]` matched ozone's own oxygens, so ozone + O gave
+    an O4 nothing flags.
+
+    The shape: an oxygen with a neighbour, a hydrogen or a charge is not an
+    atom, whatever it is bonded to. The control is each template on its sound
+    pair, which must still fire.
+    """
+    name, sound = rng.choice([
+        ("ozone_formation", ["O=O", "[O]"]),
+        ("ozone_recombination", ["O=[O+][O-]", "[O]"]),
+    ])
+    eng = ChemTransEngine([library.template(name)])
+    metal = rng.choice(["Li", "Na", "K", "Cs"])
+    partner = rng.choice(["O", "[OH-]", f"[{metal}]O", "[OH]", "OO", "CO"])
+
+    def check() -> str | None:
+        if not eng.predict(sound, top_k=5):
+            return f"{name} stopped firing on {sound}"
+        if eng.predict([sound[0], partner], top_k=5):
+            return f"{name} took {partner} for a free oxygen atom"
+        if name == "ozone_formation" and eng.predict(["O=[O+][O-]", "[O]"], top_k=5):
+            return f"{name} took ozone for dioxygen"
+        return None
+
+    return check
+
+
+def fumarase_takes_only_a_dicarboxylic_alkene(rng: random.Random) -> Check:
+    """Commit "Scope fumarase to fumarate and the ozone templates to a bare
+    oxygen atom" -- `[C]=[C].[OH2]` hydrated any alkene, and its reverse
+    dehydrated any alcohol, found by the `unsaturated` shelf.
+
+    The shape: an alkene needs a free carboxyl or carboxylate on each of its
+    two CH carbons, and the reverse an alcohol carbon and a CH2 that each
+    carry one. Whatever else is on the molecule, one carboxyl, an ester, a
+    substituted carbon or none leaves it out. Fumaric acid and malic acid
+    must still react.
+    """
+    from rdkit import Chem
+    from rdkit.Chem import rdChemReactions
+
+    template = library.template("fumarase")
+    eng = ChemTransEngine([template])
+    alkyl = rng.choice(["C", "CC", "CCC", "c1ccccc1", "CC(C)"])
+    alkene = rng.choice([
+        f"{alkyl}C=C",                    # a terminal alkene
+        f"{alkyl}C=CC",                   # an internal one
+        "C=CC(=O)O",                      # one carboxyl
+        f"{alkyl}C=CC(=O)O",              # one carboxyl, substituted
+        f"{alkyl}OC(=O)C=CC(=O)O{alkyl}",  # both esters
+        f"OC(=O)C=C({alkyl})C(=O)O",      # a substituted carbon
+        "C1=CCCCC1",
+    ])
+    alcohol = rng.choice([f"{alkyl}O", f"{alkyl}C(C)O", f"{alkyl}C(O)C(=O)O",
+                          f"{alkyl}CC(O)C(=O)O", f"OC({alkyl})CC(=O)O"])
+    assert template.reverse_smarts
+    reverse = rdChemReactions.ReactionFromSmarts(template.reverse_smarts)
+
+    def check() -> str | None:
+        if not eng.predict(["OC(=O)/C=C/C(=O)O", "O"], top_k=3):
+            return "fumarase stopped firing on fumaric acid"
+        if not reverse.RunReactants((Chem.MolFromSmiles("O[C@@H](CC(=O)O)C(=O)O"),)):
+            return "fumarase reverse stopped firing on malic acid"
+        if eng.predict([alkene, "O"], top_k=3):
+            return f"fumarase hydrated {alkene}"
+        mol = Chem.MolFromSmiles(alcohol)
+        if mol is not None and reverse.RunReactants((mol,)):
+            return f"fumarase reverse dehydrated {alcohol}"
+        return None
+
+    return check
+
+
 def no2_reduction_takes_only_no2_and_a_bare_oxygen_atom(rng: random.Random) -> Check:
     """Commit "Restrict no2_reduction_by_oxygen_atom to NO2 and a free oxygen
     atom" -- `[O]=[N+][O-].[O]` read any nitrogen with a double and a
@@ -317,4 +394,8 @@ REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "halide_templates_skip_acyl_halides": halide_templates_skip_acyl_halides,
     "no2_reduction_takes_only_no2_and_a_bare_oxygen_atom":
         no2_reduction_takes_only_no2_and_a_bare_oxygen_atom,
+    "ozone_templates_take_a_bare_oxygen_atom_and_nothing_else":
+        ozone_templates_take_a_bare_oxygen_atom_and_nothing_else,
+    "fumarase_takes_only_a_dicarboxylic_alkene":
+        fumarase_takes_only_a_dicarboxylic_alkene,
 }
