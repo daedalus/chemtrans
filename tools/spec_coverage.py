@@ -64,6 +64,12 @@ COVERAGE: dict[str, tuple[str | None, str]] = {
     "dilution.py": (None, "Closed-form arithmetic; nothing to model."),
     "supercritical.py": (None, "Closed-form arithmetic; nothing to model."),
     "thermo.py": (None, "Arithmetic over supplied constants; nothing to model."),
+    "pka.py": (
+        None,
+        "A table of measured values plus Henderson-Hasselbalch and a pKa "
+        "difference; nothing to model. tests/test_pka.py pins the table, "
+        "the bounds and the refusals.",
+    ),
     "conditions.py": (
         None,
         "Typed fields and unit conversion. The invariant worth stating is "

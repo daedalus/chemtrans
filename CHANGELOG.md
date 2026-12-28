@@ -4,6 +4,18 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Acid strength
+
+- **`chemtrans/pka.py`**: a curated aqueous pKa table (33 entries: strong
+  acids as bounds, weak inorganic acids, carboxylic acids, phenols,
+  ammonium ions, and glycine's two sites) keyed by canonical conjugate-pair
+  SMILES. `pka_data(smiles, role)` looks up an acid or a base's conjugate
+  acid, `proton_transfer(acid, base)` returns `delta_pka`, K and a `favoured`
+  verdict with bounds honoured, and `fraction_protonated(smiles, ph)` is
+  Henderson-Hasselbalch. Unknown species raise `PkaDataUnknown` as in
+  `thermo.py`; nothing is estimated from structure. Answers the aniline and
+  hydrogen-sulfate decoys in the acid-base template tests. `tests/test_pka.py`.
+
 ### Uranium templates read the whole species
 
 - **Three `uranium` templates no longer match a piece of a larger species.**

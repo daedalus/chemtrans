@@ -864,7 +864,8 @@ dioxide and water; and a carboxylic acid with an amine, to the ammonium
 carboxylate that forms before any amide does. Strong acid with strong base is
 `basic_chemistry`'s `mineral_acid_neutralization` and carboxylic acid with
 hydroxide is the organic set's `acid_base_neutralization`; neither is
-repeated. Nothing in the family carries a pKa, so a template that fires says
+repeated. Nothing in the family carries a pKa (strength is asked separately,
+through `chemtrans/pka.py` below), so a template that fires says
 a proton can move, not that it does: acetic acid and methylamine give the salt
 here whatever the solvent, and an amide's nitrogen, which does not protonate
 as an amine does, is excluded by structure rather than by any acidity. It is
@@ -881,7 +882,8 @@ barium hydroxide dissociate; and carbon dioxide is taken up by hydroxide as
 bicarbonate. Strong is a list the SMARTS names, not a strength it computes:
 hydrogen fluoride neutralizes with hydroxide through the `acid_base` family
 but does not ionize here, hydrogen sulfate neutralizes but is not ionized, and
-no template carries a Ka, a concentration or a counter-ion. None has a reverse,
+no template carries a Ka (again, `chemtrans/pka.py` below), a concentration or
+a counter-ion. None has a reverse,
 since complete ionization is the claim. RDKit stores perchloric acid as Cl+3
 with three O-, so those templates are written for that form. Like `acid_base`,
 a family and not part of the organic set, for the reason the bare ions give.
@@ -1252,6 +1254,60 @@ from formation data tabulated independently of them.
   graph edit and reports it; a template still carries conditions as free
   text. These are two calculations a caller can run together, not one
   pipeline.
+
+## Acid strength (pKa)
+
+`chemtrans/pka.py` answers the question the `acid_base` templates cannot:
+whether a proton transfer goes, and how far. It has the same shape as
+`thermo.py` -- a table of measured values plus the textbook equations -- and
+the same refusal: a pKa is measured, not derived from a graph, so a species
+outside the table raises `PkaDataUnknown` rather than being estimated.
+
+```python
+from chemtrans import pka_data, proton_transfer, fraction_protonated
+
+pka_data("CC(=O)O")                       # acetic acid, 4.76
+proton_transfer("CC(=O)O", "CN")          # delta_pka 5.88, K 7.6e5, favoured
+proton_transfer("CC(=O)O", "Nc1ccccc1")   # delta_pka -0.16, K 0.69, not favoured
+fraction_protonated("CC(=O)O", 4.76)      # 0.5
+```
+
+- `pka_data(smiles, role="acid")` returns the `PkaData` entry: the acid
+  and its conjugate base as canonical SMILES, the value, the name, and
+  `bound="<"` for a strong acid, whose true pKa is lower than the bound
+  water imposes. `role="base"` asks for the conjugate-acid pKa of a base
+  (`"CN"` -> methylammonium, 10.64).
+- `proton_transfer(acid, base)` computes
+  `delta_pka = pKa(BH+) - pKa(HA)` and
+  `equilibrium_constant = 10 ** delta_pka`. It returns `favoured=None` when
+  bounds leave the sign open, warns when `|delta_pka| < 1` (both sides
+  present in quantity) and when water or hydronium takes part, and carries
+  `limitations` on every result.
+- `fraction_protonated(smiles, ph)` applies Henderson-Hasselbalch to the
+  listed acid site: `1 / (1 + 10 ** (pH - pKa))`. It raises `PkaBounded`
+  for a strong acid, where only a bound is known.
+
+**The two documented decoys, answered.** `ammonium_carboxylate_formation`
+fires identically on acetic acid with methylamine and with aniline, because
+a reaction SMARTS carries no pKa. The table gives delta pKa +5.88 for the
+first (K = 7.6e5) and -0.16 for the second (K = 0.69) -- the difference the
+template cannot see. Likewise hydrogen sulfate has pKa 1.99: not a strong
+acid, unfavoured to protonate water, but overwhelmingly favoured with
+hydroxide, the same split `strong_acid_base` pins by template.
+`tests/test_pka.py`.
+
+**What it does not do.**
+
+- **It does not estimate.** No pKa is derived from structure; an unknown
+  species raises, as in `thermo.py`.
+- **Aqueous, 25 C, dilute.** No solvent or ionic-strength correction. Water
+  and hydronium use the 55.5 M convention of the Evans/Williams tables
+  (`HYDRONIUM_PKA = -1.74`, `WATER_PKA = 15.74`), so a calculation with
+  them warns that unit water activity shifts the exponent by 1.74.
+- **One site per entry.** Polyprotic and zwitterionic species have one entry
+  per site (glycine has two), and the other sites are not considered.
+- **Thermodynamics only.** It says nothing about rate, and no template
+  consults it automatically: `predict` still reports the graph edit.
 
 ## Oxidation states
 
