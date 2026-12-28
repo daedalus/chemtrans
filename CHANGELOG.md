@@ -24,7 +24,9 @@ Notable changes, newest first. Dates are UTC.
   `cas` map; `render_report` adds a `CAS:` line, `SynthesisRoute.to_dict()` a `cas` map, and the `discoveries`
   and `known_reactions` tables `reactant_cas` / `product_cas`. Optional extra `cas`.
   The fallback matches on the fixed-H InChI, so a tautomer (`CN=C(C)O`) no
-  longer takes its amide's number.
+  longer takes its amide's number. `cas.tautomer_of` and a `cas_tautomers` map
+  on discoveries and routes (with a `tautomer:` report line) say which
+  recorded tautomer it is.
   Known limit: the fallback can return a polymer's number for its monomer;
   `_OVERRIDES` corrects `C=CO` (557-75-5, not 9002-89-5), found by hand.
 

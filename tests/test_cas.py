@@ -99,3 +99,26 @@ def test_same_structure():
     assert same_structure("[H][H]", "[HH]")
     assert not same_structure("CNC(C)=O", "CN=C(C)O")
     assert not same_structure("CCO", "not a smiles")
+
+
+def test_tautomer_of_names_the_recorded_molecule():
+    pytest.importorskip("chemicals")
+    from chemtrans.cas import tautomer_of, tautomers
+
+    assert tautomer_of("CN=C(C)O") == ("CNC(C)=O", "79-16-3")
+    assert tautomer_of("CNC(C)=O") is None  # has its own number
+    assert tautomer_of("CCCCCCCCCC") is None  # nothing recorded
+    assert tautomers(["CN=C(C)O", "CCO"]) == {
+        "CN=C(C)O": {"smiles": "CNC(C)=O", "cas": "79-16-3"}}
+
+
+def test_report_flags_the_tautomer():
+    pytest.importorskip("chemicals")
+    from chemtrans import ChemTransEngine, explore, library, render_report, triage_report
+
+    engine = ChemTransEngine(library.templates_for([]))
+    found = explore(engine, ["CC(=O)O", "CN"])
+    flagged = [d for d in found if d.to_dict()["cas_tautomers"]]
+    assert flagged
+    report = render_report(triage_report(found))
+    assert "tautomer: CN=C(C)O is a tautomer of CNC(C)=O (CAS 79-16-3)" in report

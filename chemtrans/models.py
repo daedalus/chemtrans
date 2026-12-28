@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .cas import lookup as lookup_cas
+from .cas import tautomers
 
 
 @dataclass(frozen=True)
@@ -257,6 +258,14 @@ class ReactionStep:
     rule: str = "reverse"
 
 
+
+def _route_molecules(route: Any) -> tuple[Any, ...]:
+    return (
+        route.target,
+        *route.starting_materials,
+        *(m for s in route.steps for m in (*s.reactants, *s.products)),
+    )
+
 @dataclass
 class SynthesisRoute:
     target: Molecule
@@ -286,10 +295,8 @@ class SynthesisRoute:
             "warnings": self.warnings,
             "cas": {
                 mol.canonical_smiles: lookup_cas(mol.canonical_smiles)
-                for mol in (
-                    self.target,
-                    *self.starting_materials,
-                    *(m for s in self.steps for m in (*s.reactants, *s.products)),
-                )
+                for mol in _route_molecules(self)
             },
+            "cas_tautomers": tautomers(
+                mol.canonical_smiles for mol in _route_molecules(self)),
         }

@@ -994,6 +994,11 @@ A tautomer of a recorded molecule gets `None`, not its neighbour's number: the
 match is on the fixed-H InChI, since a standard InChIKey would give an amide
 and its imidic acid one number.
 
+`cas.tautomer_of(smiles)` names the recorded tautomer and its number when that is
+why a molecule has none: `CN=C(C)O` gives `("CNC(C)=O", "79-16-3")`. Triage
+reports and routes carry these as `cas_tautomers` and the text report adds a
+`tautomer:` line. The query tables show `?` as before.
+
 `None` means unrecorded. The numbers come from the `chemicals` package's
 tables, matched by InChIKey, not from CAS itself. Regenerate with
 `python tools/cas_numbers.py write path/to/chemicals/Identifiers`.

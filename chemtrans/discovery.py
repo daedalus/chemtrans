@@ -47,6 +47,7 @@ from itertools import product as _tuples
 from typing import Any
 
 from .cas import lookup as lookup_cas
+from .cas import tautomers
 from .chemistry import (
     matching_reactant_positions,
     parse_molecule,
@@ -120,6 +121,8 @@ class Discovery:
             "warnings": list(self.warnings),
             "cas": {m.canonical_smiles: lookup_cas(m.canonical_smiles)
                     for m in (*self.reactants, *self.products)},
+            "cas_tautomers": tautomers(
+                m.canonical_smiles for m in (*self.reactants, *self.products)),
         }
 
 
@@ -620,6 +623,9 @@ def render_report(report: dict[str, Any]) -> str:
         if known:
             lines.append("       CAS: "
                          + ", ".join(f"{s} {n}" for s, n in sorted(known.items())))
+        for s, t in sorted(discovery.get("cas_tautomers", {}).items()):
+            lines.append(f"       tautomer: {s} is a tautomer of {t['smiles']} "
+                         f"(CAS {t['cas']}); it has no number of its own")
         lines.append("       unmet: "
                      + (", ".join(finding["unmet"]) or "none"))
         for smiles, names in sorted(finding["concerns"].items()):
