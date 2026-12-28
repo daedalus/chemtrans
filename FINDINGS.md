@@ -26,9 +26,9 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 276 | 2026-12-27, `strong-acid-base` |
+| Templates shipped | 287 | 2026-12-28, `elements` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
-| Families (`library.groups()`) | 34 | 2026-12-27, `strong-acid-base` |
+| Families (`library.groups()`) | 35 | 2026-12-28, `elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
 | `DECOYS` | 29 — 19 validation, 4 sanitization, 5 scope, 1 connectivity | 2026-12-27, `no2-reduction` |
@@ -47,11 +47,44 @@ Compare a run against these, and update them when they move.
 | All templates over the ammonia shelf | 19 findings, 16 templates, 0 collisions | 2026-12-27, `shelves` |
 | All templates over the acid/base shelf | 21 findings, 14 templates, 0 collisions | 2026-12-27, `shelves` |
 | All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 14 findings, 9 templates, 2 collisions, one pair | 2026-12-27, `shelves` |
-| All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 5 findings, 5 templates, 1 collision | 2026-12-27, `shelves` |
+| All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 7 findings, 7 templates, 1 collision | 2026-12-28, `elements` |
 | `strong_acid_base` over its own shelf | 10 findings, 8 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — the elements: P, K, H, N, O, C, Fe, Cu, Au, Ag
+
+`find_gaps` over 14 basic reactions of the ten elements, all templates:
+three were already reached by their own families (hydrogen combustion
+`hydrogen_oxidation`; carbon burning `carbon_combustion`,
+`carbon_partial_oxidation`), as were the N2 controls (`birkeland_eyde_arc`,
+`haber_bosch`) and gold with chlorine (`gold_chlorination`). **Eleven were
+gaps.** Added as the `elements` family: `hydrogen_chlorine_combustion`,
+`phosphorus_combustion`, `phosphorus_pentoxide_hydration`,
+`potassium_water_hydrogen`, `potassium_chlorination`, `iron_oxidation`,
+`iron_acid_displacement`, `copper_oxidation`, `copper_chlorination`,
+`copper_nitric_acid_dissolution`, `silver_tarnish`. After: all reached.
+
+- **Potassium had no template at all**, and `sodium_water_hydrogen` says it
+  fires on sodium alone. Phosphorus had only biochemical and fertiliser
+  ones, none for the element or its oxide.
+- **N, C, O and Au got nothing new.** Their basic reactions exist; a second
+  copy is two templates for one reaction. Gold's "basic" reactions are all
+  oxidative leaches already in `precious_metals`; gold does not burn, and no
+  template says so.
+- **RDKit reads P4 as an aromatic cage**, so a SMARTS `[P]` matched nothing
+  and the first `phosphorus_combustion` returned no products and no error.
+  Matches on atomic number now. Pinned in `tests/test_elements.py`.
+- **The only shelf that moved is `redox`, under all templates: 5 -> 7.**
+  `iron_acid_displacement` on Fe + 2 H+ and `iron_oxidation` on 4 Fe + 3 O2,
+  the latter reached by the guided pass. Collisions did not move (1:
+  `copper_cementation` / `iron_displaces_copper`); no new template is in
+  one. `tests/test_shelves.py` baseline updated; every other pinned shelf
+  passes unchanged.
+- **Open:** lithium, sodium and the rest of group 1 with chlorine; Fe3O4 and
+  Cu2O, the lower oxides the notes name; iron(III) from nitric acid. All
+  unwritten. No template here has a reverse.
 
 ### 2026-12-27 — the `strong_acid_base` family, and its shelf
 

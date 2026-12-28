@@ -4,6 +4,15 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Elements
+
+- **`elements` family**, eleven templates: hydrogen + chlorine; P4 combustion
+  and P4O10 hydration; potassium with water and chlorine; iron oxidation and
+  acid displacement; copper with oxygen, chlorine and nitric acid; silver
+  tarnish. N, C, O and Au were already covered. `find_gaps` found all eleven
+  unreachable before. Library 287 templates, 35 families; the `redox` shelf
+  under all templates is now 7 findings.
+
 ### Unstable flag
 
 - **`unstable` on results**: `Discovery.to_dict()` and `SynthesisRoute.to_dict()`

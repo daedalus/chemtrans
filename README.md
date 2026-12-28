@@ -884,6 +884,21 @@ with three O-, so those templates are written for that form. Like `acid_base`,
 a family and not part of the organic set, for the reason the bare ions give.
 `tests/test_strong_acid_base.py`.
 
+`elements` holds eleven reactions of the bare elements with the usual
+partners: hydrogen with chlorine; phosphorus with oxygen (P4 to P4O10) and
+the oxide with water (to phosphoric acid); potassium with water and with
+chlorine; iron with oxygen and with acid; copper with oxygen, chlorine and
+nitric acid; silver tarnishing in air with sulfide. Nitrogen, carbon, oxygen
+and gold are absent because `birkeland_eyde`, `haber_process`, `syngas`,
+`hydrogen`, `ozone` and `precious_metals` already hold their basic reactions.
+Each is a net equation with its stoichiometry written out, so most take five
+to seven reactants. Whether a metal reacts is the activity series, which no
+template carries: `iron_acid_displacement` refuses copper only because its
+SMARTS says Fe, and `iron_oxidation` fires without the water rust needs.
+RDKit reads P4 as an aromatic cage, so the phosphorus template matches by
+atomic number. A family and not part of the organic set: every one takes a
+bare atom or ion. `tests/test_elements.py`.
+
 ## Reaction discovery
 
 `chemtrans/discovery.py` answers the question the rest of the API does not.

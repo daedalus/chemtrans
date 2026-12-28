@@ -4830,6 +4830,191 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 )
 
 
+# --- elements: what the bare elements do with the usual partners ----------
+#
+# P, K, Fe, Cu, Ag, H, with Cl2, O2, water and acid. N, C, O and Au are not
+# here because they were already covered: `birkeland_eyde` and
+# `haber_process` (N2), `syngas` (carbon burning), `hydrogen`
+# (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold with Cl2,
+# aqua regia, cyanide). A second copy would be two templates for one
+# reaction.
+#
+# A family, not `_STANDARD`: every one takes a bare atom or ion, and the
+# organic set should not sweep metals over organic substrates. Written the
+# way the neighbours are: a metal is `[M+0;X0]`, H2 is `[H][H]`, an ionic
+# product is its ions (no lattice, no counter-ion), a covalent oxide is a
+# graph. Each is the net equation with its stoichiometry written out, so the
+# arity is high; the guided pass in `explore` is what reaches them.
+#
+# Whether a metal reacts is a fact about the activity series, not about the
+# graph, and nothing here carries it: `iron_acid_displacement` is written for
+# iron and will not fire on copper only because the SMARTS says [Fe].
+
+# P4 as RDKit sees it: an aromatic tetrahedron, matched by atomic number.
+P4_PATTERN = "[#15:1]12[#15:2]3[#15:3]1[#15:4]23"
+
+HYDROGEN_CHLORINE_COMBUSTION = ReactionTemplate(
+    name="hydrogen_chlorine_combustion",
+    reaction_smarts="[H:1][H:2].[Cl:3][Cl:4]>>[H:1][Cl:3].[H:2][Cl:4]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"initiation": "light or a spark", "hazard": "explosive"},
+    notes="H2 + Cl2 -> 2 HCl, the industrial hydrogen chloride synthesis. A "
+          "radical chain that explodes once started; neither the chain nor "
+          "the initiation is represented. HCl is the molecule, not the "
+          "ions it gives in water.",
+)
+
+PHOSPHORUS_COMBUSTION = ReactionTemplate(
+    name="phosphorus_combustion",
+    # RDKit reads `P12P3P1P23` as an aromatic cage, so a bare `P` never
+    # matches it; the atomic number does.
+    reaction_smarts=f"{P4_PATTERN}.[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ".[O:11]=[O:12].[O:13]=[O:14]"
+                    ">>[P:1]1(=[O:5])([O:9][P:2]2(=[O:6])[O:12][P:3]3(=[O:7])"
+                    "[O:10]1)[O:11][P:4](=[O:8])([O:13]2)[O:14]3",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"hazard": "white phosphorus ignites in air"},
+    notes="P4 + 5 O2 -> P4O10. The cage has one bridging oxygen on each of "
+          "the six edges and one terminal oxygen per phosphorus. Limited "
+          "oxygen gives P4O6, which is not written. Takes the P4 molecule: "
+          "red phosphorus is a polymer with no graph here.",
+)
+
+PHOSPHORUS_PENTOXIDE_HYDRATION = ReactionTemplate(
+    name="phosphorus_pentoxide_hydration",
+    reaction_smarts="[P:1]1(=[O:5])([O:9][P:2]2(=[O:6])[O:12][P:3]3(=[O:7])"
+                    "[O:10]1)[O:11][P:4](=[O:8])([O:13]2)[O:14]3"
+                    ".[OH2:15].[OH2:16].[OH2:17].[OH2:18].[OH2:19].[OH2:20]"
+                    ">>[P:1](=[O:5])([OH1:9])([OH1:10])[OH1:11]"
+                    ".[P:2](=[O:6])([OH1:15])([OH1:12])[OH1:13]"
+                    ".[P:3](=[O:7])([OH1:16])([OH1:18])[OH1:14]"
+                    ".[P:4](=[O:8])([OH1:17])([OH1:19])[OH1:20]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"enthalpy": "violently exothermic"},
+    notes="P4O10 + 6 H2O -> 4 H3PO4. Each of the six bridging oxygens takes "
+          "one water: the cage opens at every edge, which is why the "
+          "reactant is the cage and not P2O5. The pyro- and polyphosphoric "
+          "acids that form with less water are not written, and phosphoric "
+          "acid is the neutral molecule, not its ions.",
+)
+
+POTASSIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="potassium_water_hydrogen",
+    reaction_smarts="[K+0;X0:1].[K+0;X0:2].[OH2:3].[OH2:4]"
+                    ">>[K+:1].[K+:2].[OH1-:3].[OH1-:4].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 K + 2 H2O -> 2 KOH + H2, the potassium counterpart of "
+          "`sodium_water_hydrogen`. Faster and more violent: the hydrogen "
+          "ignites, lilac with potassium vapour, which is not represented. "
+          "Net ionic, no lattice.",
+)
+
+POTASSIUM_CHLORINATION = ReactionTemplate(
+    name="potassium_chlorination",
+    reaction_smarts="[K+0;X0:1].[K+0;X0:2].[Cl:3][Cl:4]"
+                    ">>[K+:1].[K+:2].[Cl-:3].[Cl-:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    notes="2 K + Cl2 -> 2 KCl, written as the ions with nothing to say they "
+          "form one lattice. Burns with a lilac flame; the heat released "
+          "and the flame are not represented.",
+)
+
+IRON_OXIDATION = ReactionTemplate(
+    name="iron_oxidation",
+    reaction_smarts="[Fe+0;X0:1].[Fe+0;X0:2].[Fe+0;X0:3].[Fe+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[Fe:1][O:6][Fe:2]=[O:7]"
+                    ".[O:8]=[Fe:3][O:9][Fe:4]=[O:10]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="4 Fe + 3 O2 -> 2 Fe2O3, with Fe2O3 as the graph `thermite` uses. "
+          "Rust is hydrated iron(III) oxide, formed through Fe2+ in the "
+          "presence of water, and dry oxidation gives Fe3O4 as well; "
+          "neither is written, and the water that rusting needs is absent.",
+)
+
+IRON_ACID_DISPLACEMENT = ReactionTemplate(
+    name="iron_acid_displacement",
+    reaction_smarts="[Fe+0;X0:1].[H+:2].[H+:3]>>[Fe+2:1].[H+0:2][H+0:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"cell_potential_V": "+0.44"},
+    notes="Fe + 2 H+ -> Fe2+ + H2, the iron counterpart of "
+          "`metal_acid_displacement`. Gives iron(II) with a non-oxidising "
+          "acid; nitric acid gives iron(III) and no hydrogen, which this "
+          "does not say. Net ionic, no counter-ion.",
+)
+
+COPPER_OXIDATION = ReactionTemplate(
+    name="copper_oxidation",
+    reaction_smarts="[Cu+0;X0:1].[Cu+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Cu:1].[O:4]=[Cu:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": ">~200"},
+    notes="2 Cu + O2 -> 2 CuO. Below about 200 C the product is Cu2O, which "
+          "is not written, and CuO is the graph O=Cu, not a lattice. The "
+          "patina of damp air (a basic carbonate) is another reaction.",
+)
+
+COPPER_CHLORINATION = ReactionTemplate(
+    name="copper_chlorination",
+    reaction_smarts="[Cu+0;X0:1].[Cl:2][Cl:3]>>[Cl:2][Cu:1][Cl:3]",
+    reaction_class="synthesis",
+    evidence="literature",
+    confidence=0.7,
+    notes="Cu + Cl2 -> CuCl2, as the covalent graph `metal_acid_displacement` "
+          "uses for ZnCl2. Copper(II) chloride is a polymeric solid. The "
+          "chloride goes to CuCl on heating, and neither the heat nor that "
+          "step is represented.",
+)
+
+COPPER_NITRIC_ACID_DISSOLUTION = ReactionTemplate(
+    name="copper_nitric_acid_dissolution",
+    reaction_smarts="[Cu+0;X0:1].[O:2]=[N+:3]([O-:4])[O-:5]"
+                    ".[O:6]=[N+:7]([O-:8])[O-:9]"
+                    ".[H+:10].[H+:11].[H+:12].[H+:13]"
+                    ">>[Cu+2:1].[O:2]=[NH0+:3][O-:4].[O:6]=[NH0+:7][O-:8]"
+                    ".[O+0:5]([H+0:10])[H+0:11].[O+0:9]([H+0:12])[H+0:13]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"medium": "concentrated nitric acid",
+                "hazard": "brown NO2 gas"},
+    notes="Cu + 4 H+ + 2 NO3- -> Cu2+ + 2 NO2 + 2 H2O, the copper "
+          "counterpart of `nitric_acid_parting`. Dilute acid gives NO "
+          "instead, which is not written. NO2 is the neutral radical "
+          "graph, as in the silver template, and dimerises to N2O4.",
+)
+
+SILVER_TARNISH = ReactionTemplate(
+    name="silver_tarnish",
+    reaction_smarts="[Ag+0;X0:1].[Ag+0;X0:2].[Ag+0;X0:3].[Ag+0;X0:4]"
+                    ".[SH2:5].[SH2:6].[O:7]=[O:8]"
+                    ">>[Ag:1][SH0:5][Ag:2].[Ag:3][SH0:6][Ag:4]"
+                    ".[OH2+0:7].[OH2+0:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="4 Ag + 2 H2S + O2 -> 2 Ag2S + 2 H2O. Silver does not react with "
+          "dry O2 or with H2S in its absence; the oxygen is what oxidises "
+          "it, and the hundredths of a ppm of sulfide in air are what "
+          "tarnish it. Ag2S is the graph Ag-S-Ag, not a lattice.",
+)
+
 #: Reaction families, each registered from the tests that exercise it.
 GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
     "haber_process": (
@@ -5037,6 +5222,19 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         HYDROHALIC_ACID_NEUTRALIZATION,
         BICARBONATE_ACIDIFICATION,
         AMMONIUM_CARBOXYLATE_FORMATION,
+    ),
+    "elements": (
+        HYDROGEN_CHLORINE_COMBUSTION,
+        PHOSPHORUS_COMBUSTION,
+        PHOSPHORUS_PENTOXIDE_HYDRATION,
+        POTASSIUM_WATER_HYDROGEN,
+        POTASSIUM_CHLORINATION,
+        IRON_OXIDATION,
+        IRON_ACID_DISPLACEMENT,
+        COPPER_OXIDATION,
+        COPPER_CHLORINATION,
+        COPPER_NITRIC_ACID_DISSOLUTION,
+        SILVER_TARNISH,
     ),
     "strong_acid_base": (
         HYDROHALIC_ACID_IONIZATION,
