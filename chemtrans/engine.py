@@ -347,12 +347,20 @@ class ChemTransEngine:
         only what is there; the rest is surplus from the same step and needs
         no separate resolution.
         """
-        remaining = list(frontier)
+        # One pass over the frontier: count what is wanted by canonical SMILES,
+        # then take the first matching entries in frontier order. The old
+        # nested scan plus pop(i) was quadratic in the frontier size.
+        wanted: dict[str, int] = {}
         for molecule in consumed:
-            for i, candidate in enumerate(remaining):
-                if candidate.canonical_smiles == molecule.canonical_smiles:
-                    remaining.pop(i)
-                    break
+            smiles = molecule.canonical_smiles
+            wanted[smiles] = wanted.get(smiles, 0) + 1
+        remaining: list[Molecule] = []
+        for candidate in frontier:
+            smiles = candidate.canonical_smiles
+            if wanted.get(smiles, 0):
+                wanted[smiles] -= 1
+            else:
+                remaining.append(candidate)
         return remaining
 
     def diagnose(self, reactants: list[str], top_k: int = 20) -> dict:

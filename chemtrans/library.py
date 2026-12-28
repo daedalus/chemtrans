@@ -1178,6 +1178,22 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("[Cl][Pa]([Cl])([Cl])([Cl])[Cl]",
                    "[Cl][Pa]([Cl])([Cl])([Cl])[Cl]"),
                   "protactinium + chlorine -> protactinium pentachloride"),
+    KnownReaction("neon_protonation",
+                  ("[Ne]", "[H+]"),
+                  ("[NeH+]",),
+                  "neon + proton -> neon hydride ion"),
+    KnownReaction("argon_protonation",
+                  ("[Ar]", "[H+]"),
+                  ("[ArH+]",),
+                  "argon + proton -> argon hydride ion"),
+    KnownReaction("krypton_protonation",
+                  ("[Kr]", "[H+]"),
+                  ("[KrH+]",),
+                  "krypton + proton -> krypton hydride ion"),
+    KnownReaction("radon_protonation",
+                  ("[Rn]", "[H+]"),
+                  ("[RnH+]",),
+                  "radon + proton -> radon hydride ion"),
 )
 
 
@@ -6272,6 +6288,46 @@ RADIUM_WATER_HYDROGEN = ReactionTemplate(
           "decay are not represented.",
 )
 
+NEON_PROTONATION = ReactionTemplate(
+    name="neon_protonation",
+    reaction_smarts="[Ne:1].[H+:2]>>[NeH+:1]",
+    reaction_class="association",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"phase": "gas"},
+    notes="Ne + H+ -> NeH+, radiative association: a photon carries the energy off and is not represented. Neon has no stable neutral compounds, so only this gas-phase ion exists.",
+)
+
+ARGON_PROTONATION = ReactionTemplate(
+    name="argon_protonation",
+    reaction_smarts="[Ar:1].[H+:2]>>[ArH+:1]",
+    reaction_class="association",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"phase": "gas"},
+    notes="Ar + H+ -> ArH+, radiative association: a photon carries the energy off and is not represented. Argon has no stable neutral compounds, so only this gas-phase ion exists.",
+)
+
+KRYPTON_PROTONATION = ReactionTemplate(
+    name="krypton_protonation",
+    reaction_smarts="[Kr:1].[H+:2]>>[KrH+:1]",
+    reaction_class="association",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"phase": "gas"},
+    notes="Kr + H+ -> KrH+, radiative association: a photon carries the energy off and is not represented. Krypton has no stable neutral compounds under standard conditions; only this gas-phase ion exists.",
+)
+
+RADON_PROTONATION = ReactionTemplate(
+    name="radon_protonation",
+    reaction_smarts="[Rn:1].[H+:2]>>[RnH+:1]",
+    reaction_class="association",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"phase": "gas"},
+    notes="Rn + H+ -> RnH+, radiative association: a photon carries the energy off and is not represented. Radon is radioactive and has no stable neutral compounds; its radiation and decay are not represented.",
+)
+
 FRANCIUM_WATER_HYDROGEN = ReactionTemplate(
     name="francium_water_hydrogen",
     reaction_smarts="[Fr+0;X0:1].[Fr+0;X0:2].[OH2:3].[OH2:4]"
@@ -6720,6 +6776,10 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         HYDROGEN_ASTATIDE_FORMATION,
         ACTINIUM_ACID_DISPLACEMENT,
         PROTACTINIUM_CHLORINATION,
+        NEON_PROTONATION,
+        ARGON_PROTONATION,
+        KRYPTON_PROTONATION,
+        RADON_PROTONATION,
     ),
     "uranium": (
         URANIUM_OXIDATION,

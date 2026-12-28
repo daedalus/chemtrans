@@ -898,7 +898,7 @@ with three O-, so those templates are written for that form. Like `acid_base`,
 a family and not part of the organic set, for the reason the bare ions give.
 `tests/test_strong_acid_base.py`.
 
-`elements` holds 89 reactions of the bare elements with the usual
+`elements` holds 93 reactions of the bare elements with the usual
 partners: hydrogen with chlorine and with bromine; phosphorus with oxygen (P4
 to P4O10) and the oxide with water (to phosphoric acid); lithium, sodium,
 magnesium and calcium with water, oxygen, chlorine or acid; potassium with
@@ -920,8 +920,10 @@ and astatine, actinium and protactinium. Nitrogen,
 carbon, oxygen, gold and uranium are absent because `birkeland_eyde`,
 `haber_process`, `syngas`, `hydrogen`, `ozone`, `precious_metals` and the
 `uranium` family already hold their basic reactions. The remaining noble
-gases are not written: neon and argon form no stable compounds, and RDKit
-refuses a bond to krypton.
+gases are not written as neutral molecules: neon and argon form no stable
+compounds, and RDKit refuses a bond to krypton. Krypton and radon do form
+gas-phase hydride ions (`[KrH+]`, `[RnH+]`) via the new `*_protonation`
+templates; neon and argon have none.
 Each is a net equation with its stoichiometry written out, so most take five
 to seven reactants. Whether a metal reacts is the activity series, which no
 template carries: `iron_acid_displacement` refuses copper only because its

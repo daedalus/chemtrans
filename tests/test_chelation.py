@@ -10,6 +10,8 @@ The tests below cover the perception that fixes it, and, at the end, the
 thing it still cannot do: the chelate effect is thermodynamics, not
 topology.
 """
+from itertools import pairwise
+
 import pytest
 
 pytest.importorskip("rdkit")
@@ -20,6 +22,8 @@ from chemtrans.chelation import (
     FAVOURED_RING_SIZES,
     MAX_CHELATE_RING_SIZE,
     NON_METALS,
+    _chelate_rings,
+    _ligand_bindings,
     analyze_chelation,
     chelate_rings,
     denticity,
@@ -378,3 +382,58 @@ def test_ring_size_decides_in_exactly_one_place():
     assert max(FAVOURED_RING_SIZES) < MAX_CHELATE_RING_SIZE
     assert any("would be missed" in l
                for l in analyze_chelation(HOPO_ZR).limitations)
+
+
+# ==========================================================================
+# Deduplicating donors and paths without rescanning lists
+# ==========================================================================
+
+def _star_ligand(donors: int):
+    """One acceptor bound to a chain of `donors` nitrogens, so every donor
+    is in one ligand and only neighbours along the chain close a small ring."""
+    rw = Chem.RWMol()
+    acceptor = rw.AddAtom(Chem.Atom(44))          # Ru
+    indices = [rw.AddAtom(Chem.Atom(7)) for _ in range(donors)]  # N
+    for index in indices:
+        rw.AddBond(acceptor, index, Chem.BondType.DATIVE)
+    for first, second in pairwise(indices):
+        rw.AddBond(first, second, Chem.BondType.SINGLE)
+    mol = rw.GetMol()
+    Chem.SanitizeMol(mol)
+    return mol, {acceptor: indices}
+
+
+def test_regression_ligand_bindings_groups_one_connected_ligand():
+    mol, donors_by_acceptor = _star_ligand(6)
+    bindings = _ligand_bindings(mol, donors_by_acceptor)
+    assert len(bindings) == 1
+    assert bindings[0].donor_indices == (1, 2, 3, 4, 5, 6)
+    assert bindings[0].donor_symbols == ("N",) * 6
+
+
+def test_regression_chelate_rings_rejects_paths_through_a_third_donor():
+    mol, donors_by_acceptor = _star_ligand(6)
+    rings = _chelate_rings(mol, donors_by_acceptor)
+    assert [r.donor_indices for r in rings] == [
+        (1, 2), (2, 3), (3, 4), (4, 5), (5, 6)]
+    assert [r.size for r in rings] == [3] * 5
+
+
+def test_regression_ligand_bindings_when_a_donor_is_an_acceptor():
+    """A dative bond between two metals: the second metal is its own donor
+    group on the first, and still gathers its own ligand."""
+    rw = Chem.RWMol()
+    metal1 = rw.AddAtom(Chem.Atom(44))            # Ru
+    metal2 = rw.AddAtom(Chem.Atom(78))            # Pt
+    donor1 = rw.AddAtom(Chem.Atom(7))             # N
+    donor2 = rw.AddAtom(Chem.Atom(7))             # N
+    rw.AddBond(metal1, metal2, Chem.BondType.DATIVE)
+    rw.AddBond(metal1, donor1, Chem.BondType.DATIVE)
+    rw.AddBond(metal2, donor2, Chem.BondType.DATIVE)
+    mol = rw.GetMol()
+    Chem.SanitizeMol(mol)
+
+    bindings = _ligand_bindings(mol, {metal1: [metal2, donor1],
+                                      metal2: [donor2]})
+    assert [b.donor_indices for b in bindings] == [
+        (metal2,), (donor1,), (donor2,)]

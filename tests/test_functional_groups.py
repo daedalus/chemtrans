@@ -11,6 +11,8 @@ pytest.importorskip("rdkit")
 
 from chemtrans import (
     GROUP_PATTERNS,
+    GroupMatch,
+    OrganicProfile,
     analyze_groups,
     degree_of_unsaturation,
     functional_groups,
@@ -180,6 +182,18 @@ def test_carbon_count_is_not_a_verdict_on_being_organic():
     assert profile.carbon_count == 1
     assert profile.names == ()
     assert analyze_groups("CC(C)=O").names == ("ketone", "carbonyl")
+
+
+def test_regression_names_keeps_first_seen_order_without_repeats():
+    """`names` deduplicates in one pass; the result must stay in the order
+    each name first appears, not in set or sorted order."""
+    names = ["ester", "carbonyl", "ester", "ether", "carbonyl", "ester"]
+    matches = tuple(GroupMatch(name=name, atom_indices=(i,), smarts="")
+                     for i, name in enumerate(names))
+    profile = OrganicProfile(matches=matches, carbon_count=0,
+                              degree_of_unsaturation=None,
+                              warnings=[], limitations=[])
+    assert profile.names == ("ester", "carbonyl", "ether")
 
 
 def test_an_enol_does_not_report_a_ketone():

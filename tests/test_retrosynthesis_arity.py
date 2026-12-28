@@ -116,6 +116,21 @@ def test_consuming_a_repeated_molecule_takes_one_copy_each_time():
     assert [m.canonical_smiles for m in remaining] == ["CCO"]
 
 
+def test_regression_consuming_keeps_frontier_order_and_takes_the_first_match():
+    """Removal matches on canonical SMILES, one occurrence per consumed
+    molecule, the first matching entry in frontier order; the rest keep their
+    order and identity."""
+    engine = ChemTransEngine()
+    first, second = mol("N"), mol("[NH3]")
+    assert first.canonical_smiles == second.canonical_smiles == "N"
+    frontier = [first, mol("CCO"), second, mol("CC(=O)O")]
+
+    remaining = engine._without(frontier, [second, mol("CCO")])
+    assert [m.canonical_smiles for m in remaining] == ["N", "CC(=O)O"]
+    assert remaining[0] is second
+    assert engine._without(frontier, []) == frontier
+
+
 # --------------------------------------------------------------------------
 # The arity brake
 # --------------------------------------------------------------------------

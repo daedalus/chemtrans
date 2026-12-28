@@ -165,30 +165,38 @@ class ChelationReport:
                 "warnings": self.warnings, "limitations": self.limitations}
 
 
-def _ligand_path(mol, start: int, goal: int, acceptors: frozenset[int]):
-    """Shortest path from `start` to `goal` that stays inside the ligand.
+def _paths_within(mol, start: int, acceptors: frozenset[int],
+                  max_distance: int) -> dict[int, tuple[int, ...]]:
+    """Shortest paths from `start` to every atom at most `max_distance`
+    bonds away that stays inside the ligand.
 
     Breadth-first, with every acceptor excluded, so the path cannot take a
     short cut back through a metal: that would make a two-donor ring out of
-    two ligands that are not joined to each other. Returns the atoms in
-    order, or None when the donors sit on different ligands.
+    two ligands that are not joined to each other. `max_distance` bounds the
+    BFS: a chelate ring is no larger than `MAX_CHELATE_RING_SIZE`, so atoms
+    beyond that radius can never be part of a reported ring.
     """
     previous: dict[int, int | None] = {start: None}
-    queue = deque([start])
+    queue = deque([(start, 0)])
     while queue:
-        current = queue.popleft()
+        current, distance = queue.popleft()
+        if distance >= max_distance:
+            continue
         for neighbour in mol.GetAtomWithIdx(current).GetNeighbors():
             index = neighbour.GetIdx()
             if index in previous or index in acceptors:
                 continue
             previous[index] = current
-            if index == goal:
-                path = [index]
-                while previous[path[-1]] is not None:
-                    path.append(previous[path[-1]])
-                return tuple(reversed(path))
-            queue.append(index)
-    return None
+            queue.append((index, distance + 1))
+    paths: dict[int, tuple[int, ...]] = {}
+    for atom in previous:
+        path = [atom]
+        parent = previous[atom]
+        while parent is not None:
+            path.append(parent)
+            parent = previous[parent]
+        paths[atom] = tuple(reversed(path))
+    return paths
 
 
 def _chelate_rings(mol, donors_by_acceptor: dict[int, list[int]]):
@@ -207,24 +215,85 @@ def _chelate_rings(mol, donors_by_acceptor: dict[int, list[int]]):
     """
     acceptors = frozenset(donors_by_acceptor)
     rings = []
+    # Length of the path between two donors is at most MAX - 1 atoms, i.e.
+    # MAX - 2 bonds, since the acceptor adds one atom to the ring.
+    max_distance = MAX_CHELATE_RING_SIZE - 2
     for acceptor, donors in sorted(donors_by_acceptor.items()):
         donor_set = frozenset(donors)
-        for i, first in enumerate(sorted(donors)):
-            for second in sorted(donors)[i + 1:]:
-                path = _ligand_path(mol, first, second, acceptors)
+        ordered = sorted(donors)
+        for i, first in enumerate(ordered):
+            if i + 1 >= len(ordered):
+                break
+            # One BFS per first donor, shared by every second donor, rather
+            # than one BFS per pair; and each unordered pair once.
+            paths = _paths_within(mol, first, acceptors, max_distance)
+            for second in ordered[i + 1:]:
+                path = paths.get(second)
                 if path is None:
                     continue
                 # +1 for the acceptor, which closes the path into a ring.
                 size = len(path) + 1
                 if size > MAX_CHELATE_RING_SIZE:
                     continue
-                if donor_set & set(path[1:-1]):
+                # Any third donor of this acceptor on the path means the loop
+                # is the larger one, not a ring of its own.
+                if not donor_set.isdisjoint(path[1:-1]):
                     continue
                 rings.append(_ring(mol, size, acceptor, path))
     # Sorted so the report does not depend on the order the bonds were
     # written in: FastFindRings returned a different set for the same
     # complex written two ways.
     return tuple(sorted(rings, key=lambda r: (r.size, r.atoms)))
+
+
+def _ligand_components(mol, acceptors: frozenset[int]) -> dict[int, int]:
+    """Component of every non-acceptor atom in the graph with acceptors
+    removed. Two atoms share a component exactly when a path that never
+    enters an acceptor joins them."""
+    component_of: dict[int, int] = {}
+    next_component = 0
+    for atom in mol.GetAtoms():
+        start = atom.GetIdx()
+        if start in acceptors or start in component_of:
+            continue
+        component_of[start] = next_component
+        queue = deque([start])
+        while queue:
+            current = queue.popleft()
+            for neighbour in mol.GetAtomWithIdx(current).GetNeighbors():
+                index = neighbour.GetIdx()
+                if index in acceptors or index in component_of:
+                    continue
+                component_of[index] = next_component
+                queue.append(index)
+        next_component += 1
+    return component_of
+
+
+def _donors_together(mol, first: int, remaining: list[int],
+                     acceptors: frozenset[int],
+                     component_of: dict[int, int]) -> list[int]:
+    """The donors of `remaining` that one path, never through an acceptor,
+    joins to `first`."""
+    if first in acceptors:
+        # A donor that is itself an acceptor cannot be entered by the path;
+        # it only gathers the components its own non-acceptor neighbours
+        # belong to.
+        adjacent: set[int] = set()
+        for neighbour in mol.GetAtomWithIdx(first).GetNeighbors():
+            index = neighbour.GetIdx()
+            if index not in acceptors:
+                adjacent.add(component_of[index])
+        return [
+            d for d in remaining
+            if d == first
+            or (d not in acceptors and component_of[d] in adjacent)
+        ]
+    component = component_of[first]
+    return [
+        d for d in remaining
+        if d not in acceptors and component_of[d] == component
+    ]
 
 
 def _ligand_bindings(mol, donors_by_acceptor: dict[int, list[int]]):
@@ -236,15 +305,17 @@ def _ligand_bindings(mol, donors_by_acceptor: dict[int, list[int]]):
     per metal, with the donors it gives that one.
     """
     acceptors = frozenset(donors_by_acceptor)
+    # Components are computed once for the whole molecule instead of running
+    # a BFS for every donor pair (the old O(donors^2) path checks).
+    component_of = _ligand_components(mol, acceptors)
     bindings = []
     for acceptor, donors in sorted(donors_by_acceptor.items()):
         remaining = sorted(donors)
         while remaining:
-            first = remaining[0]
-            together = [d for d in remaining
-                        if d == first
-                        or _ligand_path(mol, first, d, acceptors) is not None]
-            remaining = [d for d in remaining if d not in together]
+            together = _donors_together(mol, remaining[0], remaining,
+                                       acceptors, component_of)
+            grouped = set(together)
+            remaining = [d for d in remaining if d not in grouped]
             bindings.append(LigandBinding(
                 acceptor_index=acceptor,
                 acceptor_symbol=mol.GetAtomWithIdx(acceptor).GetSymbol(),

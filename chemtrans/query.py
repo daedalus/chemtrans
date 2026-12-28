@@ -773,7 +773,8 @@ def _check_aggregate(selected: Sequence[str], group_by: Sequence[str],
             raise QueryError("GROUP BY needs COUNT(*) in the select list; "
                              "no other aggregate is implemented.")
         return
-    ungrouped = [c for c in selected if c not in group_by]
+    grouped = set(group_by)
+    ungrouped = [c for c in selected if c not in grouped]
     if ungrouped and not group_by:
         raise QueryError(
             f"COUNT(*) alongside {', '.join(repr(c) for c in ungrouped)} "
@@ -794,7 +795,8 @@ def _checked_order(columns: Sequence[str],
     `columns` is what the sort can see: every column of the table for an
     ungrouped query, and only what COUNT(*) produced for a grouped one.
     """
-    unknown = [c for c, _ in keys if c not in columns]
+    known = set(columns)
+    unknown = [c for c, _ in keys if c not in known]
     if unknown:
         raise QueryError(
             f"Cannot order by {', '.join(repr(c) for c in unknown)} in a "
@@ -822,6 +824,15 @@ def _cell(value: Any) -> str:
     return str(value)
 
 
+def _clipped(value: Any, width: int) -> str:
+    """One cell as text, cut to `width` characters with an ellipsis when
+    longer, so one row stays one line."""
+    text = _cell(value)
+    if len(text) > width:
+        return text[:width - 1] + "\u2026"
+    return text
+
+
 def _row(cells: Sequence[str], widths: Sequence[int]) -> str:
     """One line of the table, padded and with the trailing padding dropped."""
     return "  ".join(c.ljust(w)
@@ -837,8 +848,8 @@ def render_table(result: QueryResult, *, width: int = 48) -> str:
     """
     if not result.rows:
         return f"no rows ({result.total} matched)\n"
-    cells = [[_cell(r[c])[:width - 1] + "\u2026" if len(_cell(r[c])) > width
-              else _cell(r[c]) for c in result.columns] for r in result.rows]
+    cells = [[_clipped(r[c], width) for c in result.columns]
+             for r in result.rows]
     widths = [max(len(c), *(len(row[i]) for row in cells))
               for i, c in enumerate(result.columns)]
     lines = [_row(result.columns, widths), "  ".join("-" * w for w in widths)]

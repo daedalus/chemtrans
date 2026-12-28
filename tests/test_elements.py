@@ -196,6 +196,10 @@ CASES = [
      ["H2", "H2", "H2", "Ac+3", "Ac+3"]),
     ("protactinium_chlorination",
      ["[Pa]", "[Pa]"] + ["ClCl"] * 5, ["Cl5Pa", "Cl5Pa"]),
+    ("neon_protonation", ["[Ne]", "[H+]"], ["HNe+"]),
+    ("argon_protonation", ["[Ar]", "[H+]"], ["HAr+"]),
+    ("krypton_protonation", ["[Kr]", "[H+]"], ["HKr+"]),
+    ("radon_protonation", ["[Rn]", "[H+]"], ["HRn+"]),
 ]
 
 #: Lanthanides in the shared `lanthanide_oxidation` template; each gives its
@@ -211,8 +215,8 @@ def _predict(name, reactants):
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 89
-    assert len(ChemTransEngine(templates).templates) == 89
+    assert len(templates) == 93
+    assert len(ChemTransEngine(templates).templates) == 93
     assert {t.name for t in templates} == {c[0] for c in CASES}
 
 

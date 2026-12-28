@@ -41,6 +41,7 @@ defect in the module rather than a limit of the library.
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import product as _tuples
@@ -131,10 +132,12 @@ def _combination_count(pool_size: int, max_reactants: int) -> int:
     return sum(pool_size ** n for n in range(1, max_reactants + 1))
 
 
-def _guided_candidates(engine,
-                       pool: list[Molecule],
-                       max_reactants: int) -> dict[str, list[tuple[int, ...]]]:
-    """Reactant sets worth trying for each template the flat sweep misses.
+def _guided_positions(engine,
+                      pool: list[Molecule],
+                      max_reactants: int
+                      ) -> dict[str, tuple[tuple[int, ...], ...]]:
+    """Per-template reactant positions worth trying for templates the flat
+    sweep misses.
 
     A template consuming more molecules than `max_reactants` is unreachable
     by combinations of the pool -- and raising `max_reactants` to its arity
@@ -151,8 +154,11 @@ def _guided_candidates(engine,
 
     Templates within `max_reactants` are left to the flat sweep, which
     already covers every combination of them.
+
+    Returns the positions rather than the expanded candidates so the caller
+    can check the product's size before building it.
     """
-    candidates: dict[str, list[tuple[int, ...]]] = {}
+    positions_by_template: dict[str, tuple[tuple[int, ...], ...]] = {}
     for template in engine.templates:
         arity = reaction_arity(template.reaction_smarts)
         if arity <= max_reactants:
@@ -160,8 +166,8 @@ def _guided_candidates(engine,
         positions = matching_reactant_positions(template.reaction_smarts, pool)
         if not all(positions):
             continue
-        candidates[template.name] = list(_tuples(*positions))
-    return candidates
+        positions_by_template[template.name] = positions
+    return positions_by_template
 
 
 def explore(engine,
@@ -247,9 +253,14 @@ def explore(engine,
     # checked before any reaction does. Matching patterns against the shelf
     # is linear in the pool and in the templates; only the product of the
     # matches can grow, and that is what the bound below counts.
-    guided_sets = (_guided_candidates(engine, pool, max_reactants)
+    guided_sets = (_guided_positions(engine, pool, max_reactants)
                    if guided else {})
-    guided_size = sum(len(sets) for sets in guided_sets.values())
+    # Counted from the position sizes, before any candidate tuple is built:
+    # an over-budget product must be refused, not materialized first.
+    guided_size = sum(
+        math.prod(len(position) for position in positions)
+        for positions in guided_sets.values()
+    )
     if guided_size > max_combinations:
         raise ValueError(
             f"the {len(guided_sets)} templates needing more than "
@@ -310,8 +321,8 @@ def explore(engine,
     # The second pass: the templates the first could not reach. Deduplication
     # is shared with the first, so a candidate both passes produce is one
     # finding.
-    for candidates in guided_sets.values():
-        for indices in candidates:
+    for positions in guided_sets.values():
+        for indices in _tuples(*positions):
             record([pool[index] for index in indices])
 
     return sorted(

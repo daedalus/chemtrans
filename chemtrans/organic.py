@@ -130,11 +130,8 @@ class OrganicProfile:
     @property
     def names(self) -> tuple[str, ...]:
         """Each group found once, in `GROUP_PATTERNS` order."""
-        seen: list[str] = []
-        for match in self.matches:
-            if match.name not in seen:
-                seen.append(match.name)
-        return tuple(seen)
+        # dict.fromkeys is the ordered set: one pass, first mention wins.
+        return tuple(dict.fromkeys(match.name for match in self.matches))
 
     def count(self, name: str) -> int:
         """How many times one group was matched.

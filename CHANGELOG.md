@@ -4,6 +4,17 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Noble gas protonation
+
+- **New `association` templates** for neon, argon, krypton and radon
+  protonation (`neon_protonation`, `argon_protonation`,
+  `krypton_protonation`, `radon_protonation`), each `[X] + [H+] -> [XH+]`
+  as gas-phase ions, confidence 0.5, `tests/test_elements.py`.
+- **`elements` grows from 89 to 93** with the four noble gas protonation
+  templates. Library 376 templates, 36 families. All four are in
+  `KNOWN_REACTIONS` (now 121 entries); the PubChem and CAS tables now cover
+  231 molecules.
+
 ### Basic elements, seventh batch
 
 - **`elements` grows from 86 to 89** with astatine, actinium and

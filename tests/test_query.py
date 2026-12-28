@@ -30,7 +30,7 @@ from chemtrans import (
     run_query,
     template,
 )
-from chemtrans.query import COUNT_STAR, QueryTable, _cached
+from chemtrans.query import COUNT_STAR, QueryResult, QueryTable, _cached, _cell
 from chemtrans.repl import Shell, run_shell, shell_database
 
 # Four templates written for this file and nowhere else. The language tests
@@ -536,6 +536,34 @@ def test_render_truncates_a_long_cell_and_marks_it():
     # The whole value is still in the JSON form.
     assert result.to_dict()["rows"][0]["reaction_smarts"] == \
         FAMILIES["organic"][0].reaction_smarts
+
+
+def test_regression_render_table_formats_each_cell_once(monkeypatch):
+    """`render_table` converts each cell once instead of once per use, so a
+    wide table does not pay for repeated `_cell` calls."""
+    calls = []
+    original = _cell
+
+    def counting(value):
+        calls.append(value)
+        return original(value)
+
+    monkeypatch.setattr("chemtrans.query._cell", counting)
+    result = run_query("SELECT name, confidence FROM templates LIMIT 2",
+                       tables())
+    text = render_table(result, width=12)
+    assert len(calls) == len(result.rows) * len(result.columns)
+    assert "(2 rows of 4)" in text
+
+
+def test_regression_render_table_truncates_only_past_the_width():
+    rows = [{"name": "x" * 12}, {"name": "x" * 13}, {"name": "x" * 11}]
+    result = QueryResult(columns=["name"], rows=rows, total=len(rows),
+                          table="t", limitations=[])
+    lines = render_table(result, width=12).splitlines()
+    assert lines[2].rstrip() == "x" * 12
+    assert lines[3].rstrip() == "x" * 11 + "\u2026"
+    assert lines[4].rstrip() == "x" * 11
 
 
 def test_render_prints_null_and_booleans_readably():
