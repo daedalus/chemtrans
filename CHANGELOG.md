@@ -4,6 +4,14 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Uranium reduction
+
+- **`uranium_tetrafluoride_reduction`**: `UF4 + 2 Mg -> U + 2 MgF2`, the
+  magnesiothermic reduction of uranium tetrafluoride to the metal. In the
+  `uranium` family (now five templates), capped at four uranium neighbours so
+  the UF4 inside UF6 is refused, and balanced against RDKit. Hydride routes
+  and anything nuclear stay unwritten. `tests/test_uranium.py`.
+
 ### Acid strength
 
 - **`chemtrans/pka.py`**: a curated aqueous pKa table (33 entries: strong

@@ -1,7 +1,8 @@
-"""Uranium's conversion chemistry: `library.group("uranium")`, four templates.
+"""Uranium's conversion chemistry: `library.group("uranium")`, five templates.
 
 Metal to dioxide, dioxide to tetrafluoride, tetrafluoride to hexafluoride,
-hexafluoride to uranyl fluoride. Each is a bond edit between named species.
+hexafluoride to uranyl fluoride, and tetrafluoride back to the metal with two
+magnesium atoms. Each is a bond edit between named species.
 
 What is not here, and why it is in a test and not only a comment:
 
@@ -10,8 +11,8 @@ What is not here, and why it is in a test and not only a comment:
   and `test_isotopes_are_invisible_to_every_template` pins that the
   templates treat an isotope-labelled atom like any other, so a firing
   template says nothing about separation or a reactor.
-* **No reduction to the metal and no hydride route.** Not basic chemistry of
-  the element; deliberately not written.
+* **No hydride route.** Not basic chemistry of the element; deliberately not
+  written.
 """
 import pytest
 
@@ -27,6 +28,8 @@ UF4 = "F[U](F)(F)F"
 UF6 = "F[U](F)(F)(F)(F)F"
 UO2F2 = "O=[U](=O)(F)F"
 
+MAGNESIUM = "[Mg]"
+
 CASES = [
     ("uranium_oxidation", ["[U]", O2], ["O2U"]),
     ("uranium_dioxide_hydrofluorination", [UO2] + [HF] * 4,
@@ -34,6 +37,8 @@ CASES = [
     ("uranium_tetrafluoride_fluorination", [UF4, "FF"], ["F6U"]),
     ("uranium_hexafluoride_hydrolysis", [UF6, WATER, WATER],
      ["F2O2U", "HF", "HF", "HF", "HF"]),
+    ("uranium_tetrafluoride_reduction", [UF4, MAGNESIUM, MAGNESIUM],
+     ["F2Mg", "F2Mg", "U"]),
 ]
 
 
@@ -44,7 +49,7 @@ def _predict(name, reactants):
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
     assert {t.name for t in templates} == {c[0] for c in CASES}
-    assert len(ChemTransEngine(templates).templates) == 4
+    assert len(ChemTransEngine(templates).templates) == 5
 
 
 @pytest.mark.parametrize("name,reactants,formulas", CASES,
@@ -65,6 +70,8 @@ def test_each_step_fires_and_validates(name, reactants, formulas):
         pytest.param([UF4, "FF"], [UF6], id="fluorination"),
         pytest.param([UF6, WATER, WATER], [UO2F2] + [HF] * 4,
                      id="hydrolysis"),
+        pytest.param([UF4, MAGNESIUM, MAGNESIUM],
+                     ["[U]", "F[Mg]F", "F[Mg]F"], id="reduction"),
     ],
 )
 def test_atoms_balance(lhs, rhs):
@@ -90,6 +97,17 @@ def test_the_steps_chain_from_the_metal_to_uranyl_fluoride():
     assert final.validation.valid
 
 
+def test_the_tetrafluoride_is_reduced_back_to_the_metal():
+    """UF4 + 2 Mg -> U + 2 MgF2. The uranium comes back as the bare atom the
+    oxidation step starts from, so the family closes into a cycle."""
+    predictions = _predict("uranium_tetrafluoride_reduction",
+                            [UF4, MAGNESIUM, MAGNESIUM])
+    assert predictions
+    assert sorted(m.formula for m in predictions[0].products) == \
+        ["F2Mg", "F2Mg", "U"]
+    assert predictions[0].validation.valid
+
+
 def test_a_template_refuses_the_element_it_was_not_written_for():
     """Control first: uranium fires. Thorium, next to it, does not; and the
     oxide takes hydrogen fluoride but not water in its place."""
@@ -99,6 +117,12 @@ def test_a_template_refuses_the_element_it_was_not_written_for():
                     [UO2] + [HF] * 4)
     assert _predict("uranium_dioxide_hydrofluorination",
                     [UO2] + [WATER] * 4) == []
+    assert _predict("uranium_tetrafluoride_reduction",
+                    [UF4, MAGNESIUM, MAGNESIUM])
+    assert _predict("uranium_tetrafluoride_reduction",
+                    ["F[Th](F)(F)F", MAGNESIUM, MAGNESIUM]) == []
+    assert _predict("uranium_tetrafluoride_reduction",
+                    [UF4, MAGNESIUM]) == []
 
 
 UF8 = "F[U](F)(F)(F)(F)(F)(F)F"
@@ -116,6 +140,10 @@ UF8 = "F[U](F)(F)(F)(F)(F)(F)F"
         pytest.param("uranium_hexafluoride_hydrolysis",
                      [UF6, WATER, WATER], [UF8, WATER, WATER],
                      id="hydrolysis-refuses-a-uranium-with-eight-fluorines"),
+        pytest.param("uranium_tetrafluoride_reduction",
+                     [UF4, MAGNESIUM, MAGNESIUM],
+                     [UF6, MAGNESIUM, MAGNESIUM],
+                     id="reduction-refuses-the-hexafluoride"),
     ],
 )
 def test_a_template_reads_the_whole_uranium_species_not_a_piece_of_one(
@@ -150,3 +178,11 @@ def test_isotopes_are_invisible_to_every_template():
         assert {m.formula for m in labelled[0].products} \
             == {m.formula for m in _predict(
                 "uranium_oxidation", ["[U]", O2])[0].products}
+
+        reduced = _predict("uranium_tetrafluoride_reduction",
+                            [f"F{isotope}(F)(F)F", MAGNESIUM, MAGNESIUM])
+        assert reduced and reduced[0].validation.valid
+        assert {m.formula for m in reduced[0].products} \
+            == {m.formula for m in _predict(
+                "uranium_tetrafluoride_reduction",
+                [UF4, MAGNESIUM, MAGNESIUM])[0].products}

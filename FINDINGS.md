@@ -26,7 +26,7 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 308 | 2026-12-28, `more-elements` |
+| Templates shipped | 309 | 2026-12-28, `uranium-reduction` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
@@ -52,6 +52,19 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — uranium reduction
+
+The previously recorded open choice, now shipped: `UF4 + 2 Mg -> U + 2 MgF2`
+as `uranium_tetrafluoride_reduction` in the `uranium` family.
+
+- The template is capped at `U;X4`, so `UF6 + 2 Mg` returns nothing rather
+  than reducing UF6 to UF2 + 2 MgF2, which is what the unbounded SMARTS does
+  (360 raw product tuples, all `UF2 + 2 MgF2`). `tests/test_uranium.py`
+  pins the refusal alongside the four other uranium scope checks.
+- `explore` is not changed at the default shelf size: the reduction needs
+  three reactants and no registered shelf includes magnesium. The family's
+  existing discovery baseline is unchanged. Templates shipped: 308 -> 309.
 
 ### 2026-12-28 — bicarbonate as an alcohol: the last carbonic reading closed
 

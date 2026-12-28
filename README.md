@@ -907,11 +907,12 @@ RDKit reads P4 as an aromatic cage, so the phosphorus template matches by
 atomic number. A family and not part of the organic set: every one takes a
 bare atom or ion. `tests/test_elements.py`.
 
-`uranium` holds the conversion chemistry of the element, four templates: the
+`uranium` holds the conversion chemistry of the element, five templates: the
 metal to the dioxide, the dioxide with hydrogen fluoride to the tetrafluoride,
-the tetrafluoride with fluorine to the hexafluoride, and the hexafluoride's
-hydrolysis to uranyl fluoride. Reduction to the metal and the hydride route
-are deliberately not written, and nothing is nuclear: a reaction SMARTS edits
+the tetrafluoride with fluorine to the hexafluoride, the hexafluoride's
+hydrolysis to uranyl fluoride, and the tetrafluoride reduced back to the metal
+by two magnesium atoms (`UF4 + 2 Mg -> U + 2 MgF2`). The hydride route is
+deliberately not written, and nothing is nuclear: a reaction SMARTS edits
 bonds, so fission, decay and enrichment cannot be expressed, and the templates
 treat an isotope-labelled atom like any other (pinned in the tests), so a hit
 says nothing about separation or a reactor. `tests/test_uranium.py`.

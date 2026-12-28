@@ -5243,19 +5243,19 @@ HYDROGEN_BROMINE_COMBUSTION = ReactionTemplate(
           "the ions it gives in water.",
 )
 
-# --- uranium: the conversion chemistry, oxide to fluorides to hydrolysis ---
+# --- uranium: the conversion chemistry, oxide to fluorides to metal ---
 #
-# Four graph edits, from the metal to uranyl fluoride. A family, not part of
-# `elements`: a different part of the periodic table with its own hazards,
-# and a reader who wants it should be able to ask for it by name.
+# Five graph edits, from the metal to uranyl fluoride and back from the
+# tetrafluoride. A family, not part of `elements`: a different part of the
+# periodic table with its own hazards, and a reader who wants it should be
+# able to ask for it by name.
 #
-# What is NOT here, on purpose: reduction of the fluoride or oxide to the
-# metal, the hydride route, and anything nuclear. The first two are not basic
-# chemistry of the element. The third cannot be written at all: fission,
-# decay and enrichment change nuclei and isotope ratios, not bonds, and a
-# reaction SMARTS edits bonds. Nothing in this family sees an isotope, so
-# nothing in it is separation, and a template that fires here says nothing
-# about enrichment or about a reactor.
+# What is NOT here, on purpose: the hydride route and anything nuclear. The
+# hydride route is not basic chemistry of the element. The nuclear part
+# cannot be written at all: fission, decay and enrichment change nuclei and
+# isotope ratios, not bonds, and a reaction SMARTS edits bonds. Nothing in
+# this family sees an isotope, so nothing in it is separation, and a template
+# that fires here says nothing about enrichment or about a reactor.
 
 URANIUM_OXIDATION = ReactionTemplate(
     name="uranium_oxidation",
@@ -5316,6 +5316,24 @@ URANIUM_HEXAFLUORIDE_HYDROLYSIS = ReactionTemplate(
           "Which two fluorines stay is arbitrary; they are equivalent. "
           "The hydrogen fluoride released is the hazard and is not "
           "represented. The uranium is capped at six neighbours.",
+)
+
+URANIUM_TETRAFLUORIDE_REDUCTION = ReactionTemplate(
+    name="uranium_tetrafluoride_reduction",
+    reaction_smarts="[F:1][U;X4:2]([F:3])([F:4])[F:5].[Mg+0;X0:6].[Mg+0;X0:7]"
+                    ">>[UH0:2].[F:1][Mg:6][F:3].[F:4][Mg:7][F:5]",
+    reaction_class="reduction",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"hazard": "highly exothermic; finely divided uranium is "
+                           "pyrophoric and toxic"},
+    notes="UF4 + 2 Mg -> U + 2 MgF2, the magnesiothermic reduction that makes "
+          "uranium metal. The sealed bomb, the MgF2 slag and the conditions "
+          "are not represented, nor is the pyrophoric and toxic nature of the "
+          "product. Which fluorines pair with which magnesium is a mapping "
+          "choice. The uranium is capped at four neighbours, so the UF4 inside "
+          "UF6 is not read as a UF4. Nothing here is nuclear: isotopes are "
+          "not seen.",
 )
 
 #: Reaction families, each registered from the tests that exercise it.
@@ -5561,6 +5579,7 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         URANIUM_DIOXIDE_HYDROFLUORINATION,
         URANIUM_TETRAFLUORIDE_FLUORINATION,
         URANIUM_HEXAFLUORIDE_HYDROLYSIS,
+        URANIUM_TETRAFLUORIDE_REDUCTION,
     ),
     "strong_acid_base": (
         HYDROHALIC_ACID_IONIZATION,
