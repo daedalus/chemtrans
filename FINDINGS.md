@@ -53,6 +53,30 @@ Compare a run against these, and update them when they move.
 
 ## Runs
 
+### 2026-12-28 — a bare proton is read as hydronium; five findings gain a verdict
+
+The previous entry left the findings that take `[H+]` unjudged, because the
+table has hydronium and not a bare proton. In water they are the same
+species, so `transfer_between` reads `B + [H+] -> BH+` as `B + H3O+`
+(`proton_transfer("[OH3+]", B)`), with BH+ required to be the only product.
+
+On the `acid_base` shelf, five findings that carried no line now carry one:
+`mineral_acid_neutralization` (+17.48), `carboxylate_protonation` of
+bicarbonate (+8.09) and the two `amine_protonation` findings (+10.99 for
+ammonia, +12.38 for methylamine). All are favoured, as strong acid plus a
+base is. The verdict still does not change a score, and nothing moves in
+the order.
+
+- **Still none.** `bicarbonate_acidification`: it ends at water and carbon
+  dioxide, which is not BH+. Anything with a species outside the table.
+- **Convention.** Hydronium's pKa of -1.74 is on the 55.5 M water
+  convention, so every number here carries the 1.74 shift warning; the sign
+  does not depend on it.
+- **Cheap, so mostly confirmatory.** A strong acid against any base in the
+  table is favoured by ten units or more, so these verdicts will rarely
+  demote anything. They matter for the report's honesty: a finding the
+  table can judge no longer reads as one it did not look at.
+
 ### 2026-12-28 — triage reads pKa: a disfavoured salt no longer ties the favoured ones
 
 `explore` over the `acid_base` shelf ranked the ammonium salt of ammonia and

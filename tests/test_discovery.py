@@ -815,3 +815,20 @@ def test_the_verdict_survives_serialisation_and_rendering():
     text = render_report(report)
     assert "proton transfer: disfavoured" in text
     assert "proton transfer: favoured" in text
+
+
+def test_findings_that_take_a_bare_proton_carry_a_verdict_unless_they_leave_the_pair():
+    """`amine_protonation` and `carboxylate_protonation` end at BH+;
+    `bicarbonate_acidification` ends at water and carbon dioxide, which is
+    not a proton transfer and gets no verdict."""
+    engine = ChemTransEngine([
+        shipped_library.template("amine_protonation"),
+        shipped_library.template("carboxylate_protonation"),
+        shipped_library.template("bicarbonate_acidification"),
+    ])
+    found = {t.discovery.template_name: t for t in triage(explore(
+        engine, ["CN", "O=C([O-])O", "[H+]"], max_reactants=2))}
+
+    assert found["amine_protonation"].transfer.favoured is True
+    assert found["carboxylate_protonation"].transfer.favoured is True
+    assert found["bicarbonate_acidification"].transfer is None

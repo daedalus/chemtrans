@@ -313,17 +313,31 @@ def transfer_between(reactants: Sequence[str],
 
     A transfer is two reactants, HA and B, whose products are exactly A- and
     BH+ as the table writes them (water for hydroxide's BH+). Tried in both
-    orders, because a finding's reactants have no acid side. Returns `None`
-    for everything else -- an amide made from the same two molecules, a bare
-    proton, a species the table does not cover -- and never raises: a
-    finding that cannot be judged is simply not judged, which is not the
-    same as being judged favoured.
+    orders, because a finding's reactants have no acid side.
+
+    A bare `[H+]` among the reactants is the library's way of writing the
+    proton (`amine_protonation`, `carboxylate_protonation`,
+    `mineral_acid_neutralization`) and is read as what it is in water,
+    hydronium: B + [H+] -> BH+ is judged as B + H3O+, with the water
+    implicit on both sides, so BH+ must be the only product. The hydronium
+    water-convention warning comes with it.
+
+    Returns `None` for everything else -- an amide made from the same two
+    molecules, a bare proton that ends in something other than BH+, a
+    species the table does not cover -- and never raises: a finding that
+    cannot be judged is simply not judged, which is not the same as being
+    judged favoured.
     """
     if len(reactants) != 2:
         return None
     made = sorted(_canonical(s) for s in products)
+    proton = _canonical("[H+]")
     for acid, base in (tuple(reactants), tuple(reversed(reactants))):
         try:
+            if _canonical(acid) == proton:
+                if made == [pka_data(base, "base").acid]:
+                    return proton_transfer("[OH3+]", base)
+                continue
             ha = pka_data(acid, "acid")
             b = pka_data(base, "base")
         except PkaDataUnknown:

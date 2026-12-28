@@ -6,6 +6,12 @@ Notable changes, newest first. Dates are UTC.
 
 ### Triage reads pKa
 
+- **A bare `[H+]` is read as hydronium.** `transfer_between` now judges
+  `B + [H+] -> BH+` as `B + H3O+`, so the proton findings (`amine_protonation`,
+  `carboxylate_protonation`, `mineral_acid_neutralization`) carry a verdict
+  instead of none. BH+ must be the only product: `bicarbonate_acidification`,
+  which ends at water and CO2, still gets none. The row in `test_pka.py` that
+  pinned `["CN", "[H+]"]` as `None` is now a positive case.
 - **`Triaged.transfer`**: a finding that is a proton transfer between two
   species in `chemtrans.pka` carries the table's verdict. New
   `transfer_between(reactants, products)` returns a `ProtonTransfer` or `None`

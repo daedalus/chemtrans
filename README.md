@@ -1154,9 +1154,14 @@ for them and would rescale every score. It orders instead. Among findings of
 equal score a disfavoured transfer comes after the rest, so the ammonium
 salt of ammonia and bicarbonate (delta pKa -1.08) reads after the one of
 ammonia and acetic acid (+4.49). A difference under one unit is printed as
-marginal. A bare `[H+]` is not in the table, so `amine_protonation` and
-`carboxylate_protonation` findings carry no verdict, and neither does anything
-the table does not cover: the verdict is absent there, not favourable.
+marginal. A bare `[H+]`, which is how `amine_protonation`,
+`carboxylate_protonation` and `mineral_acid_neutralization` write the proton, is
+read as what it is in water: hydronium. `B + [H+] -> BH+` is judged as
+`B + H3O+`, so ammonia with a proton reads +10.99 and hydroxide +17.48, each
+with the table's 55.5 M water-convention warning. A bare proton that ends in
+anything but BH+ -- `bicarbonate_acidification`, which ends at water and carbon
+dioxide -- is not a transfer and gets no verdict, and neither does anything the
+table does not cover: the verdict is absent there, not favourable.
 
 `triage_report` attaches the counts, the criteria and the limitations;
 `render_report` prints it with the limitations first. A report may shorten

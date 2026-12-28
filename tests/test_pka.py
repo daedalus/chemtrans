@@ -368,10 +368,47 @@ def test_the_same_pair_making_an_amide_is_not_a_transfer():
 
 @pytest.mark.parametrize("reactants,products", [
     ([ACETIC, ACETIC], ["CC(=O)OC(C)=O", "O"]),          # anhydride
-    (["CN", "[H+]"], ["C[NH3+]"]),                       # a bare proton
+    (["O=C([O-])O", "[H+]"], ["O", "O=C=O"]),            # bicarbonate to CO2
+    (["CCCC(=O)[O-]", "[H+]"], ["CCCC(=O)O"]),           # base not tabulated
+    (["CN", "[H+]"], ["C[NH3+]", "O"]),                  # not BH+ alone
     (["CCCC(=O)O", "N"], ["CCCC(=O)[O-]", "[NH4+]"]),    # acid not tabulated
     (["N"], ["N#N", "[H][H]"]),                          # one reactant
 ])
 def test_what_is_not_a_tabulated_transfer_is_none_not_an_error(
         reactants, products):
     assert transfer_between(reactants, products) is None
+
+
+# --------------------------------------------------------------------------
+# A bare proton is read as hydronium
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("base,conjugate_acid,expected_delta", [
+    ("CN", "C[NH3+]", 10.64 + 1.74),
+    ("N", "[NH4+]", 9.25 + 1.74),
+    ("CC(=O)[O-]", "CC(=O)O", 4.76 + 1.74),
+    ("O=C([O-])O", "O=C(O)O", 6.35 + 1.74),
+    ("[OH-]", "O", 15.74 + 1.74),
+])
+def test_a_base_taking_a_bare_proton_is_judged_against_hydronium(
+        base, conjugate_acid, expected_delta):
+    """`amine_protonation`, `carboxylate_protonation` and
+    `mineral_acid_neutralization` take `[H+]`, which is not in the table: in
+    water it is hydronium, so the finding is judged as B + H3O+, with the
+    water implicit on both sides."""
+    verdict = transfer_between([base, "[H+]"], [conjugate_acid])
+
+    assert verdict is not None
+    assert verdict.favoured is True
+    assert verdict.delta_pka == pytest.approx(expected_delta)
+    assert verdict.acid == "[OH3+]"
+
+
+def test_the_bare_proton_verdict_keeps_the_water_convention_warning():
+    verdict = transfer_between(["CN", "[H+]"], ["C[NH3+]"])
+
+    assert any("1.74" in w for w in verdict.warnings)
+
+
+def test_the_order_of_a_bare_proton_does_not_matter():
+    assert transfer_between(["[H+]", "CN"], ["C[NH3+]"]) is not None
