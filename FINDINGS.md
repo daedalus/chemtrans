@@ -26,11 +26,11 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 322 | 2026-12-28, `more-elements-2` |
+| Templates shipped | 340 | 2026-12-28, `more-elements-3` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 65 | 2026-12-28, `more-elements-2` |
+| `KNOWN_REACTIONS` | 83 | 2026-12-28, `more-elements-3` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
@@ -52,6 +52,21 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — more basic elements, second batch
+
+`elements` grows from 41 to 59 templates over 14 more elements:
+
+- **Rb, Cs, Sr, Ga, In, Ge, Se, Te, Sb, Bi, Zr, Cd, Mo, W**: 18 templates.
+  Rubidium and caesium with water and chlorine; strontium oxide and water;
+  gallium and indium with acid; germanium, selenium, tellurium, antimony,
+  bismuth, zirconium, molybdenum and tungsten oxides; cadmium oxide and acid
+  displacement. Every equation was confirmed against RDKit and validates on
+  atom and charge balance, with refusal controls for neighbouring elements
+  and for an oxide in place of the bare metal.
+- **Catalogue and reference tables regenerated**: `KNOWN_REACTIONS` 65 -> 83;
+  PubChem and CAS tables 128 -> 159 molecules. No registered shelf baseline
+  moved.
 
 ### 2026-12-28 — more basic elements, and verified findings catalogued
 

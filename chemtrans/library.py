@@ -974,6 +974,71 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("[F][Mg][F]", "[F][Mg][F]", "[U]"),
                   "uranium tetrafluoride + magnesium -> uranium + magnesium "
                   "fluoride"),
+    KnownReaction("rubidium_water_hydrogen",
+                  ("[Rb]", "[Rb]", "O", "O"),
+                  ("[Rb+]", "[Rb+]", "[OH-]", "[OH-]", "[H][H]"),
+                  "rubidium + water -> rubidium hydroxide + hydrogen"),
+    KnownReaction("rubidium_chlorination", ("[Rb]", "[Rb]", "ClCl"),
+                  ("[Rb+]", "[Rb+]", "[Cl-]", "[Cl-]"),
+                  "rubidium + chlorine -> rubidium chloride"),
+    KnownReaction("caesium_water_hydrogen",
+                  ("[Cs]", "[Cs]", "O", "O"),
+                  ("[Cs+]", "[Cs+]", "[OH-]", "[OH-]", "[H][H]"),
+                  "caesium + water -> caesium hydroxide + hydrogen"),
+    KnownReaction("caesium_chlorination", ("[Cs]", "[Cs]", "ClCl"),
+                  ("[Cs+]", "[Cs+]", "[Cl-]", "[Cl-]"),
+                  "caesium + chlorine -> caesium chloride"),
+    KnownReaction("strontium_oxidation", ("[Sr]", "[Sr]", "O=O"),
+                  ("[O]=[Sr]", "[O]=[Sr]"),
+                  "strontium -> strontium oxide"),
+    KnownReaction("strontium_water_hydrogen", ("[Sr]", "O", "O"),
+                  ("[Sr+2]", "[OH-]", "[OH-]", "[H][H]"),
+                  "strontium + water -> strontium hydroxide + hydrogen"),
+    KnownReaction("gallium_acid_displacement",
+                  ("[Ga]", "[Ga]", "[H+]", "[H+]", "[H+]", "[H+]",
+                   "[H+]", "[H+]"),
+                  ("[Ga+3]", "[Ga+3]", "[H][H]", "[H][H]", "[H][H]"),
+                  "gallium + acid -> gallium(III) + hydrogen"),
+    KnownReaction("indium_acid_displacement",
+                  ("[In]", "[In]", "[H+]", "[H+]", "[H+]", "[H+]",
+                   "[H+]", "[H+]"),
+                  ("[In+3]", "[In+3]", "[H][H]", "[H][H]", "[H][H]"),
+                  "indium + acid -> indium(III) + hydrogen"),
+    KnownReaction("germanium_oxidation", ("[Ge]", "O=O"),
+                  ("[O]=[Ge]=[O]",),
+                  "germanium -> germanium dioxide"),
+    KnownReaction("selenium_oxidation", ("[Se]", "O=O"),
+                  ("O=[Se]=O",),
+                  "selenium -> selenium dioxide"),
+    KnownReaction("tellurium_oxidation", ("[Te]", "O=O"),
+                  ("O=[Te]=O",),
+                  "tellurium -> tellurium dioxide"),
+    KnownReaction("antimony_oxidation", ("[Sb]", "[Sb]", "[Sb]", "[Sb]",
+                                          "O=O", "O=O", "O=O"),
+                  ("[O]=[Sb][O][Sb]=[O]", "[O]=[Sb][O][Sb]=[O]"),
+                  "antimony -> antimony(III) oxide"),
+    KnownReaction("bismuth_oxidation", ("[Bi]", "[Bi]", "[Bi]", "[Bi]",
+                                          "O=O", "O=O", "O=O"),
+                  ("[O]=[Bi][O][Bi]=[O]", "[O]=[Bi][O][Bi]=[O]"),
+                  "bismuth -> bismuth(III) oxide"),
+    KnownReaction("zirconium_oxidation", ("[Zr]", "O=O"),
+                  ("[O]=[Zr]=[O]",),
+                  "zirconium -> zirconium dioxide"),
+    KnownReaction("cadmium_oxidation", ("[Cd]", "[Cd]", "O=O"),
+                  ("[O]=[Cd]", "[O]=[Cd]"),
+                  "cadmium -> cadmium oxide"),
+    KnownReaction("cadmium_acid_displacement",
+                  ("[Cd]", "[H+]", "[H+]"),
+                  ("[Cd+2]", "[H][H]"),
+                  "cadmium + acid -> cadmium(II) + hydrogen"),
+    KnownReaction("molybdenum_oxidation",
+                  ("[Mo]", "[Mo]", "O=O", "O=O", "O=O"),
+                  ("[O]=[Mo](=[O])=[O]", "[O]=[Mo](=[O])=[O]"),
+                  "molybdenum -> molybdenum trioxide"),
+    KnownReaction("tungsten_oxidation",
+                  ("[W]", "[W]", "O=O", "O=O", "O=O"),
+                  ("[O]=[W](=[O])=[O]", "[O]=[W](=[O])=[O]"),
+                  "tungsten -> tungsten trioxide"),
 )
 
 
@@ -4906,12 +4971,12 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 # --- elements: what the bare elements do with the usual partners ----------
 #
 # H, P, K, Fe, Cu, Ag, Li, Na, Mg, Ca, Al, Zn, Si, S and the halogens, then
-# Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb and Hg, with Cl2, O2, water and acid.
-# N, C, O and Au are not here because they were already covered:
-# `birkeland_eyde` and `haber_process` (N2), `syngas` (carbon burning),
-# `hydrogen` (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold
-# with Cl2, aqua regia, cyanide). A second copy would be two templates for
-# one reaction.
+# Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb and Hg, then Rb, Cs, Sr, Ga, In, Ge,
+# Se, Te, Sb, Bi, Zr, Cd, Mo and W, with Cl2, O2, water and acid. N, C, O and
+# Au are not here because they were already covered: `birkeland_eyde` and
+# `haber_process` (N2), `syngas` (carbon burning), `hydrogen`
+# (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold with Cl2,
+# aqua regia, cyanide). A second copy would be two templates for one reaction.
 #
 # A family, not `_STANDARD`: every one takes a bare atom or ion, and the
 # organic set should not sweep metals over organic substrates. Written the
@@ -5456,6 +5521,233 @@ MERCURY_SULFIDE_FORMATION = ReactionTemplate(
           "rate is not represented.",
 )
 
+RUBIDIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="rubidium_water_hydrogen",
+    reaction_smarts="[Rb+0;X0:1].[Rb+0;X0:2].[OH2:3].[OH2:4]"
+                    ">>[Rb+:1].[Rb+:2].[OH1-:3].[OH1-:4].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"hazard": "reacts explosively with water"},
+    notes="2 Rb + 2 H2O -> 2 RbOH + H2, the rubidium counterpart of "
+          "`potassium_water_hydrogen`. Faster still: the hydrogen ignites, "
+          "which is not represented. Net ionic, no lattice.",
+)
+
+RUBIDIUM_CHLORINATION = ReactionTemplate(
+    name="rubidium_chlorination",
+    reaction_smarts="[Rb+0;X0:1].[Rb+0;X0:2].[Cl:3][Cl:4]"
+                    ">>[Rb+:1].[Rb+:2].[Cl-:3].[Cl-:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"hazard": "ignites in chlorine"},
+    notes="2 Rb + Cl2 -> 2 RbCl, written as the ions with nothing to say "
+          "they form one lattice. The heat released and the flame are not "
+          "represented.",
+)
+
+CAESIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="caesium_water_hydrogen",
+    reaction_smarts="[Cs+0;X0:1].[Cs+0;X0:2].[OH2:3].[OH2:4]"
+                    ">>[Cs+:1].[Cs+:2].[OH1-:3].[OH1-:4].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"hazard": "reacts explosively with water"},
+    notes="2 Cs + 2 H2O -> 2 CsOH + H2, the caesium counterpart of "
+          "`potassium_water_hydrogen`. One of the most violent metal-water "
+          "reactions; the explosion is not represented. Net ionic, no lattice.",
+)
+
+CAESIUM_CHLORINATION = ReactionTemplate(
+    name="caesium_chlorination",
+    reaction_smarts="[Cs+0;X0:1].[Cs+0;X0:2].[Cl:3][Cl:4]"
+                    ">>[Cs+:1].[Cs+:2].[Cl-:3].[Cl-:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"hazard": "ignites in chlorine"},
+    notes="2 Cs + Cl2 -> 2 CsCl, written as the ions with nothing to say "
+          "they form one lattice. The heat released and the flame are not "
+          "represented.",
+)
+
+STRONTIUM_OXIDATION = ReactionTemplate(
+    name="strontium_oxidation",
+    reaction_smarts="[Sr+0;X0:1].[Sr+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Sr:1].[O:4]=[Sr:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Sr + O2 -> 2 SrO, with SrO as the graph O=Sr, not a lattice. "
+          "Strontium also forms the peroxide SrO2 with excess oxygen, which "
+          "is not written.",
+)
+
+STRONTIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="strontium_water_hydrogen",
+    reaction_smarts="[Sr+0;X0:1].[OH2:2].[OH2:3]"
+                    ">>[Sr+2:1].[OH1-:2].[OH1-:3].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="Sr + 2 H2O -> Sr(OH)2 + H2, written as the ions. Strontium "
+          "hydroxide is more soluble than calcium's; the heat and the "
+          "vapour of the reaction are not represented.",
+)
+
+GALLIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="gallium_acid_displacement",
+    reaction_smarts="[Ga+0;X0:1].[Ga+0;X0:2].[H+:3].[H+:4].[H+:5].[H+:6]."
+                    "[H+:7].[H+:8]>>[Ga+3:1].[Ga+3:2].[H+0:3][H+0:4]."
+                    "[H+0:5][H+0:6].[H+0:7][H+0:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 Ga + 6 H+ -> 2 Ga3+ + 3 H2, the gallium counterpart of "
+          "`aluminium_acid_displacement`. Gallium is also amphoteric and "
+          "dissolves in base, which is not written. Net ionic, no "
+          "counter-ion.",
+)
+
+INDIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="indium_acid_displacement",
+    reaction_smarts="[In+0;X0:1].[In+0;X0:2].[H+:3].[H+:4].[H+:5].[H+:6]."
+                    "[H+:7].[H+:8]>>[In+3:1].[In+3:2].[H+0:3][H+0:4]."
+                    "[H+0:5][H+0:6].[H+0:7][H+0:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.7,
+    notes="2 In + 6 H+ -> 2 In3+ + 3 H2, with a non-oxidising acid. "
+          "Indium also dissolves in alkali and gives the +1 state in some "
+          "salts; neither is written. Net ionic, no counter-ion.",
+)
+
+GERMANIUM_OXIDATION = ReactionTemplate(
+    name="germanium_oxidation",
+    reaction_smarts="[Ge+0;X0:1].[O:2]=[O:3]>>[O:2]=[Ge:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Ge + O2 -> GeO2, with GeO2 as the graph O=Ge=O, not the "
+          "germania network. Germanium also forms GeO, which is not "
+          "written; heating is required.",
+)
+
+SELENIUM_OXIDATION = ReactionTemplate(
+    name="selenium_oxidation",
+    reaction_smarts="[Se+0;X0:1].[O:2]=[O:3]>>[O:2]=[Se:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"hazard": "selenium dioxide is toxic"},
+    notes="Se + O2 -> SeO2, with SeO2 as the graph O=Se=O, not the "
+          "polymeric solid. Selenium burns with a blue flame; the flame "
+          "and the toxicity of the dioxide are not represented.",
+)
+
+TELLURIUM_OXIDATION = ReactionTemplate(
+    name="tellurium_oxidation",
+    reaction_smarts="[Te+0;X0:1].[O:2]=[O:3]>>[O:2]=[Te:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Te + O2 -> TeO2, with TeO2 as the graph O=Te=O, not the "
+          "polymeric solid. Tellurium also forms TeO3 under strong "
+          "oxidants, which is not written.",
+)
+
+ANTIMONY_OXIDATION = ReactionTemplate(
+    name="antimony_oxidation",
+    reaction_smarts="[Sb+0;X0:1].[Sb+0;X0:2].[Sb+0;X0:3].[Sb+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[Sb:1][O:9][Sb:2]=[O:6]"
+                    ".[O:7]=[Sb:3][O:10][Sb:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="4 Sb + 3 O2 -> 2 Sb2O3, with Sb2O3 as a two-antimony graph, "
+          "not the Sb4O6 cage or the lattice. Antimony also forms Sb2O4 "
+          "and Sb2O5, which are not written.",
+)
+
+BISMUTH_OXIDATION = ReactionTemplate(
+    name="bismuth_oxidation",
+    reaction_smarts="[Bi+0;X0:1].[Bi+0;X0:2].[Bi+0;X0:3].[Bi+0;X0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10]"
+                    ">>[O:5]=[Bi:1][O:9][Bi:2]=[O:6]"
+                    ".[O:7]=[Bi:3][O:10][Bi:4]=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="4 Bi + 3 O2 -> 2 Bi2O3, with Bi2O3 as a two-bismuth graph, not "
+          "the lattice. Bismuth also dissolves in nitric acid to Bi3+, "
+          "which is not written.",
+)
+
+ZIRCONIUM_OXIDATION = ReactionTemplate(
+    name="zirconium_oxidation",
+    reaction_smarts="[Zr+0;X0:1].[O:2]=[O:3]>>[O:2]=[Zr:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    notes="Zr + O2 -> ZrO2, with ZrO2 as the graph O=Zr=O, not the "
+          "zirconia lattice. Bulk zirconium passivates; powder can burn. "
+          "Heating is required.",
+)
+
+CADMIUM_OXIDATION = ReactionTemplate(
+    name="cadmium_oxidation",
+    reaction_smarts="[Cd+0;X0:1].[Cd+0;X0:2].[O:3]=[O:4]"
+                    ">>[O:3]=[Cd:1].[O:4]=[Cd:2]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"hazard": "cadmium and its compounds are toxic"},
+    notes="2 Cd + O2 -> 2 CdO, with CdO as the graph O=Cd, not a lattice. "
+          "Cadmium vapour is toxic; the vapour and its hazard are not "
+          "represented.",
+)
+
+CADMIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="cadmium_acid_displacement",
+    reaction_smarts="[Cd+0;X0:1].[H+:2].[H+:3]>>[Cd+2:1].[H+0:2][H+0:3]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"hazard": "cadmium and its compounds are toxic"},
+    notes="Cd + 2 H+ -> Cd2+ + H2, with a non-oxidising acid. Cadmium is "
+          "below zinc and above copper in the activity series; the series "
+          "itself is not represented. Net ionic, no counter-ion.",
+)
+
+MOLYBDENUM_OXIDATION = ReactionTemplate(
+    name="molybdenum_oxidation",
+    reaction_smarts="[Mo+0;X0:1].[Mo+0;X0:2].[O:3]=[O:4].[O:5]=[O:6]."
+                    "[O:7]=[O:8]>>[O:3]=[Mo:1](=[O:5])=[O:7]."
+                    "[O:4]=[Mo:2](=[O:6])=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 Mo + 3 O2 -> 2 MoO3, with MoO3 as a three-oxygen graph, not "
+          "the layered lattice. Molybdenum also forms MoO2 under limited "
+          "oxygen, which is not written.",
+)
+
+TUNGSTEN_OXIDATION = ReactionTemplate(
+    name="tungsten_oxidation",
+    reaction_smarts="[W+0;X0:1].[W+0;X0:2].[O:3]=[O:4].[O:5]=[O:6]."
+                    "[O:7]=[O:8]>>[O:3]=[W:1](=[O:5])=[O:7]."
+                    "[O:4]=[W:2](=[O:6])=[O:8]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 W + 3 O2 -> 2 WO3, with WO3 as a three-oxygen graph, not the "
+          "lattice. Tungsten also forms WO2 under limited oxygen, which is "
+          "not written; heating is required.",
+)
+
 # --- uranium: the conversion chemistry, oxide to fluorides to metal ---
 #
 # Five graph edits, from the metal to uranyl fluoride and back from the
@@ -5799,6 +6091,24 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         LEAD_OXIDATION,
         MERCURY_OXIDATION,
         MERCURY_SULFIDE_FORMATION,
+        RUBIDIUM_WATER_HYDROGEN,
+        RUBIDIUM_CHLORINATION,
+        CAESIUM_WATER_HYDROGEN,
+        CAESIUM_CHLORINATION,
+        STRONTIUM_OXIDATION,
+        STRONTIUM_WATER_HYDROGEN,
+        GALLIUM_ACID_DISPLACEMENT,
+        INDIUM_ACID_DISPLACEMENT,
+        GERMANIUM_OXIDATION,
+        SELENIUM_OXIDATION,
+        TELLURIUM_OXIDATION,
+        ANTIMONY_OXIDATION,
+        BISMUTH_OXIDATION,
+        ZIRCONIUM_OXIDATION,
+        CADMIUM_OXIDATION,
+        CADMIUM_ACID_DISPLACEMENT,
+        MOLYBDENUM_OXIDATION,
+        TUNGSTEN_OXIDATION,
     ),
     "uranium": (
         URANIUM_OXIDATION,

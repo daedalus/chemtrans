@@ -4,6 +4,21 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### More basic elements, continued
+
+- **`elements` grows from 41 to 59** with 14 more elements: rubidium,
+  caesium, strontium, gallium, indium, germanium, selenium, tellurium,
+  antimony, bismuth, zirconium, cadmium, molybdenum and tungsten. New
+  templates: `rubidium_water_hydrogen`, `rubidium_chlorination`,
+  `caesium_water_hydrogen`, `caesium_chlorination`, `strontium_oxidation`,
+  `strontium_water_hydrogen`, `gallium_acid_displacement`,
+  `indium_acid_displacement`, `germanium_oxidation`, `selenium_oxidation`,
+  `tellurium_oxidation`, `antimony_oxidation`, `bismuth_oxidation`,
+  `zirconium_oxidation`, `cadmium_oxidation`, `cadmium_acid_displacement`,
+  `molybdenum_oxidation`, `tungsten_oxidation`. Library 340 templates, 36
+  families. Each new reaction is in `KNOWN_REACTIONS` (now 83 entries), and
+  the PubChem and CAS tables now cover 159 molecules. `tests/test_elements.py`.
+
 ### More basic elements
 
 - **`elements` grows from 28 to 41** with 11 more elements: beryllium,

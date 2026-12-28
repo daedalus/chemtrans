@@ -1,4 +1,4 @@
-"""The elements' own reactions: `library.group("elements")`, 41 templates.
+"""The elements' own reactions: `library.group("elements")`, 59 templates.
 
 Hydrogen with chlorine; phosphorus with oxygen and then water; potassium with
 water and chlorine; iron with oxygen and acid; copper with oxygen, chlorine
@@ -7,10 +7,13 @@ calcium, aluminium, zinc, silicon and sulfur with their usual partners, and
 the halogens displacing one another. The basic elements added later are
 beryllium, boron, barium, titanium, chromium, manganese, cobalt, nickel, tin,
 lead and mercury: oxides where they are characteristic, water for barium and
-acid displacement for manganese and cobalt. N, C, O and Au are not here:
-`birkeland_eyde`, `haber_process`, `syngas`, `hydrogen`, `ozone` and
-`precious_metals` already hold their basic reactions, and `find_gaps` over
-this family's equations plus those controls is what said so.
+acid displacement for manganese and cobalt. Then rubidium, caesium and
+strontium with water, oxygen or chlorine; gallium and indium with acid;
+germanium, selenium, tellurium, antimony, bismuth, zirconium, cadmium,
+molybdenum and tungsten with oxygen, plus cadmium with acid. N, C, O and Au
+are not here: `birkeland_eyde`, `haber_process`, `syngas`, `hydrogen`,
+`ozone` and `precious_metals` already hold their basic reactions, and
+`find_gaps` over this family's equations plus those controls is what said so.
 
 Two things in here are worth more than the per-step checks.
 
@@ -104,6 +107,36 @@ CASES = [
     ("lead_oxidation", ["[Pb]", "[Pb]", O2], ["OPb", "OPb"]),
     ("mercury_oxidation", ["[Hg]", "[Hg]", O2], ["HgO", "HgO"]),
     ("mercury_sulfide_formation", ["[Hg]", "[S]"], ["HgS"]),
+    ("rubidium_water_hydrogen", ["[Rb]", "[Rb]", WATER, WATER],
+     ["H2", "Rb+", "Rb+", "HO-", "HO-"]),
+    ("rubidium_chlorination", ["[Rb]", "[Rb]", CL2],
+     ["Rb+", "Rb+", "Cl-", "Cl-"]),
+    ("caesium_water_hydrogen", ["[Cs]", "[Cs]", WATER, WATER],
+     ["H2", "Cs+", "Cs+", "HO-", "HO-"]),
+    ("caesium_chlorination", ["[Cs]", "[Cs]", CL2],
+     ["Cs+", "Cs+", "Cl-", "Cl-"]),
+    ("strontium_oxidation", ["[Sr]", "[Sr]", O2], ["OSr", "OSr"]),
+    ("strontium_water_hydrogen", ["[Sr]", WATER, WATER],
+     ["H2", "HO-", "HO-", "Sr+2"]),
+    ("gallium_acid_displacement", ["[Ga]", "[Ga]"] + [PROTON] * 6,
+     ["Ga+3", "Ga+3", "H2", "H2", "H2"]),
+    ("indium_acid_displacement", ["[In]", "[In]"] + [PROTON] * 6,
+     ["H2", "H2", "H2", "In+3", "In+3"]),
+    ("germanium_oxidation", ["[Ge]", O2], ["GeO2"]),
+    ("selenium_oxidation", ["[Se]", O2], ["O2Se"]),
+    ("tellurium_oxidation", ["[Te]", O2], ["O2Te"]),
+    ("antimony_oxidation", ["[Sb]"] * 4 + [O2] * 3,
+     ["O3Sb2", "O3Sb2"]),
+    ("bismuth_oxidation", ["[Bi]"] * 4 + [O2] * 3,
+     ["Bi2O3", "Bi2O3"]),
+    ("zirconium_oxidation", ["[Zr]", O2], ["O2Zr"]),
+    ("cadmium_oxidation", ["[Cd]", "[Cd]", O2], ["CdO", "CdO"]),
+    ("cadmium_acid_displacement", ["[Cd]", PROTON, PROTON],
+     ["Cd+2", "H2"]),
+    ("molybdenum_oxidation", ["[Mo]", "[Mo]"] + [O2] * 3,
+     ["MoO3", "MoO3"]),
+    ("tungsten_oxidation", ["[W]", "[W]"] + [O2] * 3,
+     ["O3W", "O3W"]),
 ]
 
 
@@ -113,8 +146,8 @@ def _predict(name, reactants):
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 41
-    assert len(ChemTransEngine(templates).templates) == 41
+    assert len(templates) == 59
+    assert len(ChemTransEngine(templates).templates) == 59
     assert {t.name for t in templates} == {c[0] for c in CASES}
 
 
@@ -158,6 +191,18 @@ def test_each_step_fires_and_validates(name, reactants, formulas):
                      id="barium_water"),
         pytest.param(["[Hg]", "[S]"], ["[S]=[Hg]"],
                      id="mercury_sulfide"),
+        pytest.param(["[Rb]", "[Rb]", WATER, WATER],
+                     ["[Rb+]", "[Rb+]", "[OH-]", "[OH-]", H2],
+                     id="rubidium_water"),
+        pytest.param(["[Ga]", "[Ga]"] + [PROTON] * 6,
+                     ["[Ga+3]"] * 2 + [H2] * 3,
+                     id="gallium_acid"),
+        pytest.param(["[Sb]"] * 4 + [O2] * 3,
+                     ["[O]=[Sb][O][Sb]=[O]"] * 2,
+                     id="antimony_oxidation"),
+        pytest.param(["[Mo]", "[Mo]"] + [O2] * 3,
+                     ["[O]=[Mo](=[O])=[O]"] * 2,
+                     id="molybdenum_oxidation"),
     ],
 )
 def test_atoms_balance(lhs, rhs):
@@ -219,6 +264,20 @@ def test_phosphorus_burns_and_the_oxide_takes_up_water_end_to_end():
         pytest.param("beryllium_oxidation", ["[Be]", "[Be]", O2],
                      ["[O]=[Be]", "[O]=[Be]", O2],
                      id="an_oxide_is_not_the_bare_metal"),
+        pytest.param("strontium_oxidation", ["[Sr]", "[Sr]", O2],
+                     ["[Ba]", "[Ba]", O2],
+                     id="barium_is_not_strontium"),
+        pytest.param("gallium_acid_displacement",
+                     ["[Ga]", "[Ga]"] + [PROTON] * 6,
+                     ["[In]", "[In]"] + [PROTON] * 6,
+                     id="indium_is_not_gallium"),
+        pytest.param("selenium_oxidation", ["[Se]", O2],
+                     ["[S]", O2], id="sulfur_is_not_selenium"),
+        pytest.param("cadmium_oxidation", ["[Cd]", "[Cd]", O2],
+                     ["[Zn]", "[Zn]", O2], id="zinc_is_not_cadmium"),
+        pytest.param("tungsten_oxidation", ["[W]", "[W]"] + [O2] * 3,
+                     ["[Mo]", "[Mo]"] + [O2] * 3,
+                     id="molybdenum_is_not_tungsten"),
     ],
 )
 def test_a_template_refuses_the_element_it_was_not_written_for(
