@@ -29,6 +29,7 @@ carry `bound="<"`, and a result built on one is a bound too.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 
 from .chemistry import parse_molecule, require_rdkit
@@ -303,6 +304,33 @@ def proton_transfer(acid: str, base: str) -> ProtonTransfer:
         favoured=favoured,
         warnings=warnings,
     )
+
+
+def transfer_between(reactants: Sequence[str],
+                     products: Sequence[str]) -> ProtonTransfer | None:
+    """Judge a finding as a proton transfer, if it is one and the table
+    covers it.
+
+    A transfer is two reactants, HA and B, whose products are exactly A- and
+    BH+ as the table writes them (water for hydroxide's BH+). Tried in both
+    orders, because a finding's reactants have no acid side. Returns `None`
+    for everything else -- an amide made from the same two molecules, a bare
+    proton, a species the table does not cover -- and never raises: a
+    finding that cannot be judged is simply not judged, which is not the
+    same as being judged favoured.
+    """
+    if len(reactants) != 2:
+        return None
+    made = sorted(_canonical(s) for s in products)
+    for acid, base in (tuple(reactants), tuple(reversed(reactants))):
+        try:
+            ha = pka_data(acid, "acid")
+            b = pka_data(base, "base")
+        except PkaDataUnknown:
+            continue
+        if sorted([ha.base, b.acid]) == made:
+            return proton_transfer(acid, base)
+    return None
 
 
 def fraction_protonated(smiles: str, ph: float) -> float:

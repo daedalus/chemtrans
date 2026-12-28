@@ -53,6 +53,30 @@ Compare a run against these, and update them when they move.
 
 ## Runs
 
+### 2026-12-28 — triage reads pKa: a disfavoured salt no longer ties the favoured ones
+
+`explore` over the `acid_base` shelf ranked the ammonium salt of ammonia and
+bicarbonate at 1.00 beside every other salt. `pka.proton_transfer` had just
+landed and said delta pKa -1.08 for that pair, +0.31 for bicarbonate and
+methylamine, and +4.49 to +10.98 for the rest. Triage did not read it.
+
+`Triaged.transfer` now does, through `pka.transfer_between`. The score and the
+six criteria are unchanged (18 findings, 17 at 1.00, `decarboxylation` at 0.83,
+as before); one disfavoured transfer, bicarbonate + ammonia, moves from 10th
+of the 1.00s to last, and bicarbonate + methylamine is printed as marginal.
+`tests/test_discovery.py` pins the ordering, and removing the tiebreak fails it.
+
+- **Not covered.** `amine_protonation` and `carboxylate_protonation` take a
+  bare `[H+]`, which is not in the table, so they carry no verdict. Nor does
+  anything with a species outside the table: butanoic acid + ammonia is
+  treated as unjudged, not as favoured.
+- **Not a criterion.** Most findings are not proton transfers; a seventh
+  criterion would be vacuous for them and rescale every score and pinned
+  test. A disfavoured transfer is ordered after equal-scoring findings
+  instead.
+- **Thermodynamics only.** The verdict says nothing about rate, and a
+  delta under one unit is marginal whichever sign it has.
+
 ### 2026-12-28 — `imine_formation` fixed: aldehydes and ketones only
 
 Found by running `explore` over an amide shelf (acetamide, acetic acid, ethyl

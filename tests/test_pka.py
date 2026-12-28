@@ -318,3 +318,60 @@ def test_the_hydrogen_sulfate_decoy_is_answered_by_its_pka():
     assert to_hydroxide.delta_pka == pytest.approx(WATER_PKA - 1.99)
 
     assert fraction_protonated(HYDROGEN_SULFATE, 1.99) == pytest.approx(0.5)
+
+
+# --------------------------------------------------------------------------
+# Reading a finding: did the reaction move a proton, and which way does it go
+# --------------------------------------------------------------------------
+
+from chemtrans import transfer_between  # noqa: E402
+
+
+def test_a_salt_formation_is_judged_by_its_two_pkas():
+    verdict = transfer_between([ACETIC, "N"], [ACETATE, "[NH4+]"])
+
+    assert verdict is not None
+    assert verdict.favoured is True
+    assert verdict.delta_pka == pytest.approx(4.49)
+
+
+def test_the_same_reaction_with_a_weaker_acid_is_disfavoured():
+    """Bicarbonate (10.33) giving a proton to ammonia (conjugate acid 9.25)."""
+    verdict = transfer_between(["O=C([O-])O", "N"],
+                               ["O=C([O-])[O-]", "[NH4+]"])
+
+    assert verdict is not None
+    assert verdict.favoured is False
+    assert verdict.delta_pka == pytest.approx(-1.08)
+
+
+def test_the_order_of_the_reactants_does_not_matter():
+    forward = transfer_between([ACETIC, "CN"], [ACETATE, "C[NH3+]"])
+    backward = transfer_between(["CN", ACETIC], ["C[NH3+]", ACETATE])
+
+    assert forward is not None and backward is not None
+    assert forward.delta_pka == backward.delta_pka
+
+
+def test_water_as_a_product_is_part_of_a_transfer():
+    verdict = transfer_between([ACETIC, "[OH-]"], [ACETATE, "O"])
+
+    assert verdict is not None and verdict.favoured is True
+
+
+def test_the_same_pair_making_an_amide_is_not_a_transfer():
+    """Control for the cases above: acetic acid and methylamine are both in
+    the table, and only the products tell a salt from an amide."""
+    assert transfer_between([ACETIC, "CN"], [ACETATE, "C[NH3+]"]) is not None
+    assert transfer_between([ACETIC, "CN"], ["CNC(C)=O", "O"]) is None
+
+
+@pytest.mark.parametrize("reactants,products", [
+    ([ACETIC, ACETIC], ["CC(=O)OC(C)=O", "O"]),          # anhydride
+    (["CN", "[H+]"], ["C[NH3+]"]),                       # a bare proton
+    (["CCCC(=O)O", "N"], ["CCCC(=O)[O-]", "[NH4+]"]),    # acid not tabulated
+    (["N"], ["N#N", "[H][H]"]),                          # one reactant
+])
+def test_what_is_not_a_tabulated_transfer_is_none_not_an_error(
+        reactants, products):
+    assert transfer_between(reactants, products) is None

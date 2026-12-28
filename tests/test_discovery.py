@@ -738,3 +738,80 @@ def test_the_cli_refuses_an_enumeration_it_cannot_finish():
     assert "84 combinations" in result.stderr        # 4 + 16 + 64
     assert "Traceback" not in result.stderr          # a message, not a crash
     assert result.stdout == ""
+
+
+# ==========================================================================
+# pKa: which way a proton transfer goes
+# ==========================================================================
+
+def _salt_findings(shelf):
+    engine = ChemTransEngine([
+        shipped_library.template("ammonium_carboxylate_formation"),
+        shipped_library.template("amide_formation"),
+    ])
+    return {(t.discovery.template_name, tuple(sorted(
+        m.canonical_smiles for m in t.discovery.reactants))): t
+        for t in triage(explore(engine, shelf, max_reactants=2))}
+
+
+def test_a_proton_transfer_carries_its_pka_verdict():
+    found = _salt_findings([ACETIC_ACID, "N", "O=C([O-])O"])
+
+    favoured = found[("ammonium_carboxylate_formation",
+                      ("CC(=O)O", "N"))]
+    disfavoured = found[("ammonium_carboxylate_formation",
+                         ("N", "O=C([O-])O"))]
+    assert favoured.transfer.favoured is True
+    assert disfavoured.transfer.favoured is False
+
+
+def test_the_verdict_does_not_change_the_score_or_the_criteria():
+    """The six criteria and the score are untouched: a seventh would rescale
+    every finding, and most findings are not proton transfers."""
+    found = _salt_findings([ACETIC_ACID, "N", "O=C([O-])O"])
+    disfavoured = found[("ammonium_carboxylate_formation",
+                         ("N", "O=C([O-])O"))]
+
+    assert disfavoured.score == 1.0
+    assert disfavoured.unmet == []
+
+
+def test_a_disfavoured_transfer_ranks_below_an_equal_scoring_favoured_one():
+    engine = ChemTransEngine([
+        shipped_library.template("ammonium_carboxylate_formation")])
+    ranked = triage(explore(engine, [ACETIC_ACID, "N", "O=C([O-])O"],
+                            max_reactants=2))
+
+    scores = {t.score for t in ranked}
+    verdicts = [t.transfer.favoured for t in ranked]
+    assert scores == {1.0}
+    assert verdicts == sorted(verdicts, reverse=True)
+    assert verdicts[-1] is False
+
+
+def test_a_finding_that_is_not_a_transfer_has_no_verdict():
+    found = _salt_findings([ACETIC_ACID, "CN"])
+
+    amide = found[("amide_formation", ("CC(=O)O", "CN"))]
+    assert amide.transfer is None
+
+
+def test_the_verdict_survives_serialisation_and_rendering():
+    engine = ChemTransEngine([
+        shipped_library.template("ammonium_carboxylate_formation"),
+        shipped_library.template("amide_formation")])
+    report = triage_report(explore(
+        engine, [ACETIC_ACID, "N", "CN", "O=C([O-])O"], max_reactants=2))
+
+    by_template = {}
+    for f in report["findings"]:
+        by_template.setdefault(f["discovery"]["template_name"], []).append(f)
+    assert all(f["proton_transfer"] is None
+               for f in by_template["amide_formation"])
+    deltas = {f["proton_transfer"]["delta_pka"]
+              for f in by_template["ammonium_carboxylate_formation"]}
+    assert -1.08 in deltas
+    json.loads(json.dumps(report))
+    text = render_report(report)
+    assert "proton transfer: disfavoured" in text
+    assert "proton transfer: favoured" in text

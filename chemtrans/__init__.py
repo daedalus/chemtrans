@@ -115,6 +115,7 @@ from .pka import (
     pka_data,
     pka_table,
     proton_transfer,
+    transfer_between,
 )
 from .query import (
     DISCOVERY_LIMITATIONS,
@@ -292,6 +293,7 @@ __all__ = [
     "theoretical_yield",
     "thermo_data",
     "thermochemistry",
+    "transfer_between",
     "triage",
     "triage_report",
     "turn_over",

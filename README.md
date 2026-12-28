@@ -1143,6 +1143,21 @@ joined like `products` with `-` for a clean molecule (`enol + -`). Products only
 a route also checks its target and every intermediate, since passing through one
 is the concern. Starting materials are the caller's and are not checked.
 
+A finding that is a proton transfer between two species `chemtrans.pka` covers
+-- HA + B giving A- and BH+, water for hydroxide's BH+ -- also carries
+`Triaged.transfer`, the verdict from `transfer_between(reactants, products)`:
+which way the tabulated pKa values send the proton, and by how many units. The
+text report prints a `proton transfer:` line, and the JSON report a
+`proton_transfer` object. It is not a seventh criterion and does not change the
+score: most findings are not proton transfers, so a criterion would be vacuous
+for them and would rescale every score. It orders instead. Among findings of
+equal score a disfavoured transfer comes after the rest, so the ammonium
+salt of ammonia and bicarbonate (delta pKa -1.08) reads after the one of
+ammonia and acetic acid (+4.49). A difference under one unit is printed as
+marginal. A bare `[H+]` is not in the table, so `amine_protonation` and
+`carboxylate_protonation` findings carry no verdict, and neither does anything
+the table does not cover: the verdict is absent there, not favourable.
+
 `triage_report` attaches the counts, the criteria and the limitations;
 `render_report` prints it with the limitations first. A report may shorten
 its list of findings, but says so and states the full count -- unlike

@@ -4,6 +4,18 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Triage reads pKa
+
+- **`Triaged.transfer`**: a finding that is a proton transfer between two
+  species in `chemtrans.pka` carries the table's verdict. New
+  `transfer_between(reactants, products)` returns a `ProtonTransfer` or `None`
+  and never raises. The report prints a `proton transfer:` line, the JSON
+  report a `proton_transfer` object. Not a criterion and not in `score`: a
+  seventh would be vacuous for most findings and rescale all of them. A
+  disfavoured transfer sorts after equal-scoring findings. Found by a
+  discovery run in which the ammonium salt of ammonia and bicarbonate (delta
+  pKa -1.08) ranked 1.00 beside the favoured ones.
+
 ### Catalogue: core reactions and the reactivity series
 
 - **28 `KNOWN_REACTIONS` entries** for templates already shipped but not

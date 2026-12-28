@@ -55,6 +55,7 @@ from .chemistry import (
     reaction_arity,
 )
 from .models import Molecule, ValidationReport
+from .pka import MIXED_BELOW, ProtonTransfer, transfer_between
 from .sense import unstable_motifs
 
 
@@ -477,6 +478,13 @@ class Triaged:
     #: product SMILES -> the unstable motifs it carries. Empty when
     #: `stable_products` is met; it is the reason when it is not.
     concerns: dict[str, list[str]] = field(default_factory=dict)
+    #: Which way the proton goes, when the finding is a transfer between two
+    #: species `chemtrans.pka` covers; `None` for every other finding. Not a
+    #: criterion and not in `score`: most findings are not transfers, so a
+    #: seventh criterion would be vacuous for them and rescale all of them.
+    #: It orders findings of equal score instead, a disfavoured transfer
+    #: after the rest.
+    transfer: ProtonTransfer | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -484,8 +492,40 @@ class Triaged:
             "met": list(self.met),
             "unmet": list(self.unmet),
             "concerns": {s: list(n) for s, n in self.concerns.items()},
+            "proton_transfer": _transfer_dict(self.transfer),
             "discovery": self.discovery.to_dict(),
         }
+
+
+def _transfer_dict(transfer: ProtonTransfer | None) -> dict[str, Any] | None:
+    """The part of a verdict a report carries: the numbers and the warnings,
+    not the limitations, which `TRIAGE_LIMITATIONS` states once."""
+    if transfer is None:
+        return None
+    return {
+        "acid": transfer.acid,
+        "base": transfer.base,
+        "acid_pka": transfer.acid_pka,
+        "base_pka": transfer.base_pka,
+        "delta_pka": transfer.delta_pka,
+        "delta_bound": transfer.delta_bound,
+        "favoured": transfer.favoured,
+        "warnings": list(transfer.warnings),
+    }
+
+
+def _transfer_line(transfer: dict[str, Any]) -> str:
+    """One report line for a verdict."""
+    delta = transfer["delta_pka"]
+    verdict = {True: "favoured", False: "disfavoured",
+               None: "undetermined"}[transfer["favoured"]]
+    if delta is None:
+        return f"proton transfer: {verdict} (both pKa values are bounds)"
+    marginal = (" -- marginal, concentration and solvent decide"
+                if not transfer["delta_bound"] and abs(delta) < MIXED_BELOW
+                else "")
+    return (f"proton transfer: {verdict} "
+            f"(delta pKa {transfer['delta_bound']}{delta:+.2f}){marginal}")
 
 
 def triage(discoveries: Sequence[Discovery],
@@ -500,8 +540,10 @@ def triage(discoveries: Sequence[Discovery],
 
     `min_score` keeps only findings meeting at least that fraction of the
     criteria -- `min_score=1.0` for the handful that meet all six. Order
-    is by score, then curated confidence, then the deduplication key, so a
-    repeated run over the same findings gives the same order.
+    is by score, then whether a proton transfer is not disfavoured by its
+    pKa values (every other finding counts as not), then curated
+    confidence, then the deduplication key, so a repeated run over the same
+    findings gives the same order.
 
     This is triage over template applications. It does not estimate
     feasibility, selectivity, yield or hazard, and nothing in it
@@ -527,9 +569,15 @@ def triage(discoveries: Sequence[Discovery],
             met=met,
             unmet=[name for name, ok in decided.items() if not ok],
             concerns=concerns,
+            transfer=transfer_between(
+                [m.canonical_smiles for m in discovery.reactants],
+                [m.canonical_smiles for m in discovery.products]),
         ))
 
-    ranked.sort(key=lambda t: (t.score, t.discovery.confidence,
+    ranked.sort(key=lambda t: (t.score,
+                               t.transfer is None
+                               or t.transfer.favoured is not False,
+                               t.discovery.confidence,
                                t.discovery.key),
                 reverse=True)
     return ranked
@@ -556,6 +604,10 @@ TRIAGE_LIMITATIONS: tuple[str, ...] = (
     "'stable_products' reads a short curated list of motifs. Meeting it "
     "does not make a product stable, and a wrong template whose product "
     "is stable passes.",
+    "'proton transfer' reads a table of aqueous pKa values at 25 C and "
+    "covers only the species in `chemtrans.pka`. It is not a criterion and "
+    "does not change the score: it puts a disfavoured transfer after the "
+    "findings of equal score, and says nothing about rate or solvent.",
 )
 
 
@@ -642,6 +694,8 @@ def render_report(report: dict[str, Any]) -> str:
                      + (", ".join(finding["unmet"]) or "none"))
         for smiles, names in sorted(finding["concerns"].items()):
             lines.append(f"       concern: {smiles} {', '.join(names)}")
+        if finding.get("proton_transfer"):
+            lines.append("       " + _transfer_line(finding["proton_transfer"]))
     if report["truncated"]:
         lines.append(f"  ... {report['ranked'] - len(report['findings'])} "
                      f"more ranked findings not listed.")
