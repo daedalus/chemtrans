@@ -155,6 +155,8 @@ def _reaction_rows(reactions: Sequence[Any]) -> list[dict[str, Any]]:
         "template_name": r.template_name,
         "reactants": " + ".join(r.reactants),
         "products": " + ".join(r.products),
+        "reactant_cas": _cas_of(r.reactants),
+        "product_cas": _cas_of(r.products),
         "reactant_count": len(r.reactants),
         "product_count": len(r.products),
         "note": r.note,
@@ -173,10 +175,14 @@ def _decoy_rows(decoys: Sequence[Any]) -> list[dict[str, Any]]:
     } for d in decoys]
 
 
-def _cas_list(molecules: Sequence[Any]) -> str:
+def _cas_of(smiles: Sequence[str]) -> str:
     """CAS numbers joined like `reactants`, in the same order; '?' where
     none is known, so position still says which molecule a number is for."""
-    return " + ".join(lookup_cas(m.canonical_smiles) or "?" for m in molecules)
+    return " + ".join(lookup_cas(s) or "?" for s in smiles)
+
+
+def _cas_list(molecules: Sequence[Any]) -> str:
+    return _cas_of([m.canonical_smiles for m in molecules])
 
 
 def _discovery_rows(engine, shelf: Sequence[str],
@@ -248,8 +254,8 @@ def query_database(families: Mapping[str, Sequence[ReactionTemplate]],
         ),
         "known_reactions": QueryTable(
             "known_reactions",
-            ("template_name", "reactants", "products", "reactant_count",
-             "product_count", "note"),
+            ("template_name", "reactants", "products", "reactant_cas",
+             "product_cas", "reactant_count", "product_count", "note"),
             _cached(lambda: _reaction_rows(known_reactions)),
             TEMPLATE_LIMITATIONS,
         ),

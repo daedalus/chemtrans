@@ -55,6 +55,21 @@ def test_discoveries_table_has_cas_columns():
     assert rows[0]["reactant_cas"] == "64-19-7 + 64-17-5"
 
 
+def test_known_reactions_table_has_cas_columns():
+    from chemtrans.library import KNOWN_REACTIONS
+    from chemtrans.query import run_query
+    from chemtrans.repl import shell_database
+
+    db = shell_database([])
+    rows = run_query("SELECT template_name, reactant_cas, product_cas "
+                     "FROM known_reactions WHERE template_name = "
+                     "'fischer_esterification'", db).rows
+    assert rows
+    assert rows[0]["reactant_cas"] == "64-19-7 + 64-17-5"
+    assert rows[0]["product_cas"].endswith("7732-18-5")
+    assert KNOWN_REACTIONS
+
+
 def test_route_to_dict_carries_cas():
     from chemtrans import ChemTransEngine, library
 

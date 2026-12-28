@@ -979,7 +979,8 @@ the optional `chemicals` package (`pip install -e ".[cas]"`); it never
 raises and returns `None` when nothing is found. Triage reports carry a `cas`
 map per finding and a `CAS:` line in the text form; `SynthesisRoute.to_dict()`
 carries the same map, and the `discoveries` query table has `reactant_cas`
-and `product_cas` columns (`?` where no number is known).
+and `product_cas` columns, as does `known_reactions` (`?` where no number is
+known).
 
 The `cas.lookup` fallback returns one number per structure, the primary one in
 the `chemicals` tables. For a monomer with a polymer that can be the polymer's:
