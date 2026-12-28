@@ -4,6 +4,16 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Uranium templates read the whole species
+
+- **Three `uranium` templates no longer match a piece of a larger species.**
+  The SMARTS named the uranium's neighbours but not how many it has, so
+  `uranium_tetrafluoride_fluorination` read the UF4 inside UF6 and returned
+  UF8, and `uranium_dioxide_hydrofluorination` read the O=U=O inside uranyl
+  fluoride and returned UF6. Both balanced and scored 1.00. The uranium is
+  now capped at two, four and six neighbours. The three real conversion steps
+  still fire. Ledger in `FINDINGS.md`.
+
 ### More elements
 
 - **`elements` grows to 28**: lithium, sodium, magnesium, calcium, aluminium,

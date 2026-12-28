@@ -53,6 +53,36 @@ Compare a run against these, and update them when they move.
 
 ## Runs
 
+### 2026-12-28 — uranium templates matched pieces of larger species
+
+`explore` over the `uranium` family, shelf U, UO2, UF4, UF6, O2, H2O, HF, F2.
+
+- **`uranium_tetrafluoride_fluorination` took UF6 + F2 to UF8**, a compound
+  that does not exist. The SMARTS `[F][U]([F])([F])[F]` matches the four
+  fluorines inside UF6. It scored **1.00**: it balances, is fully specified,
+  cites literature, and no listed unstable motif matches. **Closed**, with a
+  degree cap `U;X4` and `test_a_template_reads_the_whole_uranium_species_not_a_piece_of_one`.
+- **`uranium_dioxide_hydrofluorination` took uranyl fluoride + 4 HF to UF6 +
+  2 H2O**, by matching the O=U=O inside UO2F2. Found by probing the siblings
+  of the first. **Closed** (`U;X2`).
+- **`uranium_hexafluoride_hydrolysis` was safe only because nothing could
+  make a UF8.** Capped at `U;X6` and pinned. `uranium_oxidation` already
+  carried `X0`.
+- **The sense check could not have caught either.** UF8 and the UO2F2 route
+  contain none of its motifs, which is the substrate-scope gap its docstring
+  names. The fix is in the template, not in `chemtrans.sense`.
+- **The same pattern may exist elsewhere: unconfirmed.** A scan of 270
+  templates (the default `organic` set was not scanned) found 14 whose
+  reactant SMARTS has a heavy-metal centre with two or more neighbours and
+  no `X`/`D`/`v` cap: `cerium_air_oxidation`, `gold_ferrous_reduction`,
+  `gold_zinc_precipitation`, `iron_ore_reduction`,
+  `iron_oxide_hydrogen_reduction`, `kroll_reduction`, `mond_decomposition`,
+  `palladium_ammine_formation`, `palladium_zinc_cementation`,
+  `platinum_zinc_cementation`, `reductive_elimination`,
+  `silver_zinc_precipitation`, `thermite`, `transmetalation`. A screen, not
+  a finding: several are ionic complexes whose charge already narrows the
+  match, and none has been probed with a larger species. **Open.**
+
 ### 2026-12-28 — uranium and the other basic elements
 
 `find_gaps` over 23 basic reactions of uranium, Li, Na, Mg, Ca, Al, Zn, Si,

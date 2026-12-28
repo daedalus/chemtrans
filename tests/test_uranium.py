@@ -101,6 +101,44 @@ def test_a_template_refuses_the_element_it_was_not_written_for():
                     [UO2] + [WATER] * 4) == []
 
 
+UF8 = "F[U](F)(F)(F)(F)(F)(F)F"
+
+
+@pytest.mark.parametrize(
+    "name,fires,refused",
+    [
+        pytest.param("uranium_dioxide_hydrofluorination",
+                     [UO2] + [HF] * 4, [UO2F2] + [HF] * 4,
+                     id="hydrofluorination-refuses-uranyl-fluoride"),
+        pytest.param("uranium_tetrafluoride_fluorination",
+                     [UF4, "FF"], [UF6, "FF"],
+                     id="fluorination-refuses-the-hexafluoride"),
+        pytest.param("uranium_hexafluoride_hydrolysis",
+                     [UF6, WATER, WATER], [UF8, WATER, WATER],
+                     id="hydrolysis-refuses-a-uranium-with-eight-fluorines"),
+    ],
+)
+def test_a_template_reads_the_whole_uranium_species_not_a_piece_of_one(
+        name, fires, refused):
+    """The SMARTS named the neighbours but not how many there are, so a
+    template written for UF4 matched the UF4 inside UF6 and returned UF8, and
+    the dioxide template matched the O=U=O inside uranyl fluoride and returned
+    UF6. Both balanced, so triage scored them 1.00. Control first: the species
+    each template is for still fires."""
+    assert _predict(name, fires)
+    assert _predict(name, refused) == []
+
+
+def test_discovery_over_the_family_makes_no_uranium_with_eight_fluorines():
+    """The same over-match seen from `explore`, where it scored 1.00."""
+    from chemtrans import explore
+    found = explore(ChemTransEngine(library.group(FAMILY)),
+                    [UF4, UF6, "FF"], max_reactants=2)
+    formulas = {m.formula for d in found for m in d.products}
+    assert "F6U" in formulas                  # the real conversion still found
+    assert "F8U" not in formulas
+
+
 def test_isotopes_are_invisible_to_every_template():
     """A labelled atom fires exactly as the unlabelled one: the SMARTS name an
     element, never a mass number. Whatever a template here does, it does not

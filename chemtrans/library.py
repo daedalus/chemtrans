@@ -5250,7 +5250,7 @@ URANIUM_OXIDATION = ReactionTemplate(
 
 URANIUM_DIOXIDE_HYDROFLUORINATION = ReactionTemplate(
     name="uranium_dioxide_hydrofluorination",
-    reaction_smarts="[O:1]=[U:2]=[O:3].[FH1:4].[FH1:5].[FH1:6].[FH1:7]>>"
+    reaction_smarts="[O:1]=[U;X2:2]=[O:3].[FH1:4].[FH1:5].[FH1:6].[FH1:7]>>"
                     "[F:4][U:2]([F:5])([F:6])[F:7].[OH2:1].[OH2:3]",
     reaction_class="synthesis",
     evidence="literature",
@@ -5259,12 +5259,14 @@ URANIUM_DIOXIDE_HYDROFLUORINATION = ReactionTemplate(
     notes="UO2 + 4 HF -> UF4 + 2 H2O, the step that makes the "
           "tetrafluoride. HF is the neutral molecule. Hydrogen fluoride "
           "is acutely toxic and corrosive, and nothing here represents "
-          "that; neither the conditions nor the lattice are written.",
+          "that; neither the conditions nor the lattice are written. The "
+          "uranium is capped at two neighbours, so uranyl fluoride, which "
+          "also holds an O=U=O, is refused.",
 )
 
 URANIUM_TETRAFLUORIDE_FLUORINATION = ReactionTemplate(
     name="uranium_tetrafluoride_fluorination",
-    reaction_smarts="[F:1][U:2]([F:3])([F:4])[F:5].[F:6][F:7]>>"
+    reaction_smarts="[F:1][U;X4:2]([F:3])([F:4])[F:5].[F:6][F:7]>>"
                     "[F:1][U:2]([F:3])([F:4])([F:5])([F:6])[F:7]",
     reaction_class="synthesis",
     evidence="literature",
@@ -5273,12 +5275,14 @@ URANIUM_TETRAFLUORIDE_FLUORINATION = ReactionTemplate(
     notes="UF4 + F2 -> UF6. The hexafluoride is the volatile compound; "
           "the template is a graph edit and says nothing of its "
           "volatility, its corrosiveness or the fluorine it needs. "
-          "Isotopes are not seen, so nothing here is separation.",
+          "Isotopes are not seen, so nothing here is separation. The "
+          "uranium is capped at four neighbours, so the UF4 inside UF6 is "
+          "not read as a UF4.",
 )
 
 URANIUM_HEXAFLUORIDE_HYDROLYSIS = ReactionTemplate(
     name="uranium_hexafluoride_hydrolysis",
-    reaction_smarts="[F:1][U:2]([F:3])([F:4])([F:5])([F:6])[F:7].[OH2:8]."
+    reaction_smarts="[F:1][U;X6:2]([F:3])([F:4])([F:5])([F:6])[F:7].[OH2:8]."
                     "[OH2:9]>>[O:8]=[U:2](=[O:9])([F:1])[F:3].[FH1:4].[FH1:5]."
                     "[FH1:6].[FH1:7]",
     reaction_class="hydrolysis",
@@ -5289,7 +5293,7 @@ URANIUM_HEXAFLUORIDE_HYDROLYSIS = ReactionTemplate(
           "O=U(=O)(F)F, the ion pair and the hydration are not written. "
           "Which two fluorines stay is arbitrary; they are equivalent. "
           "The hydrogen fluoride released is the hazard and is not "
-          "represented.",
+          "represented. The uranium is capped at six neighbours.",
 )
 
 #: Reaction families, each registered from the tests that exercise it.
