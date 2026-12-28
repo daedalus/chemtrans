@@ -216,6 +216,45 @@ def halide_templates_skip_acyl_halides(rng: random.Random) -> Check:
     return check
 
 
+def no2_reduction_takes_only_no2_and_a_bare_oxygen_atom(rng: random.Random) -> Check:
+    """Commit "Restrict no2_reduction_by_oxygen_atom to NO2 and a free oxygen
+    atom" -- `[O]=[N+][O-].[O]` read any nitrogen with a double and a
+    single oxygen as NO2 and any oxygen as the atom, so nitric acid, nitrate
+    and nitro compounds reacted, with water or a hydroxide supplying the
+    oxygen; found by the `strong_acid_base` shelf.
+
+    The shape: a nitrogen with a third neighbour is not NO2, whatever that
+    neighbour is, and an oxygen with a neighbour or a hydrogen is not an
+    atom, whatever it is bonded to. Both halves are asserted against NO2 and
+    a free oxygen atom, which must still react.
+    """
+    name = "no2_reduction_by_oxygen_atom"
+    eng = ChemTransEngine([library.template(name)])
+    alkyl = rng.choice(["C", "CC", "CCC", "CC(C)", "c1ccccc1"])
+    metal = rng.choice(["Li", "Na", "K", "Cs"])
+    nitrogen_with_a_third_neighbour = rng.choice([
+        "O[N+](=O)[O-]",                 # nitric acid
+        "O=[N+]([O-])[O-]",              # nitrate
+        f"{alkyl}[N+](=O)[O-]",          # nitro compound
+        f"{alkyl}O[N+](=O)[O-]",         # nitrate ester
+    ])
+    oxygen_with_a_neighbour = rng.choice(["O", "[OH-]", f"[{metal}]O", "OO", "CO"])
+    sound = ["O=[N+][O-]", "[O]"]
+
+    def check() -> str | None:
+        if eng.predict([nitrogen_with_a_third_neighbour, "[O]"], top_k=5):
+            return (f"{name} fired on {nitrogen_with_a_third_neighbour} "
+                    f"as if it were NO2")
+        if eng.predict(["O=[N+][O-]", oxygen_with_a_neighbour], top_k=5):
+            return (f"{name} took {oxygen_with_a_neighbour} for a free "
+                    f"oxygen atom")
+        if not eng.predict(sound, top_k=5):
+            return f"{name} stopped firing on {sound}"
+        return None
+
+    return check
+
+
 def polydentate_chelate_rings_are_the_small_ones(rng: random.Random) -> Check:
     """`FastFindRings` returned a cycle basis, not a smallest set, so a
     ligand binding one metal through many donors came back as macrocycles:
@@ -276,4 +315,6 @@ REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "polydentate_chelate_rings_are_the_small_ones": polydentate_chelate_rings_are_the_small_ones,
     "carbonyl_templates_skip_acid_derivatives": carbonyl_templates_skip_acid_derivatives,
     "halide_templates_skip_acyl_halides": halide_templates_skip_acyl_halides,
+    "no2_reduction_takes_only_no2_and_a_bare_oxygen_atom":
+        no2_reduction_takes_only_no2_and_a_bare_oxygen_atom,
 }
