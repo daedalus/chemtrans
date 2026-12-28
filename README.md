@@ -1074,6 +1074,13 @@ acid are left out on purpose: they decompose, but they are real species in
 solution and the library ships templates for them. It cannot see a wrong
 template whose product is stable.
 
+The same flag is on the data, not only in triage: `Discovery.to_dict()` and
+`SynthesisRoute.to_dict()` carry an `unstable` map (SMILES to motif names, empty
+when clean), and the `discoveries` query table has a `product_unstable` column,
+joined like `products` with `-` for a clean molecule (`enol + -`). Products only;
+a route also checks its target and every intermediate, since passing through one
+is the concern. Starting materials are the caller's and are not checked.
+
 `triage_report` attaches the counts, the criteria and the limitations;
 `render_report` prints it with the limitations first. A report may shorten
 its list of findings, but says so and states the full count -- unlike

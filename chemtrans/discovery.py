@@ -123,6 +123,7 @@ class Discovery:
                     for m in (*self.reactants, *self.products)},
             "cas_tautomers": tautomers(
                 m.canonical_smiles for m in (*self.reactants, *self.products)),
+            "unstable": _product_concerns(self),
         }
 
 

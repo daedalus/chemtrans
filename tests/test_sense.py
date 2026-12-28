@@ -87,3 +87,35 @@ def test_an_unparseable_smiles_is_refused_not_passed():
         unstable_motifs("not a molecule")
     with pytest.raises(ValueError):
         unstable_motifs("")
+
+
+def test_discovery_dict_flags_unstable_products():
+    from chemtrans import ChemTransEngine, explore, library
+
+    engine = ChemTransEngine(library.templates_for(["all"]))
+    found = explore(engine, ["CCO"])
+    flagged = {s: n for d in found for s, n in d.to_dict()["unstable"].items()}
+    assert flagged == {"C=CO": ["enol"]}
+    clean = [d for d in found if d.template_name == "primary_alcohol_oxidation"]
+    assert clean and clean[0].to_dict()["unstable"] == {}
+
+
+def test_discoveries_table_has_a_product_unstable_column():
+    from chemtrans.query import run_query
+    from chemtrans.repl import shell_database
+
+    db = shell_database(["CC(=O)O", "CCO"])
+    rows = run_query("SELECT products, product_unstable FROM discoveries "
+                     "WHERE products = 'CCOC(C)=O + O'", db).rows
+    assert rows and rows[0]["product_unstable"] == "- + -"
+
+
+def test_route_dict_flags_an_unstable_intermediate():
+    from types import SimpleNamespace as NS
+
+    from chemtrans.models import _route_unstable
+
+    enol, ester = parse_molecule("C=CO"), parse_molecule("CC(=O)OC")
+    route = NS(target=ester, starting_materials=[enol],
+               steps=[NS(products=[enol]), NS(products=[ester])])
+    assert _route_unstable(route) == {"C=CO": ["enol"]}

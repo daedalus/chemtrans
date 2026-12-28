@@ -50,6 +50,7 @@ from typing import Any
 from .cas import lookup as lookup_cas
 from .discovery import explore
 from .models import ReactionTemplate
+from .sense import unstable_motifs
 
 #: Attached to every result drawn from a table of template applications.
 #: Rule: a template match is a hypothesis, and a table of them is still a
@@ -181,6 +182,13 @@ def _cas_of(smiles: Sequence[str]) -> str:
     return " + ".join(lookup_cas(s) or "?" for s in smiles)
 
 
+def _unstable_list(molecules: Sequence[Any]) -> str:
+    """Unstable motifs per molecule, joined like `products`: the motif names
+    of one molecule comma-separated, '-' for none, so 'enol + -' reads as
+    the first product flagged and the second clean."""
+    return " + ".join(",".join(unstable_motifs(m)) or "-" for m in molecules)
+
+
 def _cas_list(molecules: Sequence[Any]) -> str:
     return _cas_of([m.canonical_smiles for m in molecules])
 
@@ -202,6 +210,7 @@ def _discovery_rows(engine, shelf: Sequence[str],
             "products": " + ".join(m.canonical_smiles for m in d.products),
             "reactant_cas": _cas_list(d.reactants),
             "product_cas": _cas_list(d.products),
+            "product_unstable": _unstable_list(d.products),
             "template_name": d.template_name,
             "reaction_class": d.reaction_class,
             "confidence": d.confidence,
@@ -272,7 +281,7 @@ def query_database(families: Mapping[str, Sequence[ReactionTemplate]],
         tables["discoveries"] = QueryTable(
             "discoveries",
             ("reactants", "products", "reactant_cas", "product_cas",
-             "template_name", "reaction_class", "confidence", "evidence",
+             "product_unstable", "template_name", "reaction_class", "confidence", "evidence",
              "novel", "valid", "net_charge", "warnings"),
             _cached(lambda: _discovery_rows(engine, shelf, options)),
             TEMPLATE_LIMITATIONS + DISCOVERY_LIMITATIONS,

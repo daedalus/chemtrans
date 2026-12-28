@@ -4,6 +4,14 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Unstable flag
+
+- **`unstable` on results**: `Discovery.to_dict()` and `SynthesisRoute.to_dict()`
+  gain an `unstable` map (the `chemtrans.sense` motifs per flagged product; for
+  a route, target and intermediates), and the `discoveries` table a
+  `product_unstable` column. Same check as the `stable_products` criterion, now
+  available outside triage.
+
 ### Known reactions
 
 - **`acetal_formation`, acetone + two ethanols -> 2,2-diethoxypropane**: a

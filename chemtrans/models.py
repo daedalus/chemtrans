@@ -259,6 +259,21 @@ class ReactionStep:
 
 
 
+def _route_unstable(route: Any) -> dict[str, list[str]]:
+    """Each target or step product carrying a listed unstable motif, with the
+    motifs (`chemtrans.sense`). Starting materials are the caller's and are
+    not checked. A flagged intermediate means the route passes through a
+    structure that rearranges or decomposes on its own."""
+    from .sense import unstable_motifs  # sense imports this module
+
+    flagged: dict[str, list[str]] = {}
+    for mol in (route.target, *(p for s in route.steps for p in s.products)):
+        names = unstable_motifs(mol)
+        if names:
+            flagged[mol.canonical_smiles] = list(names)
+    return flagged
+
+
 def _route_molecules(route: Any) -> tuple[Any, ...]:
     return (
         route.target,
@@ -299,4 +314,5 @@ class SynthesisRoute:
             },
             "cas_tautomers": tautomers(
                 mol.canonical_smiles for mol in _route_molecules(self)),
+            "unstable": _route_unstable(self),
         }
