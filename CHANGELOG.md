@@ -6,13 +6,13 @@ Notable changes, newest first. Dates are UTC.
 
 ### Catalogue: core reactions and the reactivity series
 
-- **16 `KNOWN_REACTIONS` entries** for templates already shipped but not
+- **28 `KNOWN_REACTIONS` entries** for templates already shipped but not
   recorded: ten core textbook transformations (dehydration, decarbonylation,
   aldol, isomerization, protonations, ozone formation, methane combustion,
-  silver chloride precipitation) plus the metal and halogen reactivity
-  series (zinc/iron/copper displacement, chlorine/bromine displacement).
-  `KNOWN_REACTIONS` is now 137 entries; PubChem and CAS tables cover 246
-  molecules. No new templates.
+  silver chloride precipitation) and the full reactivity series (metal and
+  halogen displacement, metal-acid displacement, metal-water hydrogen, and
+  cementation). `KNOWN_REACTIONS` is now 149 entries; PubChem and CAS tables
+  cover 260 molecules. No new templates.
 
 ### Noble gas protonation
 
