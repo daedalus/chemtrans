@@ -43,7 +43,7 @@ Compare a run against these, and update them when they move.
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
 | All templates over the sugar shelf | 91 findings, 15 templates, 1 collision | 2026-12-26, `gap-three` |
 | Organic set over `CC(=O)O CCO CC=O N` | 12 findings, 9 templates, 0 novel against `known_molecules()` | 2026-12-26, `gap-three` |
-| Organic set + `acid_base` over `CC(=O)O CN N [OH-] [H+] Oc1ccccc1 OC([O-])=O` | 18 findings, 11 templates (21 before the carboxyl fix) | 2026-12-26, `acid-base` |
+| Organic set + `acid_base` over `CC(=O)O CN N [OH-] [H+] Oc1ccccc1 OC([O-])=O` | 17 findings, 11 templates, 0 collisions (21 before the carboxyl fix, 18 before the alcohol guard) | 2026-12-28, `carbonic-alcohol` |
 | All templates over the ammonia shelf | 19 findings, 16 templates, 0 collisions | 2026-12-27, `shelves` |
 | All templates over the acid/base shelf | 21 findings, 14 templates, 0 collisions | 2026-12-27, `shelves` |
 | All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 12 findings, 9 templates, 0 collisions | 2026-12-28, `fumarase-ozone` |
@@ -52,6 +52,26 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — bicarbonate as an alcohol: the last carbonic reading closed
+
+The open item from the `acid-base` run. `fischer_esterification` read the OH
+of `O=C([O-])O` as an alcohol and gave acetic acid + bicarbonate a mixed
+carbonic anhydride. `_CARBOXYL_C` now also guards the alcohol carbon. Not a
+broader "no carbonyl on the alcohol side": acetic acid + acetic acid ->
+acetic anhydride is a recorded known reaction and stays. Regression test in
+`tests/test_library.py`; mutator
+`carbonic_acid_is_neither_a_carboxylic_acid_nor_an_alcohol` covers this and
+the earlier acid-side fix, and fails on 200 of 200 seeds against the old
+SMARTS (88 of 300 on the alcohol side alone) and on none against the fix.
+
+| shelf, families | before | after |
+|---|---|---|
+| acid_base, organic + `acid_base` | 18 / 11 / 0 | 17 / 11 / 0 |
+| acid_base, all | 21 / 14 / 0 | 20 / 14 / 0 |
+
+Each loses the one finding that was the mixed carbonic anhydride; no other
+run moved (`tests/test_shelves.py` pins all fifteen).
 
 ### 2026-12-28 — uranium templates matched pieces of larger species
 
@@ -311,10 +331,10 @@ ammonium acetates, bicarbonate to CO2.
   `amide_formation_any_carboxyl` scope decoy (`DECOYS` is 28).
   `acid_base`'s own templates are untouched: bicarbonate as a proton donor
   is what `ammonium_carboxylate_formation` says it is.
-- **Bicarbonate as an alcohol. Open.** `fischer_esterification` still gives
+- **Bicarbonate as an alcohol. Was open; closed 2026-12-28.** `fischer_esterification` still gives
   acetic acid + bicarbonate -> a mixed carbonic anhydride, reading the
   carbonic OH as an alcohol. The same acylal reading the `acetal_formation`
-  entries record. A guard on the alcohol side would close it; not done here.
+  entries record. Closed 2026-12-28, see the entry for `carbonic-alcohol`.
 - **`imine_formation` on bicarbonate and on acetic acid. Deliberate.** It
   matches any C=O, which `tests/test_discovery.py` and `test_maillard.py`
   rely on as the suspect finding. Unchanged.

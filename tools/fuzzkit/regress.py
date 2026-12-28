@@ -384,6 +384,41 @@ def polydentate_chelate_rings_are_the_small_ones(rng: random.Random) -> Check:
     return check
 
 
+def carbonic_acid_is_neither_a_carboxylic_acid_nor_an_alcohol(rng: random.Random) -> Check:
+    """Commits "Exclude carbonic acid from the carboxyl templates; record the
+    run" and "Keep carbonic acid out of the alcohol position of the Fischer
+    esterification" -- `[C](=[O])[OH]` matched the carbon of bicarbonate, so a
+    discovery run ranked a carbonate anhydride, a carbamate and a
+    methylcarbamate; and `[OH1][C]` matched its OH as an alcohol, giving a
+    mixed carbonic anhydride.
+
+    The shape: a carbon that carries a second oxygen, whether the acid, its
+    monoanion or a monoester, supplies neither the acid nor the alcohol of
+    these three condensations, whatever the partner. The control runs in the
+    same check: acetic acid with the same partner must still react, so a
+    pattern that matches nothing fails here too.
+    """
+    carbonic = rng.choice(["O=C([O-])O", "OC(O)=O", "COC(=O)O", "CCOC(=O)O"])
+    name, partner, role = rng.choice([
+        ("fischer_esterification", rng.choice(["CO", "CCO", "CC(C)O"]), "acid"),
+        ("fischer_esterification", rng.choice(["CC(=O)O", "CCC(=O)O"]), "alcohol"),
+        ("amide_formation", rng.choice(["CN", "CCN", "CC(C)N"]), "acid"),
+        ("primary_amide_formation", "N", "acid"),
+    ])
+    eng = ChemTransEngine([library.template(name)])
+    sound = ["CC(=O)O", partner] if role == "acid" else [partner, "CCO"]
+    broken = [carbonic, partner] if role == "acid" else [partner, carbonic]
+
+    def check() -> str | None:
+        if not eng.predict(sound, top_k=5):
+            return f"{name} stopped firing on {sound}"
+        if eng.predict(broken, top_k=5):
+            return f"{name} took {carbonic} for the {role}: {broken}"
+        return None
+
+    return check
+
+
 REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "multi_molecule_reverse_arity": multi_molecule_reverse_arity,
     "no_op_templates_are_discarded": no_op_templates_are_discarded,
@@ -398,4 +433,6 @@ REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
         ozone_templates_take_a_bare_oxygen_atom_and_nothing_else,
     "fumarase_takes_only_a_dicarboxylic_alkene":
         fumarase_takes_only_a_dicarboxylic_alkene,
+    "carbonic_acid_is_neither_a_carboxylic_acid_nor_an_alcohol":
+        carbonic_acid_is_neither_a_carboxylic_acid_nor_an_alcohol,
 }

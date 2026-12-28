@@ -52,12 +52,14 @@ _KETONE_OR_ALDEHYDE_C = "[C;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3])"
 #: discovery run read bicarbonate as an acid and ranked a carbonate anhydride,
 #: a carbamate and a methylcarbamate beside the real findings. Formic and
 #: carbamic acids still match. The map number is appended by the caller, so
-#: this fragment is deliberately left unclosed.
+#: this fragment is deliberately left unclosed. The alcohol side of
+#: `fischer_esterification` uses it too, to keep the carbonic OH out of the
+#: alcohol position; an acid there still gives its anhydride.
 _CARBOXYL_C = "[C;!$([CX3](=[OX1])([OX2,OX1-])[OX2,OX1-])"
 
 FISCHER_ESTERIFICATION = ReactionTemplate(
     name="fischer_esterification",
-    reaction_smarts=f"{_CARBOXYL_C}:1](=[O:2])[OH:3].[OH1:4][C:5]"
+    reaction_smarts=f"{_CARBOXYL_C}:1](=[O:2])[OH:3].[OH1:4]{_CARBOXYL_C}:5]"
                     ">>[C:1](=[O:2])[O:4][C:5].[OH2:3]",
     reaction_class="condensation",
     reversible=True,

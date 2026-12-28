@@ -188,8 +188,11 @@ Notable changes, newest first. Dates are UTC.
   gave a carbonate anhydride, a carbamate and a methylcarbamate, found by a
   discovery run over an acid/base shelf. `_CARBOXYL_C` excludes a carbon with
   a second oxygen. The old `amide_formation` is a scope decoy (`DECOYS` is
-  28). Still open: bicarbonate read as an alcohol by the esterification.
-  Ledger in `FINDINGS.md`.
+  28). Bicarbonate read as an alcohol by the esterification is closed too:
+  `_CARBOXYL_C` guards the alcohol carbon as well, and acetic acid as the
+  alcohol, which gives its anhydride, still fires. Mutator
+  `carbonic_acid_is_neither_a_carboxylic_acid_nor_an_alcohol`. Ledger in
+  `FINDINGS.md`.
 
 ### Known reactions
 

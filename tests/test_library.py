@@ -300,3 +300,18 @@ def test_regression_carbonic_acid_is_not_read_as_a_carboxylic_acid(
     for carbonic in ("O=C([O-])O", "OC(O)=O", "COC(=O)O"):
         assert not _products(name, [carbonic, partner]), \
             f"{name} accepted {carbonic}"
+
+
+def test_regression_carbonic_acid_is_not_read_as_an_alcohol():
+    """Acetic acid + bicarbonate gave a mixed carbonic anhydride: the OH of
+    `O=C([O-])O` matches `[OH1][C]` as readily as an alcohol's. Controls
+    first: an alcohol still esterifies, and an acid in the alcohol position
+    still gives its anhydride, which is a recorded known reaction.
+    """
+    assert ("CCOC(C)=O", "O") in _products("fischer_esterification",
+                                           ["CC(=O)O", "CCO"])
+    assert _products("fischer_esterification", ["CC(=O)O", "CC(=O)O"])
+
+    for carbonic in ("O=C([O-])O", "OC(O)=O", "COC(=O)O"):
+        assert not _products("fischer_esterification",
+                             ["CC(=O)O", carbonic]), carbonic
