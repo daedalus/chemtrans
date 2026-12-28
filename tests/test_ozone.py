@@ -170,6 +170,32 @@ def test_the_second_step_returns_the_nitric_oxide():
     assert prediction.validation.valid
 
 
+@pytest.mark.parametrize("label,reactants", [
+    ("nitric acid for NO2", ["O[N+](=O)[O-]", OXYGEN_ATOM]),
+    ("nitrate for NO2", ["O=[N+]([O-])[O-]", OXYGEN_ATOM]),
+    ("nitromethane for NO2", ["C[N+](=O)[O-]", OXYGEN_ATOM]),
+    ("water for the oxygen atom", [NITROGEN_DIOXIDE, "O"]),
+    ("nitric acid and water", ["O[N+](=O)[O-]", "O"]),
+    ("a metal hydroxide for the oxygen atom", [NITROGEN_DIOXIDE, "[Na]O"]),
+    ("hydroxide for the oxygen atom", [NITROGEN_DIOXIDE, "[OH-]"]),
+])
+def test_regression_no2_reduction_takes_only_no2_and_a_free_oxygen_atom(
+        label, reactants):
+    """`[O]=[N+][O-]` is any nitrogen with a double and a single oxygen, so
+    nitric acid, nitrate and nitro compounds matched, and `[O]` is any
+    oxygen, so water and hydroxide supplied the atom. A discovery run over
+    nitric acid, water and a metal hydroxide returned nitrous acid and O2
+    with hydrogens gone, flagged only by `atoms_accounted`. NO2 is the
+    two-coordinate nitrogen; the oxygen atom has no neighbour and no hydrogen.
+    Control first: NO2 and a free oxygen atom still react.
+    """
+    sound = [NITROGEN_DIOXIDE, OXYGEN_ATOM]
+    engine = ChemTransEngine([library.template("no2_reduction_by_oxygen_atom")])
+    assert engine.predict(sound), "control: the template no longer fires on NO2 + O"
+
+    assert engine.predict(reactants) == [], f"accepted {label}"
+
+
 def test_turnover_is_not_visible_to_the_engine():
     """Run both steps and the NO comes back, so the pair consumes O3 and O
     and nothing else. The engine reports two independent predictions and has

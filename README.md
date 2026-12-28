@@ -203,7 +203,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: twenty-eight templates curated to be **wrong**, each recorded with the
+half: twenty-nine templates curated to be **wrong**, each recorded with the
 check that rejects it where one does, the input that exposes it, and the stage
 it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
@@ -220,13 +220,14 @@ ring opened as if it were two molecules, a furan closed on carbons that keep a
 hydrogen too many, an ammonium deprotonation that drops the charge and keeps
 the hydrogens on a neutral nitrogen, a hydroxylase whose inserted oxygen has no
 source, and two edits, an aldose-to-ketose isomerization and a lignin cleavage, that build a
-five-valent carbon -- and four whose substrate scope is wrong: a
+five-valent carbon -- and five whose substrate scope is wrong: a
 Friedel-Crafts alkylation whose electrophile is any aliphatic carbon on a
 chlorine, so an acyl chloride acylates under the alkylation's name, an
 acetal formation whose `[C]=[O]` is any carbonyl, so a carboxylic acid is
 acetalized, and a carbamic acid formation whose nucleophile is any N-H
 nitrogen, so an amide takes CO2, and an amide formation whose acid is any
-`C(=O)OH`, so bicarbonate gives a methylcarbamate -- and one that writes the right
+`C(=O)OH`, so bicarbonate gives a methylcarbamate, and an NO2 reduction whose
+nitrogen is any `N+` with two oxygens, so nitrate gives nitrite and O2 -- and one that writes the right
 substrate's graph wrongly: an aldose reduction whose product dot puts C1 and
 C2 in separate molecules, so it cleaves the chain it was meant to reduce.
 `tests/test_decoys.py`

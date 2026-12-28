@@ -101,7 +101,7 @@ Notable changes, newest first. Dates are UTC.
   those templates are written for that form. `all_templates()` is 276;
   `default_engine()` is unchanged. A `strong_acid_base` shelf makes 9, and
   the run found `no2_reduction_by_oxygen_atom` reading nitric acid as NO2
-  (open, `FINDINGS.md`). `tests/test_strong_acid_base.py`.
+  (fixed, `FINDINGS.md`). `tests/test_strong_acid_base.py`.
 - **`acid_base`**: ten proton-transfer templates, as net ionic equations.
   Phenol, ammonium, alkylammonium, dialkylammonium and trialkylammonium with
   hydroxide; amine, carboxylate and bicarbonate with a proton; a hydrogen
@@ -116,6 +116,12 @@ Notable changes, newest first. Dates are UTC.
 
 ### Scope
 
+- **`no2_reduction_by_oxygen_atom` is NO2 and a free oxygen atom.** Its
+  `[O]=[N+][O-].[O]` read nitric acid, nitrate and nitro compounds as NO2 and
+  water, hydroxide and a metal hydroxide as the oxygen atom; found by the
+  `strong_acid_base` shelf. The nitrogen is now `[N+X2]` and the atom
+  `[OX0H0+0]`. The old SMARTS is a scope decoy (`DECOYS` is 29). Ledger in
+  `FINDINGS.md`.
 - **Carbonic acid is not a carboxylic acid.** `fischer_esterification`,
   `amide_formation` and `primary_amide_formation` accepted bicarbonate and
   gave a carbonate anhydride, a carbamate and a methylcarbamate, found by a

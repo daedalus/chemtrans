@@ -1497,7 +1497,12 @@ NO_OZONE_DEPLETION = ReactionTemplate(
 
 NO2_PHOTOLYSIS_BY_OXYGEN = ReactionTemplate(
     name="no2_reduction_by_oxygen_atom",
-    reaction_smarts="[O:1]=[N+:2][O-:3].[O:4]>>[NH0+0:2]=[O+0:1].[O+0:3]=[O+0:4]",
+    # NO2 is the two-coordinate nitrogen (`X2`): nitric acid, nitrate and a
+    # nitro compound have three neighbours. The oxygen atom has no neighbour
+    # and no hydrogen (`X0H0`), which water, hydroxide and a metal hydroxide
+    # all fail.
+    reaction_smarts="[O:1]=[N+X2:2][O-:3].[OX0H0+0:4]"
+                    ">>[NH0+0:2]=[O+0:1].[O+0:3]=[O+0:4]",
     reaction_class="reduction",
     evidence="literature",
     confidence=0.7,
@@ -5761,6 +5766,30 @@ DECOYS: tuple[Decoy, ...] = (
                        "Found by a discovery run, not by a check. The same "
                        "SMARTS gave fischer_esterification a carbonate "
                        "anhydride and primary_amide_formation a carbamate.",
+        stage="scope",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="no2_reduction_any_nitrogen_and_oxygen",
+            reaction_smarts="[O:1]=[N+:2][O-:3].[O:4]"
+                            ">>[NH0+0:2]=[O+0:1].[O+0:3]=[O+0:4]",
+            reaction_class="reduction",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the nitrogen is any N+ with a double and a "
+                  "single oxygen, nitrate and nitro compounds included, and "
+                  "the oxygen atom is any oxygen, water's included. "
+                  "NO2_PHOTOLYSIS_BY_OXYGEN ships instead, with the nitrogen "
+                  "two-coordinate and the atom bare.",
+        ),
+        caught_by="",
+        counterexample="Nitrate and an oxygen atom give nitrite and O2: "
+                       "balanced, charge-conserving, every species "
+                       "sanitizing. Nitric acid and water gave nitrous acid "
+                       "and O2 with two hydrogens gone, which "
+                       "atoms_conserved does flag; the nitrate case is the "
+                       "one nothing flags. Found by the strong_acid_base "
+                       "shelf, not by a check.",
         stage="scope",
     ),
     Decoy(

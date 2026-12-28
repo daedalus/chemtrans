@@ -31,9 +31,9 @@ Compare a run against these, and update them when they move.
 | Families (`library.groups()`) | 34 | 2026-12-27, `strong-acid-base` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
-| `DECOYS` | 28 — 19 validation, 4 sanitization, 4 scope, 1 connectivity | 2026-12-26, `acid-base` |
+| `DECOYS` | 29 — 19 validation, 4 sanitization, 5 scope, 1 connectivity | 2026-12-27, `no2-reduction` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
-| Collision pairs found so far | 4, over 8 shelves (12 runs) | 2026-12-27, `shelves` |
+| Collision pairs found so far | 4, over 9 shelves (15 runs) | 2026-12-27, `strong-acid-base` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 19 findings, 8 templates | 2026-12-26, `gap-three` |
 | All templates, same shelf | 25 findings, 14 templates | 2026-12-27, `shelves` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
@@ -49,7 +49,7 @@ Compare a run against these, and update them when they move.
 | All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 14 findings, 9 templates, 2 collisions, one pair | 2026-12-27, `shelves` |
 | All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 5 findings, 5 templates, 1 collision | 2026-12-27, `shelves` |
 | `strong_acid_base` over its own shelf | 10 findings, 8 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
-| All templates over the `strong_acid_base` shelf | 16 findings, 12 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
+| All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
 
@@ -63,21 +63,26 @@ acid, `[OH-]`, `O`, `[Na]O`, `O[Ca]O` and `O=C=O`. `chemtrans explore
 |---|---|
 | strong_acid_base, `strong_acid_base` | 10 / 8 / 0 |
 | strong_acid_base, organic + `strong_acid_base` | 10 / 8 / 0 |
-| strong_acid_base, all | 16 / 12 / 0 |
+| strong_acid_base, all | 13 / 11 / 0 (16 / 12 / 0 before the `no2_reduction_by_oxygen_atom` fix) |
 
 The ten in-family findings are the four ionizations, the three oxoacid
 neutralizations, the two hydroxide dissociations and the CO2 absorption.
 `hydronium_neutralization` is not among them: hydronium is a product on this
 shelf, not a substrate. Every other shelf is unchanged by the family.
 
-- **`no2_reduction_by_oxygen_atom` reads nitric acid as NO2. Open.** The
-  SMARTS is `[O]=[N+][O-].[O]`: nitric acid has that nitrogen and water is an
-  `[O]`, so nitric acid + water gives nitrous acid and O2, and nitric acid +
-  sodium or calcium hydroxide gives nitrous acid and an O2 bound to the metal.
-  Three findings. The water one loses two hydrogens, the hydroxide ones one,
-  and only `atoms_accounted` says so. The same shape as `ozone_formation`
-  taking the oxygen of water. Not fixed here: the template is the ozone
-  family's.
+- **`no2_reduction_by_oxygen_atom` reads nitric acid as NO2. Fixed.** The
+  SMARTS was `[O]=[N+][O-].[O]`: nitric acid has that nitrogen and water is an
+  `[O]`, so nitric acid + water gave nitrous acid and O2, and nitric acid +
+  sodium or calcium hydroxide gave nitrous acid and an O2 bound to the metal.
+  Three findings. The water one lost two hydrogens, the hydroxide ones one,
+  and only `atoms_accounted` said so. The nitrogen is now `[N+X2]` and the
+  oxygen atom `[OX0H0+0]`; nitrate, nitromethane, water, hydroxide and a metal
+  hydroxide are refused, with NO2 + O as the control
+  (`tests/test_ozone.py`, `tests/test_shelves.py`). The old SMARTS is the
+  scope decoy `no2_reduction_any_nitrogen_and_oxygen` (`DECOYS` is 29): nitrate
+  and an oxygen atom give nitrite and O2 with every check passing, where the
+  nitric acid + water case was the one `atoms_conserved` caught. The same
+  shape as `ozone_formation` taking the oxygen of water, which stays open.
 - **Scope the family refuses, by design:** sulfonic acids, hydrogen fluoride,
   hydrogen sulfate (as an acid that ionizes), chloric acid, Mg and Be
   hydroxide. Each is a refusal in `tests/test_strong_acid_base.py`, with the

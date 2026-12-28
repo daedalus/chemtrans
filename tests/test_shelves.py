@@ -58,7 +58,7 @@ BASELINES = [
     ("acid_base", ["all"], 21, 14, 0),
     ("strong_acid_base", ["organic", "strong_acid_base"], 10, 8, 0),
     ("strong_acid_base", ["strong_acid_base"], 10, 8, 0),
-    ("strong_acid_base", ["all"], 16, 12, 0),
+    ("strong_acid_base", ["all"], 13, 11, 0),
     ("unsaturated", ["all"], 14, 9, 2),
     ("redox", ["all"], 5, 5, 1),
 ]
@@ -176,20 +176,14 @@ def test_open_ozone_formation_takes_the_oxygen_of_water():
     assert ozone[0].validation.atom_delta == {"H": -2}
 
 
-def test_open_no2_reduction_takes_nitric_acid_and_the_oxygen_of_water():
-    """`no2_reduction_by_oxygen_atom` is `[O]=[N+][O-].[O]`. Nitric acid and
-    nitrate have that nitrogen, and water is an `[O]`, so nitric acid + water
-    gives nitrous acid and O2 with two hydrogens gone. Only `atoms_accounted`
-    sees it. Found by the `strong_acid_base` shelf."""
-    # The control: NO2 and a free oxygen atom, nothing lost.
+def test_regression_no2_reduction_leaves_nitric_acid_and_water_alone():
+    """`no2_reduction_by_oxygen_atom` was `[O]=[N+][O-].[O]`, so nitric acid
+    read as NO2 and water as an oxygen atom: nitric acid + water gave nitrous
+    acid and O2 with two hydrogens gone, seen only by `atoms_accounted`. Found
+    by the `strong_acid_base` shelf. The nitrogen is now two-coordinate and
+    the oxygen atom has no neighbour and no hydrogen."""
+    # The control, which must hold first: NO2 and a free oxygen atom.
     assert _products("no2_reduction_by_oxygen_atom", ["O=[N+][O-]", "[O]"]) == {("O=O", "[N]=O")}
-    assert _products("no2_reduction_by_oxygen_atom", ["O=[N+]([O-])O", "O"]) == {("O=NO", "O=O")}
+    assert _products("no2_reduction_by_oxygen_atom", ["O=[N+]([O-])O", "O"]) == set()
     found = run("strong_acid_base", ["all"])
-    nitric = [
-        d
-        for d in found
-        if d.template_name == "no2_reduction_by_oxygen_atom"
-        and "O" in {m.canonical_smiles for m in d.reactants}
-    ]
-    assert len(nitric) == 1
-    assert nitric[0].validation.atom_delta == {"H": -2}
+    assert not [d for d in found if d.template_name == "no2_reduction_by_oxygen_atom"]
