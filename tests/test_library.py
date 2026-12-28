@@ -129,6 +129,36 @@ def test_the_ammonia_and_ether_templates_take_what_they_name_and_no_more():
     assert not _products("hemiacetal_formation", ["CC=O", glycerol])
 
 
+@pytest.mark.parametrize("carbonyl,expected", [
+    ("CC=O", "CC=NC"),
+    ("CC(C)=O", "CN=C(C)C"),
+])
+def test_imine_formation_takes_an_aldehyde_or_a_ketone(carbonyl, expected):
+    """Control first, and the reason the refusals below mean something."""
+    assert _products("imine_formation", [carbonyl, "CN"]) \
+        == {(expected, "O")}
+
+
+@pytest.mark.parametrize("not_a_ketone", [
+    "CC(=O)O",         # acid: gave the imidic acid CN=C(C)O, not the amide
+    "CC(=O)[O-]",      # carboxylate
+    "CCOC(C)=O",       # ester
+    "CC(N)=O",         # amide
+    "CC(=O)OC(C)=O",   # anhydride
+    "CC(=O)Cl",        # acyl chloride
+    "O=C=O",           # CO2: gave methyl isocyanate, CN=C=O
+    "OC(=O)O",         # carbonic acid
+    "O=C([O-])O",      # bicarbonate: gave CN=C([O-])O
+])
+def test_imine_formation_refuses_the_carbonyl_of_an_acid_derivative(
+        not_a_ketone):
+    """Regression. The template was `[C]=[O]`, so it matched every carbonyl
+    carbon and wrote an imidic acid, an isocyanate or their anions where the
+    real reaction gives an amide or a carbamic acid. Fails against the
+    bare pattern; `_CARBONYL` is what the acetal and hemiacetal use."""
+    assert not _products("imine_formation", [not_a_ketone, "CN"])
+
+
 def test_n_methylation_does_not_touch_an_amide_nitrogen():
     """Control first: a primary amine is methylated. The amide nitrogen is
     excluded in the SMARTS, so acetamide does not fire -- selectivity by

@@ -279,7 +279,12 @@ KETONE_REDUCTION = ReactionTemplate(
 
 IMINE_FORMATION = ReactionTemplate(
     name="imine_formation",
-    reaction_smarts="[C:1]=[O:2].[NH2:3][C:4]>>[C:1]=[N:3][C:4].[OH2:2]",
+    # The carbonyl is an aldehyde or ketone (`_CARBONYL`), for the reason the
+    # acetal's and the aldol's are: a bare `[C]=[O]` matched the carboxyl of
+    # an acid, the C=O of an ester, an amide or an anhydride, and CO2, and
+    # wrote an imidic acid or an isocyanate where the real reaction gives an
+    # amide or a carbamic acid.
+    reaction_smarts=f"{_CARBONYL}.[NH2:3][C:4]>>[C:1]=[N:3][C:4].[OH2:2]",
     reaction_class="condensation",
     reversible=True,
     # Hydrolysis of an imine, the equilibrium Schiff bases live in. The

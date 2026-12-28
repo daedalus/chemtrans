@@ -35,7 +35,17 @@ from chemtrans import library as shipped_library
 # is registered as a decoy, which is why it is reachable by name at all.
 ESTERIFICATION = template("fischer_esterification")
 
-IMINE_FORMATION = template("imine_formation")
+# The imine template as it shipped until it was fixed: a bare `[C]=[O]`, so it
+# matches an acid's, an ester's and an amide's carbonyl as well as an
+# aldehyde's. Kept here and not shipped, because it is the package's worked
+# example of a finding that passes every conservation check and is still
+# wrong. The shipped `imine_formation` takes aldehydes and ketones only
+# (`tests/test_library.py`).
+IMINE_FORMATION = ReactionTemplate(
+    name="imine_formation",
+    reaction_smarts="[C:1]=[O:2].[NH2:3][C:4]>>[C:1]=[N:3][C:4].[OH2:2]",
+    reaction_class="condensation",
+    evidence="literature", confidence=0.5)
 
 DEHYDRATION = template("alcohol_dehydration")
 
@@ -356,7 +366,7 @@ def test_find_gaps_reports_what_the_library_cannot_reach():
 def test_filtering_removes_broken_bookkeeping_not_bad_chemistry():
     """The honest boundary of this module.
 
-    The imine template matches any C=O, including the carbonyl of a
+    The loose imine template matches any C=O, including the carbonyl of a
     carboxylic acid, so exploring acetic acid with methylamine "discovers"
     an imine from a reaction that in fact gives an amide. Charge is
     conserved, every atom is accounted for, and validation is content. The
@@ -555,7 +565,7 @@ def test_the_criterion_is_described_and_counted():
 # ==========================================================================
 
 def test_the_imine_from_an_acid_is_caught_by_its_imidic_acid():
-    """The imine template matches any C=O, including a carboxylic acid's, so
+    """The loose imine template matches any C=O, including a carboxylic acid's, so
     acetic acid and methylamine give the imine (wrong) and the amide (right).
     The wrong one is an imidic acid, a motif that collapses to the amide, so
     the sense check ranks it below the amide. Both once scored 1.0."""

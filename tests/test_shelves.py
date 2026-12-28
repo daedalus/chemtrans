@@ -46,16 +46,16 @@ def collisions(found):
 
 # (shelf, families, findings, templates, collisions)
 BASELINES = [
-    ("organic", ["organic"], 19, 8, 0),
-    ("organic", ["all"], 25, 14, 0),
+    ("organic", ["organic"], 18, 8, 0),
+    ("organic", ["all"], 24, 14, 0),
     ("ammonia", ["organic"], 12, 9, 0),
     ("ammonia", ["all"], 19, 16, 0),
-    ("co2", ["all"], 26, 11, 6),
+    ("co2", ["all"], 25, 10, 6),
     ("sugar", ["all"], 91, 15, 1),
     ("sugar", ["sugars"], 14, 4, 0),
     ("gold", ["all"], 1, 1, 0),
-    ("acid_base", ["organic", "acid_base"], 17, 11, 0),
-    ("acid_base", ["all"], 20, 14, 0),
+    ("acid_base", ["organic", "acid_base"], 15, 10, 0),
+    ("acid_base", ["all"], 18, 13, 0),
     ("strong_acid_base", ["organic", "strong_acid_base"], 10, 8, 0),
     ("strong_acid_base", ["strong_acid_base"], 10, 8, 0),
     ("strong_acid_base", ["all"], 13, 11, 0),

@@ -13,7 +13,8 @@ application, so none of it is here.
 
 What this family adds, over the condensations already in the suite:
 
-- **Selectivity by construction.** `imine_formation` matches any C=O.
+- **Selectivity by construction.** `imine_formation` matches any aldehyde or
+  ketone.
   These two require the alpha-hydroxy carbon of a reducing sugar, so
   acetaldehyde and acetone do not fire. That is a SMARTS restriction a
   curator wrote, not chemistry the engine derived.
@@ -139,12 +140,13 @@ def test_a_non_sugar_carbonyl_does_not_fire(carbonyl):
 
 
 def test_imine_formation_fires_where_this_template_will_not():
-    """The general template in the organic set matches any C=O, including
-    acetaldehyde's and a carboxylic acid's. Both templates ship: this one
-    is narrower on purpose, and neither knows which is right."""
+    """The general template in the organic set matches any aldehyde or
+    ketone, acetaldehyde's included, and refuses an acid's carbonyl. Both
+    templates ship: this one is narrower still, and neither knows which is
+    right."""
     general = ChemTransEngine([library.template("imine_formation")])
     assert general.predict(["CC=O", METHYLAMINE], top_k=5)
-    assert general.predict(["CC(=O)O", METHYLAMINE], top_k=5)
+    assert general.predict(["CC(=O)O", METHYLAMINE], top_k=5) == []
 
 
 def test_dropping_the_sugar_tail_truncates_it_and_still_validates():

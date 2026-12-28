@@ -114,9 +114,15 @@ def test_tautomer_of_names_the_recorded_molecule():
 
 def test_report_flags_the_tautomer():
     pytest.importorskip("chemicals")
-    from chemtrans import ChemTransEngine, explore, library, render_report, triage_report
+    from chemtrans import ChemTransEngine, ReactionTemplate, explore, render_report, triage_report
 
-    engine = ChemTransEngine(library.templates_for([]))
+    # `imine_formation` no longer fires on an acid, which is the point of
+    # its fix; the imidic acid this test reports on needs the loose copy.
+    loose = ReactionTemplate(
+        name="imine_formation",
+        reaction_smarts="[C:1]=[O:2].[NH2:3][C:4]>>[C:1]=[N:3][C:4].[OH2:2]",
+        reaction_class="condensation", evidence="literature", confidence=0.5)
+    engine = ChemTransEngine([loose])
     found = explore(engine, ["CC(=O)O", "CN"])
     flagged = [d for d in found if d.to_dict()["cas_tautomers"]]
     assert flagged
