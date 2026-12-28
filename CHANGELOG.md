@@ -4,6 +4,17 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Basic elements, sixth batch
+
+- **`elements` grows from 79 to 86** with praseodymium, terbium, promethium,
+  technetium, polonium, radium and francium. New templates:
+  `praseodymium_acid_displacement`, `terbium_acid_displacement`,
+  `promethium_acid_displacement`, `technetium_oxidation`,
+  `polonium_oxidation`, `radium_water_hydrogen`,
+  `francium_water_hydrogen`. Library 369 templates, 36 families. All seven
+  are in `KNOWN_REACTIONS` (now 114 entries); the PubChem and CAS tables now
+  cover 217 molecules. `tests/test_elements.py`.
+
 ### Deuterium and tritium
 
 - **`electrolysis` adds `deuterium_oxide_electrolysis` and

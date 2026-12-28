@@ -1132,6 +1132,37 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("[3H]O[3H]", "[3H]O[3H]"),
                   ("O=O", "[3H][3H]", "[3H][3H]"),
                   "tritiated water -> tritium + oxygen"),
+    KnownReaction("praseodymium_acid_displacement",
+                  ("[Pr]", "[Pr]", "[H+]", "[H+]", "[H+]", "[H+]",
+                   "[H+]", "[H+]"),
+                  ("[Pr+3]", "[Pr+3]", "[H][H]", "[H][H]", "[H][H]"),
+                  "praseodymium + acid -> praseodymium(III) + hydrogen"),
+    KnownReaction("terbium_acid_displacement",
+                  ("[Tb]", "[Tb]", "[H+]", "[H+]", "[H+]", "[H+]",
+                   "[H+]", "[H+]"),
+                  ("[Tb+3]", "[Tb+3]", "[H][H]", "[H][H]", "[H][H]"),
+                  "terbium + acid -> terbium(III) + hydrogen"),
+    KnownReaction("promethium_acid_displacement",
+                  ("[Pm]", "[Pm]", "[H+]", "[H+]", "[H+]", "[H+]",
+                   "[H+]", "[H+]"),
+                  ("[Pm+3]", "[Pm+3]", "[H][H]", "[H][H]", "[H][H]"),
+                  "promethium + acid -> promethium(III) + hydrogen"),
+    KnownReaction("technetium_oxidation",
+                  ("[Tc]", "[Tc]", "[Tc]", "[Tc]", "O=O", "O=O", "O=O",
+                   "O=O", "O=O", "O=O", "O=O"),
+                  ("[O]=[Tc](=[O])(=[O])[O][Tc](=[O])(=[O])=[O]",
+                   "[O]=[Tc](=[O])(=[O])[O][Tc](=[O])(=[O])=[O]"),
+                  "technetium -> technetium(VII) oxide"),
+    KnownReaction("polonium_oxidation", ("[Po]", "O=O"),
+                  ("[O]=[Po]=[O]",),
+                  "polonium -> polonium dioxide"),
+    KnownReaction("radium_water_hydrogen", ("[Ra]", "O", "O"),
+                  ("[Ra+2]", "[OH-]", "[OH-]", "[H][H]"),
+                  "radium + water -> radium hydroxide + hydrogen"),
+    KnownReaction("francium_water_hydrogen",
+                  ("[Fr]", "[Fr]", "O", "O"),
+                  ("[Fr+]", "[Fr+]", "[OH-]", "[OH-]", "[H][H]"),
+                  "francium + water -> francium hydroxide + hydrogen"),
 )
 
 
@@ -5097,12 +5128,12 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 # Be, B, Ba, Ti, Cr, Mn, Co, Ni, Sn, Pb and Hg, then Rb, Cs, Sr, Ga, In, Ge,
 # Se, Te, Sb, Bi, Zr, Cd, Mo and W, then As, V, Hf, Y, Sc, Tl, Xe, Ru, Rh, Ir
 # and Os, then Nb, Ta, Re, Pd and Pt, then the trivalent lanthanides, cerium
-# and thorium, with Cl2, O2, water and acid. N, C, O, Au and U are not here
-# because they were already covered: `birkeland_eyde` and `haber_process`
-# (N2), `syngas` (carbon burning), `hydrogen` (`hydrogen_oxidation`), `ozone`
-# (O3), `precious_metals` (gold with Cl2, aqua regia, cyanide) and the
-# `uranium` family (uranium). A second copy would be two templates for one
-# reaction.
+# and thorium, then Pr, Tb, Pm, Tc, Po, Ra and Fr, with Cl2, O2, water and
+# acid. N, C, O, Au and U are not here because they were already covered:
+# `birkeland_eyde` and `haber_process` (N2), `syngas` (carbon burning),
+# `hydrogen` (`hydrogen_oxidation`), `ozone` (O3), `precious_metals` (gold
+# with Cl2, aqua regia, cyanide) and the `uranium` family (uranium). A second
+# copy would be two templates for one reaction.
 #
 # A family, not `_STANDARD`: every one takes a bare atom or ion, and the
 # organic set should not sweep metals over organic substrates. Written the
@@ -6142,6 +6173,103 @@ THORIUM_OXIDATION = ReactionTemplate(
           "family.",
 )
 
+PRASEODYMIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="praseodymium_acid_displacement",
+    reaction_smarts="[Pr+0;X0:1].[Pr+0;X0:2].[H+:3].[H+:4].[H+:5].[H+:6]."
+                    "[H+:7].[H+:8]>>[Pr+3:1].[Pr+3:2].[H+0:3][H+0:4]."
+                    "[H+0:5][H+0:6].[H+0:7][H+0:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 Pr + 6 H+ -> 2 Pr3+ + 3 H2, with a non-oxidising acid. "
+          "Praseodymium burns to Pr6O11, not the simple sesquioxide, so the "
+          "oxide is not written; the metal's acid chemistry is. Net ionic, "
+          "no counter-ion.",
+)
+
+TERBIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="terbium_acid_displacement",
+    reaction_smarts="[Tb+0;X0:1].[Tb+0;X0:2].[H+:3].[H+:4].[H+:5].[H+:6]."
+                    "[H+:7].[H+:8]>>[Tb+3:1].[Tb+3:2].[H+0:3][H+0:4]."
+                    "[H+0:5][H+0:6].[H+0:7][H+0:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    notes="2 Tb + 6 H+ -> 2 Tb3+ + 3 H2, with a non-oxidising acid. "
+          "Terbium burns to Tb4O7, not the simple sesquioxide, so the oxide "
+          "is not written; the metal's acid chemistry is. Net ionic, no "
+          "counter-ion.",
+)
+
+PROMETHIUM_ACID_DISPLACEMENT = ReactionTemplate(
+    name="promethium_acid_displacement",
+    reaction_smarts="[Pm+0;X0:1].[Pm+0;X0:2].[H+:3].[H+:4].[H+:5].[H+:6]."
+                    "[H+:7].[H+:8]>>[Pm+3:1].[Pm+3:2].[H+0:3][H+0:4]."
+                    "[H+0:5][H+0:6].[H+0:7][H+0:8]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"hazard": "promethium is radioactive"},
+    notes="2 Pm + 6 H+ -> 2 Pm3+ + 3 H2, by analogy with the other "
+          "lanthanides. Promethium has no stable isotope; its radiation and "
+          "decay are not represented. Net ionic, no counter-ion.",
+)
+
+TECHNETIUM_OXIDATION = ReactionTemplate(
+    name="technetium_oxidation",
+    reaction_smarts="[Tc+0:1].[Tc+0:2].[Tc+0:3].[Tc+0:4]"
+                    ".[O:5]=[O:6].[O:7]=[O:8].[O:9]=[O:10].[O:11]=[O:12]."
+                    "[O:13]=[O:14].[O:15]=[O:16].[O:17]=[O:18]"
+                    ">>[O:5]=[Tc:1](=[O:7])(=[O:9])[O:11][Tc:2](=[O:6])"
+                    "(=[O:8])=[O:10].[O:12]=[Tc:3](=[O:14])(=[O:16])[O:18]"
+                    "[Tc:4](=[O:13])(=[O:15])=[O:17]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"hazard": "technetium is radioactive"},
+    notes="4 Tc + 7 O2 -> 2 Tc2O7, the heptoxide, written as a bridged "
+          "graph like rhenium's. Technetium has no stable isotope; its "
+          "radiation and decay are not represented.",
+)
+
+POLONIUM_OXIDATION = ReactionTemplate(
+    name="polonium_oxidation",
+    reaction_smarts="[Po+0:1].[O:2]=[O:3]>>[O:2]=[Po:1]=[O:3]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"hazard": "polonium is intensely radioactive and acutely toxic"},
+    notes="Po + O2 -> PoO2, with PoO2 as the graph O=Po=O, not a lattice. "
+          "Polonium is a rare, intensely radioactive element; its radiation "
+          "and decay are not represented.",
+)
+
+RADIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="radium_water_hydrogen",
+    reaction_smarts="[Ra+0;X0:1].[OH2:2].[OH2:3]"
+                    ">>[Ra+2:1].[OH1-:2].[OH1-:3].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"hazard": "radium is radioactive and reacts vigorously with water"},
+    notes="Ra + 2 H2O -> Ra(OH)2 + H2, written as the ions. Radium is an "
+          "alkaline earth, more reactive than barium; its radiation and "
+          "decay are not represented.",
+)
+
+FRANCIUM_WATER_HYDROGEN = ReactionTemplate(
+    name="francium_water_hydrogen",
+    reaction_smarts="[Fr+0;X0:1].[Fr+0;X0:2].[OH2:3].[OH2:4]"
+                    ">>[Fr+:1].[Fr+:2].[OH1-:3].[OH1-:4].[H][H]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.5,
+    conditions={"hazard": "francium is highly radioactive"},
+    notes="2 Fr + 2 H2O -> 2 FrOH + H2, written as the ions. Francium is an "
+          "alkali metal and the most unstable of the naturally occurring "
+          "elements; its radiation and decay are not represented.",
+)
+
 # --- uranium: the conversion chemistry, oxide to fluorides to metal ---
 #
 # Five graph edits, from the metal to uranyl fluoride and back from the
@@ -6525,6 +6653,13 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         LANTHANIDE_OXIDATION,
         CERIUM_OXIDATION,
         THORIUM_OXIDATION,
+        PRASEODYMIUM_ACID_DISPLACEMENT,
+        TERBIUM_ACID_DISPLACEMENT,
+        PROMETHIUM_ACID_DISPLACEMENT,
+        TECHNETIUM_OXIDATION,
+        POLONIUM_OXIDATION,
+        RADIUM_WATER_HYDROGEN,
+        FRANCIUM_WATER_HYDROGEN,
     ),
     "uranium": (
         URANIUM_OXIDATION,

@@ -26,11 +26,11 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 362 | 2026-12-28, `hydrogen-isotopes` |
+| Templates shipped | 369 | 2026-12-28, `more-elements-7` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 107 | 2026-12-28, `hydrogen-isotopes` |
+| `KNOWN_REACTIONS` | 114 | 2026-12-28, `more-elements-7` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
@@ -52,6 +52,19 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-28 — basic elements, sixth batch
+
+`elements` grows from 79 to 86 templates over seven more elements:
+
+- **Pr, Tb, Pm, Tc, Po, Ra, Fr**: acid displacement for the lanthanides
+  Pr/Tb/Pm, technetium(VII) oxide, polonium dioxide, and water reactions for
+  radium and francium. Confirmed against RDKit and valid on atom and charge
+  balance, with refusal controls for neighbouring elements. Radioactivity and
+  decay are noted as hazards but not represented, as elsewhere in the family.
+- **Catalogue and reference tables regenerated**: `KNOWN_REACTIONS` 107 -> 114;
+  PubChem and CAS tables 203 -> 217 molecules. No registered shelf baseline
+  moved.
 
 ### 2026-12-28 — deuterium and tritium
 

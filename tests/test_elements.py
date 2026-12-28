@@ -1,4 +1,4 @@
-"""The elements' own reactions: `library.group("elements")`, 79 templates.
+"""The elements' own reactions: `library.group("elements")`, 86 templates.
 
 Hydrogen with chlorine; phosphorus with oxygen and then water; potassium with
 water and chlorine; iron with oxygen and acid; copper with oxygen, chlorine
@@ -16,7 +16,9 @@ ruthenium, rhodium, iridium and osmium: oxides for most, vanadium and
 thallium with acid, and xenon with fluorine. A fourth batch adds niobium and
 tantalum pentachlorides, rhenium(VII) oxide, and palladium and platinum
 oxides. A fifth batch adds the trivalent lanthanides as one oxidation
-template, plus cerium dioxide and thorium dioxide. N, C, O and Au
+template, plus cerium dioxide and thorium dioxide. A sixth batch adds
+praseodymium, terbium and promethium with acid, technetium(VII) oxide,
+polonium dioxide, and radium and francium with water. N, C, O and Au
 are not here: `birkeland_eyde`, `haber_process`, `syngas`, `hydrogen`,
 `ozone` and `precious_metals` already hold their basic reactions, and
 `find_gaps` over this family's equations plus those controls is what said so.
@@ -174,6 +176,20 @@ CASES = [
      ["La2O3", "La2O3"]),
     ("cerium_oxidation", ["[Ce]", O2], ["CeO2"]),
     ("thorium_oxidation", ["[Th]", O2], ["O2Th"]),
+    ("praseodymium_acid_displacement", ["[Pr]", "[Pr]"] + [PROTON] * 6,
+     ["H2", "H2", "H2", "Pr+3", "Pr+3"]),
+    ("terbium_acid_displacement", ["[Tb]", "[Tb]"] + [PROTON] * 6,
+     ["H2", "H2", "H2", "Tb+3", "Tb+3"]),
+    ("promethium_acid_displacement", ["[Pm]", "[Pm]"] + [PROTON] * 6,
+     ["H2", "H2", "H2", "Pm+3", "Pm+3"]),
+    ("technetium_oxidation", ["[Tc]"] * 4 + [O2] * 7,
+     ["O7Tc2", "O7Tc2"]),
+    ("polonium_oxidation", ["[Po]", O2], ["O2Po"]),
+    ("radium_water_hydrogen", ["[Ra]", WATER, WATER],
+     ["H2", "HO-", "HO-", "Ra+2"]),
+    ("francium_water_hydrogen",
+     ["[Fr]", "[Fr]", WATER, WATER],
+     ["H2", "Fr+", "Fr+", "HO-", "HO-"]),
 ]
 
 #: Lanthanides in the shared `lanthanide_oxidation` template; each gives its
@@ -189,8 +205,8 @@ def _predict(name, reactants):
 
 def test_the_family_loads_and_is_the_size_it_claims():
     templates = library.group(FAMILY)
-    assert len(templates) == 79
-    assert len(ChemTransEngine(templates).templates) == 79
+    assert len(templates) == 86
+    assert len(ChemTransEngine(templates).templates) == 86
     assert {t.name for t in templates} == {c[0] for c in CASES}
 
 
@@ -293,6 +309,17 @@ def test_each_step_fires_and_validates(name, reactants, formulas):
                      id="cerium_oxidation"),
         pytest.param(["[Th]", O2], ["[O]=[Th]=[O]"],
                      id="thorium_oxidation"),
+        pytest.param(["[Pr]", "[Pr]"] + [PROTON] * 6,
+                     ["[Pr+3]"] * 2 + [H2] * 3,
+                     id="praseodymium_acid"),
+        pytest.param(["[Po]", O2], ["[O]=[Po]=[O]"],
+                     id="polonium_oxidation"),
+        pytest.param(["[Ra]", WATER, WATER],
+                     ["[Ra+2]", "[OH-]", "[OH-]", H2],
+                     id="radium_water"),
+        pytest.param(["[Fr]", "[Fr]", WATER, WATER],
+                     ["[Fr+]", "[Fr+]", "[OH-]", "[OH-]", H2],
+                     id="francium_water"),
     ],
 )
 def test_atoms_balance(lhs, rhs):
@@ -394,6 +421,19 @@ def test_phosphorus_burns_and_the_oxide_takes_up_water_end_to_end():
                      ["[Th]", O2], id="thorium_is_not_cerium"),
         pytest.param("thorium_oxidation", ["[Th]", O2],
                      ["[Ce]", O2], id="cerium_is_not_thorium"),
+        pytest.param("manganese_acid_displacement",
+                     ["[Mn]", PROTON, PROTON],
+                     ["[Cd]", PROTON, PROTON],
+                     id="cadmium_is_not_manganese"),
+        pytest.param("radium_water_hydrogen", ["[Ra]", WATER, WATER],
+                     ["[Ba]", WATER, WATER],
+                     id="barium_is_not_radium"),
+        pytest.param("francium_water_hydrogen",
+                     ["[Fr]", "[Fr]", WATER, WATER],
+                     ["[Cs]", "[Cs]", WATER, WATER],
+                     id="caesium_is_not_francium"),
+        pytest.param("polonium_oxidation", ["[Po]", O2],
+                     ["[Te]", O2], id="tellurium_is_not_polonium"),
     ],
 )
 def test_a_template_refuses_the_element_it_was_not_written_for(
