@@ -198,6 +198,7 @@ _CAS: dict[str, str | None] = {
     "CCN": "75-04-7",
     "CCO": "64-17-5",
     "CCOC": "540-67-0",
+    "CCOC(C)(C)OCC": "126-84-1",
     "CCOC(C)=O": "141-78-6",
     "CCOC(C)O": None,
     "CCOC(C)OC(C)=O": None,

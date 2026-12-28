@@ -129,6 +129,7 @@ _REFS: dict[str, tuple[str, int | None, str]] = {
     "CCN": ("QUSNBJAOOMFDIB-UHFFFAOYSA-N", None, ""),
     "CCO": ("LFQSCWFLJHTTHZ-UHFFFAOYSA-N", 702, "web"),
     "CCOC": ("XOBKSJJDNFUZPF-UHFFFAOYSA-N", None, ""),
+    "CCOC(C)(C)OCC": ("FGQLGYBGTRHODR-UHFFFAOYSA-N", None, ""),
     "CCOC(C)=O": ("XEKOWRVHYACXOJ-UHFFFAOYSA-N", None, ""),
     "CCOC(C)O": ("CAFAOQIVXSSFSY-UHFFFAOYSA-N", None, ""),
     "CCOC(C)OC(C)=O": ("FAIARWOGQAQTPS-UHFFFAOYSA-N", None, ""),

@@ -4,6 +4,17 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Known reactions
+
+- **`acetal_formation`, acetone + two ethanols -> 2,2-diethoxypropane**: a
+  Discovery finding, now in `KNOWN_REACTIONS` and replayed by the suite.
+  `explore`'s `novel` flag is unchanged: it compares products with a set of
+  known molecules (the substrates by default), not with this catalogue. The
+  new molecule is in the PubChem and CAS tables (126-84-1). The
+  other textbook findings use templates outside the standard set and cannot
+  be replayed by this catalogue; the enol, imidic-acid and acylal findings
+  were left out on purpose.
+
 ### Sense check
 
 - **`chemtrans/sense.py`**: `unstable_motifs(molecule)` names the listed

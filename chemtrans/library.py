@@ -851,6 +851,17 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
     KnownReaction("imine_formation", ("CC(C)=O", "CN"), ("CN=C(C)C", "O"),
                   "acetone + methylamine"),
 
+    # --- found by re-running explore() over acetic acid, ethanol, acetone,
+    # --- benzene and methylamine. The other textbook findings use templates
+    # --- outside the standard set (ammonium_carboxylate_formation,
+    # --- acetic_acid_ketonization, alcohol_dehydration), which this
+    # --- catalogue's replay cannot load.
+    KnownReaction("acetal_formation", ("CC(C)=O", "CCO", "CCO"),
+                  ("CCOC(C)(C)OCC", "O"),
+                  "acetone + two ethanols -> 2,2-diethoxypropane + water, a "
+                  "ketal. An equilibrium that sits towards the ketone unless "
+                  "water is removed."),
+
     # --- the second organic batch, each product read back off RDKit
     KnownReaction("aldehyde_oxidation", ("CC=O", "O"), ("CC(=O)O",),
                   "acetaldehyde -> acetic acid. Two hydrogens short, like "
