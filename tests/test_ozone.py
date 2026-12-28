@@ -170,6 +170,41 @@ def test_the_second_step_returns_the_nitric_oxide():
     assert prediction.validation.valid
 
 
+@pytest.mark.parametrize("name,sound", [
+    ("ozone_formation", [DIOXYGEN, OXYGEN_ATOM]),
+    ("ozone_recombination", [OZONE, OXYGEN_ATOM]),
+])
+@pytest.mark.parametrize("label,partner", [
+    ("water for the oxygen atom", "O"),
+    ("hydroxide for the oxygen atom", "[OH-]"),
+    ("a metal hydroxide for the oxygen atom", "[Na]O"),
+    ("the hydroxyl radical for the oxygen atom", "[OH]"),
+])
+def test_regression_ozone_templates_take_a_bare_oxygen_atom_and_nothing_else(
+        name, sound, label, partner):
+    """`[O:3]` and `[O:4]` matched any oxygen, so water gave ozone with two
+    hydrogens gone, flagged only by `atoms_conserved`. A discovery run over
+    the redox shelf found it. The atom is `[OX0H0+0]`: no neighbour, no
+    hydrogen, no charge. Control first: the free oxygen atom still reacts.
+    """
+    engine = ChemTransEngine([library.template(name)])
+    assert engine.predict(sound), f"control: {name} no longer fires on {sound}"
+
+    assert engine.predict([sound[0], partner]) == [], f"{name} accepted {label}"
+
+
+def test_regression_ozone_formation_does_not_take_ozone_for_dioxygen():
+    """`[O:1]=[O:2]` also matched ozone's own terminal O and charged O, so
+    ozone + an oxygen atom gave `[O-][O+]=[O+][O-]`, a balanced, neutral
+    O4 that no check flags and that is not a species. Dioxygen is two
+    neutral oxygens with one neighbour each. Control: O2 + O still gives O3.
+    """
+    engine = ChemTransEngine([library.template("ozone_formation")])
+    assert engine.predict([DIOXYGEN, OXYGEN_ATOM])
+
+    assert engine.predict([OZONE, OXYGEN_ATOM]) == []
+
+
 @pytest.mark.parametrize("label,reactants", [
     ("nitric acid for NO2", ["O[N+](=O)[O-]", OXYGEN_ATOM]),
     ("nitrate for NO2", ["O=[N+]([O-])[O-]", OXYGEN_ATOM]),

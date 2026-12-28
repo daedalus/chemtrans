@@ -6,7 +6,7 @@ to re-run the ledger. A moved number is not necessarily a bug: update the
 row, and the ledger's baseline table with it, in the same commit.
 
 A collision is two templates returning identical products from identical
-reactants. It is a prompt to look, not a defect: three of the pairs below
+reactants. It is a prompt to look, not a defect: two of the pairs below
 are open and one is not (see `FINDINGS.md`).
 """
 
@@ -59,15 +59,14 @@ BASELINES = [
     ("strong_acid_base", ["organic", "strong_acid_base"], 10, 8, 0),
     ("strong_acid_base", ["strong_acid_base"], 10, 8, 0),
     ("strong_acid_base", ["all"], 13, 11, 0),
-    ("unsaturated", ["all"], 15, 10, 2),
-    ("redox", ["all"], 8, 8, 1),
+    ("unsaturated", ["all"], 12, 9, 0),
+    ("redox", ["all"], 7, 7, 1),
 ]
 
 # The template pairs behind the collisions above.
 PAIRS = {
     "co2": {frozenset({"acetal_formation", "dialkyl_carbonate_formation"})},
     "sugar": {frozenset({"imine_formation", "maillard_schiff_base"})},
-    "unsaturated": {frozenset({"fumarase", "markovnikov_hydration"})},
     "redox": {frozenset({"copper_cementation", "iron_displaces_copper"})},
 }
 
@@ -155,25 +154,33 @@ def _products(template_name, reactants):
     }
 
 
-def test_open_fumarase_hydrates_plain_alkenes():
-    """`fumarase` is `[C]=[C].[OH2]`, so ethene and propene are substrates,
-    and propene gives both alcohols from one template, where
-    `markovnikov_hydration` gives the one."""
-    assert _products("fumarase", ["C=C", "O"]) == {("CCO",)}
-    assert _products("fumarase", ["C=CC", "O"]) == {("CCCO",), ("CC(C)O",)}
-    # The control, which must hold first: the specific template.
+def test_regression_fumarase_leaves_plain_alkenes_to_markovnikov_hydration():
+    """`fumarase` was `[C]=[C].[OH2]`, so ethene and propene were substrates,
+    propene gave both alcohols, and the template collided with
+    `markovnikov_hydration` at the higher confidence. Found by the
+    `unsaturated` shelf. The alkene now needs a carboxyl on each carbon."""
+    # The control, which must hold first: the specific template, and the
+    # real substrate.
     assert _products("markovnikov_hydration", ["C=CC", "O"]) == {("CC(C)O",)}
+    assert _products("fumarase", ["OC(=O)/C=C/C(=O)O", "O"])
+
+    assert _products("fumarase", ["C=C", "O"]) == set()
+    assert _products("fumarase", ["C=CC", "O"]) == set()
+    found = run("unsaturated", ["all"])
+    assert not [d for d in found if d.template_name == "fumarase"]
+    assert collisions(found) == {}
 
 
-def test_open_ozone_formation_takes_the_oxygen_of_water():
-    """`[O:3]` matches the oxygen of H2O and the two hydrogens are dropped:
-    the finding is flagged only by an `atoms_accounted` warning."""
+def test_regression_ozone_formation_leaves_the_oxygen_of_water_alone():
+    """`[O:3]` matched H2O, so `O=O + O -> O3` and two hydrogens vanished,
+    seen only by `atoms_accounted`. Found by the `redox` shelf. The atom now
+    has no neighbour, no hydrogen and no charge."""
     # The control: a free oxygen atom gives ozone with nothing left over.
     assert _products("ozone_formation", ["O=O", "[O]"]) == {("O=[O+][O-]",)}
+
+    assert _products("ozone_formation", ["O=O", "O"]) == set()
     found = run("redox", ["all"])
-    ozone = [d for d in found if d.template_name == "ozone_formation"]
-    assert [sorted(m.canonical_smiles for m in d.reactants) for d in ozone] == [["O", "O=O"]]
-    assert ozone[0].validation.atom_delta == {"H": -2}
+    assert not [d for d in found if d.template_name == "ozone_formation"]
 
 
 def test_regression_no2_reduction_leaves_nitric_acid_and_water_alone():

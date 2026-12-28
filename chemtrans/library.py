@@ -1243,15 +1243,28 @@ ZELDOVICH_2 = ReactionTemplate(
 # curator would naively write it -- the consequences are tested below.
 FUMARASE = ReactionTemplate(
     name="fumarase",
-    reaction_smarts="[C:1]=[C:2].[OH2:3]>>[C:1]([O:3])[C:2]",
+    # The substrate is fumarate: a CH=CH with a free carboxyl or carboxylate
+    # on each carbon. `[CH1]` rules out a substituted carbon (aconitate) and
+    # the recursive clause an alkene with one carboxyl (acrylic acid), a
+    # plain one (ethene, propene) and an ester. Both E and Z still match.
+    reaction_smarts="[CH1;$(C-C(=O)[OX2H1,OX1-]):1]=[CH1;$(C-C(=O)[OX2H1,OX1-]):2]"
+                    ".[OH2:3]>>[C:1]([O:3])[C:2]",
     reversible=True,
     # Near-equilibrium enzyme: the dehydration runs in the cycle's other
-    # direction, and this rule is how a route gets there. Every atom is
-    # carried; the E/Z the enzyme actually picks is not expressible.
-    reverse_smarts="[C:1]([O:3])[C:2]>>[C:1]=[C:2].[OH2:3]",
+    # direction, and this rule is how a route gets there. The alcohol is the
+    # malate one: a CH(OH) and a CH2 that each carry a carboxyl, so ethanol
+    # does not dehydrate and malate's own carboxyl oxygens are not read as
+    # hydroxyls. Every atom is carried; the E/Z the enzyme actually picks is
+    # not expressible.
+    reverse_smarts="[CH1;$(C-C(=O)[OX2H1,OX1-]):1]([OX2H1:3])"
+                   "-[CH2;$(C-C(=O)[OX2H1,OX1-]):2]>>[C:1]=[C:2].[OH2:3]",
     evidence="literature",
     confidence=0.6,
     conditions={"ec_number": "4.2.1.2", "enzyme": "fumarase", "medium": "aqueous"},
+    notes="Fumarate + water -> malate. Stereochemistry is not claimed, so "
+          "maleate matches too, which the enzyme refuses; the E/Z-specific "
+          "forms are in tests/test_enzyme_reactions.py. Citraconate and "
+          "mesaconate do not match (a substituted carbon).",
 )
 
 PROTEASE = ReactionTemplate(
@@ -1457,7 +1470,12 @@ GOLD_CHLORIDE_COMPLEXATION = ReactionTemplate(
 
 OZONE_FORMATION = ReactionTemplate(
     name="ozone_formation",
-    reaction_smarts="[O:1]=[O:2].[O:3]>>[O:1]=[O+:2][O-:3]",
+    # Dioxygen is two neutral oxygens with one neighbour each: `[O:1]=[O:2]`
+    # alone also matched ozone's terminal and central oxygens, so O3 + O
+    # gave a balanced O4 nothing flags. The atom has no neighbour, no
+    # hydrogen and no charge: a bare `[O:3]` took the oxygen of water and
+    # dropped its two hydrogens.
+    reaction_smarts="[OX1+0:1]=[OX1+0:2].[OX0H0+0:3]>>[O:1]=[O+:2][O-:3]",
     reaction_class="addition",
     evidence="literature",
     confidence=0.7,
@@ -1482,7 +1500,9 @@ OZONE_PHOTOLYSIS = ReactionTemplate(
 
 OZONE_RECOMBINATION = ReactionTemplate(
     name="ozone_recombination",
-    reaction_smarts="[O:1]=[O+:2][O-:3].[O:4]>>[O+0:1]=[O+0:2].[O+0:3]=[O+0:4]",
+    # `[OX0H0+0:4]`, not `[O:4]`, which took the oxygen of water.
+    reaction_smarts="[O:1]=[O+:2][O-:3].[OX0H0+0:4]"
+                    ">>[O+0:1]=[O+0:2].[O+0:3]=[O+0:4]",
     reaction_class="redox",
     evidence="literature",
     confidence=0.7,
@@ -6303,6 +6323,50 @@ DECOYS: tuple[Decoy, ...] = (
                        "atoms_conserved does flag; the nitrate case is the "
                        "one nothing flags. Found by the strong_acid_base "
                        "shelf, not by a check.",
+        stage="scope",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="ozone_formation_any_oxygen",
+            reaction_smarts="[O:1]=[O:2].[O:3]>>[O:1]=[O+:2][O-:3]",
+            reaction_class="addition",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: `[O:1]=[O:2]` matches ozone's own O=O+ pair "
+                  "and `[O:3]` is any oxygen, water's included. "
+                  "OZONE_FORMATION ships instead, with dioxygen two neutral "
+                  "one-neighbour oxygens and the atom bare.",
+        ),
+        caught_by="",
+        counterexample="Ozone and an oxygen atom give [O-][O+]=[O+][O-]: "
+                       "balanced, neutral, every species sanitizing, and not "
+                       "a molecule. O2 and water gave ozone with two "
+                       "hydrogens gone, which atoms_conserved does flag; the "
+                       "ozone case is the one nothing flags. Found by "
+                       "writing the water regression test, after the redox "
+                       "shelf found the water case.",
+        stage="scope",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="fumarase_any_alkene",
+            reaction_smarts="[C:1]=[C:2].[OH2:3]>>[C:1]([O:3])[C:2]",
+            reaction_class="addition",
+            evidence="literature",
+            confidence=0.6,
+            notes="Not usable: the alkene is any C=C, ethene and propene "
+                  "included, and it collides with markovnikov_hydration at "
+                  "the higher confidence. FUMARASE ships instead, with a "
+                  "carboxyl on each carbon. Its reverse was as broad: any "
+                  "alcohol dehydrated.",
+        ),
+        caught_by="",
+        counterexample="Ethene and water give ethanol, and propene gives "
+                       "1-propanol as well as 2-propanol: balanced, "
+                       "charge-conserving, every species sanitizing. Found "
+                       "by a discovery run over the unsaturated shelf, which "
+                       "saw the collision with markovnikov_hydration, not by "
+                       "a check.",
         stage="scope",
     ),
     Decoy(

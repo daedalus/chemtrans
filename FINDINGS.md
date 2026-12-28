@@ -31,9 +31,9 @@ Compare a run against these, and update them when they move.
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 50 | 2026-12-26, `gap-three` |
-| `DECOYS` | 29 — 19 validation, 4 sanitization, 5 scope, 1 connectivity | 2026-12-27, `no2-reduction` |
+| `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
-| Collision pairs found so far | 4, over 9 shelves (15 runs) | 2026-12-27, `strong-acid-base` |
+| Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 19 findings, 8 templates | 2026-12-26, `gap-three` |
 | All templates, same shelf | 25 findings, 14 templates | 2026-12-27, `shelves` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
@@ -46,8 +46,8 @@ Compare a run against these, and update them when they move.
 | Organic set + `acid_base` over `CC(=O)O CN N [OH-] [H+] Oc1ccccc1 OC([O-])=O` | 18 findings, 11 templates (21 before the carboxyl fix) | 2026-12-26, `acid-base` |
 | All templates over the ammonia shelf | 19 findings, 16 templates, 0 collisions | 2026-12-27, `shelves` |
 | All templates over the acid/base shelf | 21 findings, 14 templates, 0 collisions | 2026-12-27, `shelves` |
-| All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 15 findings, 10 templates, 2 collisions, one pair | 2026-12-28, `more-elements` |
-| All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 8 findings, 8 templates, 1 collision | 2026-12-28, `more-elements` |
+| All templates over `unsaturated` (`C=C C#C C=CC [H][H] BrBr O c1ccccc1`) | 12 findings, 9 templates, 0 collisions | 2026-12-28, `fumarase-ozone` |
+| All templates over `redox` (`[Cu+2] [Fe] [Zn] [H+] O O=O`) | 7 findings, 7 templates, 1 collision | 2026-12-28, `fumarase-ozone` |
 | `strong_acid_base` over its own shelf | 10 findings, 8 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
@@ -146,6 +146,41 @@ gaps.** Added as the `elements` family: `hydrogen_chlorine_combustion`,
   Cu2O, the lower oxides the notes name; iron(III) from nitric acid. All
   unwritten. No template here has a reverse.
 
+### 2026-12-28 — `fumarase` and `ozone_formation` scoped; the two shelves re-run
+
+Both open findings from the `shelves` run are fixed, and the `unsaturated` and
+`redox` rows re-measured on top of the `elements` and `uranium` families
+(findings / templates / collisions).
+
+| shelf, families | before | after |
+|---|---|---|
+| unsaturated, all | 15 / 10 / 2 | 12 / 9 / 0 |
+| redox, all | 8 / 8 / 1 | 7 / 7 / 1 |
+
+Every other shelf is unchanged. The `unsaturated` collision pair is gone; the
+`redox` pair (`copper_cementation`, `iron_displaces_copper`) stands.
+
+- **`ozone_formation` takes the oxygen of water. Fixed.** `[O:3]` matched
+  H2O. Writing the regression test found a second defect the shelf had not:
+  `[O:1]=[O:2]` matched ozone's own `O=[O+]` pair, so ozone + an oxygen atom
+  gave `[O-][O+]=[O+][O-]`, a balanced neutral O4 with every check passing.
+  Dioxygen is now two neutral one-neighbour oxygens and the atom
+  `[OX0H0+0]`. `ozone_recombination` had the same bare `[O:4]` and took water
+  the same way; fixed with it. The old SMARTS is the scope decoy
+  `ozone_formation_any_oxygen`.
+- **`fumarase` hydrates any alkene. Fixed.** The alkene is now a `CH=CH` with a
+  free carboxyl or carboxylate on each carbon, so ethene, propene, cyclohexene,
+  styrene, acrylic and crotonic acid, dimethyl fumarate and aconitate are
+  refused and fumarate and maleate are not (stereochemistry is still not
+  claimed, on purpose). The reverse was as broad, dehydrating ethanol and
+  reading malate's carboxyl oxygens as hydroxyls; it now needs a `CH(OH)` and
+  a `CH2` that each carry a carboxyl. The old SMARTS is the scope decoy
+  `fumarase_any_alkene` (`DECOYS` is 31). Citraconate and mesaconate do not
+  match, which the enzyme does not need them to.
+- **Same shape, not fixed: `zeldovich_o_plus_n2`.** Its `[O:1]` is a bare
+  oxygen too, so water + N2 gives N and NO with two hydrogens gone (seen only
+  by `atoms_conserved`). The template is the nitrogen family's. **Open.**
+
 ### 2026-12-27 — the `strong_acid_base` family, and its shelf
 
 Nine templates, and a ninth shelf: `Cl`, sulfuric acid, nitric acid, perchloric
@@ -175,7 +210,7 @@ shelf, not a substrate. Every other shelf is unchanged by the family.
   scope decoy `no2_reduction_any_nitrogen_and_oxygen` (`DECOYS` is 29): nitrate
   and an oxygen atom give nitrite and O2 with every check passing, where the
   nitric acid + water case was the one `atoms_conserved` caught. The same
-  shape as `ozone_formation` taking the oxygen of water, which stays open.
+  shape as `ozone_formation` taking the oxygen of water, fixed in the run below.
 - **Scope the family refuses, by design:** sulfonic acids, hydrogen fluoride,
   hydrogen sulfate (as an acid that ionizes), chloric acid, Mg and Be
   hydroxide. Each is a refusal in `tests/test_strong_acid_base.py`, with the

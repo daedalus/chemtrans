@@ -206,6 +206,65 @@ def test_execute_reaction_discriminates_stereoisomers():
     assert engine.predict([MALEIC, "O"], top_k=3) == []
 
 
+@pytest.mark.parametrize("label,alkene", [
+    ("ethene", "C=C"),
+    ("propene", "C=CC"),
+    ("cyclohexene", "C1=CCCCC1"),
+    ("styrene", "C=Cc1ccccc1"),
+    ("acrylic acid, one carboxyl", "C=CC(=O)O"),
+    ("crotonic acid, one carboxyl", "CC=CC(=O)O"),
+    ("dimethyl fumarate, the esters", "COC(=O)/C=C/C(=O)OC"),
+    ("cis-aconitate, a carbon with no hydrogen",
+     "OC(=O)C=C(CC(=O)O)C(=O)O"),
+])
+def test_regression_fumarase_hydrates_only_a_dicarboxylic_alkene(label, alkene):
+    """`[C]=[C].[OH2]` made ethene and propene substrates, so a discovery
+    run over an alkene shelf found fumarase colliding with
+    `markovnikov_hydration`, and propene gave 1-propanol, the regiochemistry
+    that template exists to exclude. The alkene is now a CH=CH with a free
+    carboxyl or carboxylate on each carbon. Stereochemistry is still not
+    claimed (see the test below). Control first: fumarate and its dianion.
+    """
+    engine = ChemTransEngine([FUMARASE])
+    assert engine.predict([FUMARIC, "O"], top_k=3), "control: fumaric acid"
+    assert engine.predict(["[O-]C(=O)/C=C/C(=O)[O-]", "O"], top_k=3), \
+        "control: fumarate"
+
+    assert engine.predict([alkene, "O"], top_k=3) == [], f"hydrated {label}"
+
+
+@pytest.mark.parametrize("label,alcohol", [
+    ("ethanol", "CCO"),
+    ("isopropanol", "CC(C)O"),
+    ("lactic acid, whose neighbour is a methyl", "CC(O)C(=O)O"),
+    ("tartaric acid, two hydroxyls", "OC(C(O)C(=O)O)C(=O)O"),
+    ("3-hydroxybutyric acid", "CC(O)CC(=O)O"),
+    ("2-hydroxybutyric acid, a CH2 with no carboxyl", "CCC(O)C(=O)O"),
+])
+def test_regression_fumarase_reverse_dehydrates_only_malate(label, alcohol):
+    """The reverse was `[C]([O])[C] >> [C]=[C].[OH2]`: ethanol went to
+    ethene, and malate also returned ketene products through its carboxyl
+    oxygens. It now needs the alcohol carbon and a CH2 that each carry a
+    carboxyl. Control: L-malate gives fumaric acid and water.
+    """
+    reverse = template("fumarase")
+    assert reverse.reverse_smarts
+    rxn = rdChemReactions.ReactionFromSmarts(reverse.reverse_smarts)
+
+    def run(smiles):
+        out = set()
+        for products in rxn.RunReactants((Chem.MolFromSmiles(smiles),)):
+            for m in products:
+                Chem.SanitizeMol(m)
+            out.add(tuple(sorted(Chem.MolToSmiles(m) for m in products)))
+        return out
+
+    fumaric_acid = Chem.MolToSmiles(Chem.MolFromSmiles("OC(=O)C=CC(=O)O"))
+    assert run(L_MALIC) == {tuple(sorted([fumaric_acid, "O"]))}, "control: malate"
+
+    assert run(alcohol) == set(), f"dehydrated {label}"
+
+
 def test_templates_without_stereochemistry_still_match_every_isomer():
     """The filter costs nothing for templates that say nothing about
     stereo, which is nearly all of them. FUMARASE is written that way and

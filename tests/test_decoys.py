@@ -85,6 +85,8 @@ TRIGGERS = {
     "carbamic_acid_any_nh": [CO2, N_METHYLACETAMIDE],
     "amide_formation_any_carboxyl": ["O=C([O-])O", "CN"],
     "no2_reduction_any_nitrogen_and_oxygen": ["O=[N+]([O-])[O-]", "[O]"],
+    "ozone_formation_any_oxygen": ["O=[O+][O-]", "[O]"],
+    "fumarase_any_alkene": ["C=C", "O"],
     # The connectivity decoy: the input whose graph it writes wrongly.
     "aldose_reduction_fragmenting": [GLUCOSE, HYDROGEN],
 }
@@ -110,6 +112,10 @@ SHIPPED_INSTEAD = {
         ("amide_formation", [ACETIC_ACID, "CN"]),
     "no2_reduction_any_nitrogen_and_oxygen":
         ("no2_reduction_by_oxygen_atom", ["O=[N+][O-]", "[O]"]),
+    "ozone_formation_any_oxygen":
+        ("ozone_formation", ["O=O", "[O]"]),
+    "fumarase_any_alkene":
+        ("fumarase", ["OC(=O)/C=C/C(=O)O", "O"]),
 }
 
 #: For a connectivity decoy: the shipped template that writes the same
@@ -266,7 +272,8 @@ def test_the_readme_counts_the_decoys_it_claims():
              19: "nineteen", 20: "twenty", 21: "twenty-one",
              22: "twenty-two", 23: "twenty-three", 24: "twenty-four",
              25: "twenty-five", 26: "twenty-six", 27: "twenty-seven",
-             28: "twenty-eight", 29: "twenty-nine"}
+             28: "twenty-eight", 29: "twenty-nine",
+             30: "thirty", 31: "thirty-one"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)

@@ -85,7 +85,7 @@ Notable changes, newest first. Dates are UTC.
   findings, templates and collisions of all twelve runs. Found by them, both
   open: `fumarase` hydrates any alkene and collides with
   `markovnikov_hydration`, and `ozone_formation` takes the oxygen of water.
-  Ledger in `FINDINGS.md`.
+  Both since fixed. Ledger in `FINDINGS.md`.
 - **PubChem references**: `chemtrans/pubchem.py` holds a row for each of the
   94 molecules in `KNOWN_REACTIONS` and `SHELVES`: InChIKey always, CID where
   confirmed (ethanol 702 and water 962; the rest wait for
@@ -167,6 +167,16 @@ Notable changes, newest first. Dates are UTC.
 
 ### Scope
 
+- **`fumarase` is fumarate hydratase, and the ozone templates take a bare
+  oxygen atom.** `fumarase` hydrated any alkene and its reverse dehydrated any
+  alcohol; it now needs a carboxyl on each carbon of a `CH=CH`, and its reverse
+  a `CH(OH)` and a `CH2` that each carry one. `ozone_formation` took the oxygen
+  of water and read ozone as dioxygen, and `ozone_recombination` took the
+  oxygen of water; the atom is now `[OX0H0+0]` and dioxygen two neutral
+  one-neighbour oxygens. Found by the `unsaturated` and `redox` shelves, which
+  now read 11 / 8 / 0 and 4 / 4 / 1. The old SMARTS are scope decoys
+  (`DECOYS` is 31). Still open: `zeldovich_o_plus_n2` takes water for an
+  oxygen atom. Ledger in `FINDINGS.md`.
 - **`no2_reduction_by_oxygen_atom` is NO2 and a free oxygen atom.** Its
   `[O]=[N+][O-].[O]` read nitric acid, nitrate and nitro compounds as NO2 and
   water, hydroxide and a metal hydroxide as the oxygen atom; found by the
