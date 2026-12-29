@@ -323,6 +323,8 @@ and the isotope label is kept on the product. Heavy-water electrolysis is the
 exception: `[2H]O[2H]` and `[3H]O[3H]` carry explicit isotope atoms where water
 has implicit hydrogens, so `water_electrolysis` refuses them and `electrolysis`
 adds `deuterium_oxide_electrolysis` and `tritium_oxide_electrolysis`.
+`hydrogen` adds `deuterium_combustion` for D2 + O2, which `hydrogen_oxidation`
+also covers, so the two report the same finding.
 `tests/test_hydrogen_isotopes.py` pins both paths. Tritium's beta decay is
 nuclear and is not written.
 

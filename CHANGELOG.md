@@ -4,6 +4,14 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Deuterium combustion
+
+- **`hydrogen` adds `deuterium_combustion`**: `2 D2 + O2 -> 2 D2O`, with the
+  deuteriums named in the SMARTS. `hydrogen_oxidation` already gives the same
+  products from D2, so a library holding both reports the reaction twice;
+  the new template refuses H2 and T2, which the old one accepts. In
+  `KNOWN_REACTIONS`. `tests/test_hydrogen_isotopes.py`, `test_hydrogen.py`.
+
 ### Triage reads pKa
 
 - **A bare `[H+]` is read as hydronium.** `transfer_between` now judges

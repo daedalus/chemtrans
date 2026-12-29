@@ -1133,6 +1133,10 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("[2H]O[2H]", "[2H]O[2H]"),
                   ("O=O", "[2H][2H]", "[2H][2H]"),
                   "heavy water -> deuterium + oxygen"),
+    KnownReaction("deuterium_combustion",
+                  ("[2H][2H]", "[2H][2H]", "O=O"),
+                  ("[2H]O[2H]", "[2H]O[2H]"),
+                  "deuterium -> deuterium oxide, isotope-specific template"),
     KnownReaction("tritium_oxide_electrolysis",
                   ("[3H]O[3H]", "[3H]O[3H]"),
                   ("O=O", "[3H][3H]", "[3H][3H]"),
@@ -4975,6 +4979,21 @@ HYDROGEN_OXIDATION = ReactionTemplate(
     "mapping choice.",
 )
 
+DEUTERIUM_COMBUSTION = ReactionTemplate(
+    name="deuterium_combustion",
+    reaction_smarts="[2H:1][2H:2].[2H:3][2H:4].[O:5]=[O:6]"
+    ">>[2H:1][O:5][2H:2].[2H:3][O:6][2H:4]",
+    reaction_class="redox",
+    evidence="literature",
+    confidence=0.9,
+    notes="2 D2 + O2 -> 2 D2O. hydrogen_oxidation already gives the same "
+    "products from D2, since it names H and RDKit matches D for it; this "
+    "template names the isotope, so it fires for D2 only and a library that "
+    "holds both reports the one reaction twice. Flame or fuel cell, as for "
+    "hydrogen_oxidation, and no isotope effect on rate or enthalpy is "
+    "represented. Not a nuclear reaction: D-D fusion cannot be written.",
+)
+
 IRON_OXIDE_HYDROGEN_REDUCTION = ReactionTemplate(
     name="iron_oxide_hydrogen_reduction",
     reaction_smarts="[O:1]=[Fe:2][O:3][Fe:4]=[O:5]"
@@ -6946,6 +6965,7 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         CO2_HYDROGENATION_TO_FORMIC_ACID,
         FORMIC_ACID_DEHYDROGENATION,
         HYDROGEN_OXIDATION,
+        DEUTERIUM_COMBUSTION,
         IRON_OXIDE_HYDROGEN_REDUCTION,
         CO2_METHANATION,
     ),

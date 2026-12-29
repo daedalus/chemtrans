@@ -134,3 +134,36 @@ def test_the_isotope_templates_are_in_the_electrolysis_family():
     names = {t.name for t in library.group("electrolysis")}
     assert names == {"water_electrolysis", "deuterium_oxide_electrolysis",
                       "tritium_oxide_electrolysis"}
+
+
+# ==========================================================================
+# Deuterium combustion has an isotope-specific template
+# ==========================================================================
+
+
+def test_deuterium_combustion_maps_the_explicit_isotopes():
+    assert products_of("deuterium_combustion", [D2, D2, O2]) == sorted([D2O, D2O])
+
+
+def test_deuterium_combustion_is_deuterium_only():
+    """Control first: it fires on D2. It refuses H2 and T2, which the
+    isotope-blind hydrogen_oxidation accepts, so the two are not the same
+    template."""
+    deuterium = ChemTransEngine([template("deuterium_combustion")])
+    assert deuterium.predict([D2, D2, O2])
+
+    assert deuterium.predict(["[H][H]", "[H][H]", O2]) == []
+    assert deuterium.predict([T2, T2, O2]) == []
+    assert deuterium.predict([D2, "[H][H]", O2]) == []
+    assert ChemTransEngine([template("hydrogen_oxidation")]).predict(
+        [T2, T2, O2])
+
+
+def test_deuterium_combustion_repeats_hydrogen_oxidation():
+    """The two give the same products for D2, so a library holding both
+    reports the reaction twice. Pinned so that it is a known cost."""
+    both = ChemTransEngine([template("hydrogen_oxidation"), template("deuterium_combustion")])
+    found = both.predict([D2, D2, O2], top_k=5)
+    assert sorted(p.template_name for p in found) == ["deuterium_combustion", "hydrogen_oxidation"]
+    assert len({tuple(sorted(m.canonical_smiles for m in p.products))
+                for p in found}) == 1

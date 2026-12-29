@@ -27,6 +27,7 @@ from chemtrans.chemistry import parse_molecule
 from chemtrans.oxidation import analyze_redox, oxidation_states
 
 WATER, H2, O2 = "O", "[H][H]", "O=O"
+D2, D2O = "[2H][2H]", "[2H]O[2H]"
 HYDROXIDE, PROTON = "[OH-]", "[H+]"
 CARBON, CO2, METHANE = "[C]", "O=C=O", "C"
 TOLUENE, METHYLCYCLOHEXANE = "Cc1ccccc1", "CC1CCCCC1"
@@ -96,6 +97,7 @@ CASES = [
     ("co2_hydrogenation_to_formic_acid", [CO2, H2], [FORMIC_ACID], ["H"], ["C"], 2),
     ("formic_acid_dehydrogenation", [FORMIC_ACID], [CO2, H2], ["C"], ["H"], 2),
     ("hydrogen_oxidation", [H2] * 2 + [O2], [WATER] * 2, ["H"], ["O"], 4),
+    ("deuterium_combustion", [D2] * 2 + [O2], [D2O] * 2, ["H"], ["O"], 4),
     (
         "iron_oxide_hydrogen_reduction",
         [HEMATITE] + [H2] * 3,
