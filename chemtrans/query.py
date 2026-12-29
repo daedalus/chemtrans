@@ -597,9 +597,28 @@ def _like(value: Any, pattern: str) -> bool:
     ASCII. Everything else in the pattern is literal."""
     if not isinstance(value, str):
         return False
-    regex = "".join("." if c == "_" else ".*" if c == "%" else re.escape(c)
-                    for c in pattern)
-    return re.fullmatch(regex, value, re.IGNORECASE | re.DOTALL) is not None
+    i = j = 0
+    star = -1
+    mark = 0
+    while i < len(value):
+        # `%` must win over literal equality: the value may contain a `%`.
+        if j < len(pattern) and pattern[j] == "%":
+            star = j
+            mark = i
+            j += 1
+        elif j < len(pattern) and (pattern[j] == "_" or
+                                   pattern[j].lower() == value[i].lower()):
+            i += 1
+            j += 1
+        elif star != -1:
+            j = star + 1
+            mark += 1
+            i = mark
+        else:
+            return False
+    while j < len(pattern) and pattern[j] == "%":
+        j += 1
+    return j == len(pattern)
 
 
 def _compare(column: str, value: Any, operand: Any, op: str) -> bool:

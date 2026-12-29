@@ -30,7 +30,7 @@ from chemtrans import (
     run_query,
     template,
 )
-from chemtrans.query import COUNT_STAR, QueryResult, QueryTable, _cached, _cell
+from chemtrans.query import COUNT_STAR, QueryResult, QueryTable, _cached, _cell, _like
 from chemtrans.repl import Shell, run_shell, shell_database
 
 # Four templates written for this file and nowhere else. The language tests
@@ -193,6 +193,19 @@ def test_like_is_case_insensitive_and_anchored():
     # `_` is one character.
     assert names("SELECT name FROM templates "
                  "WHERE name LIKE 'amide_from_aci_'") == ["amide_from_acid"]
+
+
+def test_regression_like_literal_percent_in_value():
+    # `%` in the value is a literal character, never a wildcard in the pattern.
+    # A greedy matcher that checks literal equality before `%` consumes it and
+    # loses the wildcard: ("%", "%") and ("a%a", "a%") both turn False.
+    assert _like("abc", "a%")
+    assert _like("%", "%")
+    assert _like("%a", "%")
+    assert _like("a%a", "a%")
+    assert _like("a%b_c", "a%")
+    assert _like("a%b_c", "%b%")
+    assert not _like("a%b", "a%c")
 
 
 def test_not_like_and_not_in():
