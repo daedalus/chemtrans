@@ -24,6 +24,17 @@ def test_lookup_uses_table_and_never_raises():
     assert lookup("not a smiles") is None
 
 
+def test_heavy_hydrogen_and_heavy_water_have_their_own_numbers():
+    """Control first: H2 and water are recorded. D2 and D2O are different
+    species with different numbers, not the light ones' under an isotope."""
+    assert cas("[H][H]") == "1333-74-0"
+    assert cas("O") == "7732-18-5"
+
+    assert cas("[2H][2H]") == "7782-39-0"
+    assert cas("[2H]O[2H]") == "7789-20-0"
+    assert valid(cas("[2H][2H]")) and valid(cas("[2H]O[2H]"))
+
+
 def test_lookup_falls_back_to_chemicals():
     pytest.importorskip("chemicals")
     # Not named in library.py, so not in the table.
