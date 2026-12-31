@@ -17,8 +17,16 @@ checks nothing.
 Only single-product templates carry a disconnection. The rule then consumes
 the target alone and the forward step it records is balanced. A template
 that also writes water needs that water in the frontier, which is what a
-reverse of arity 2 does and why `fischer_esterification` has one.
+reverse of arity 2 does and why `fischer_glycosidation` has one.
+`fischer_esterification`'s own reverse is arity 1 and writes the water's
+atoms afresh rather than consuming them. Both that and `ketone_reduction`'s
+dropped hydrogen are declared in `tests/test_reversibility.py`; what they
+cost the recorded step is measured by
+`test_the_two_reverses_whose_recorded_step_does_not_balance`.
 """
+import collections
+import re
+
 import pytest
 
 pytest.importorskip("rdkit")
@@ -45,6 +53,50 @@ FORWARD_INPUTS = {
         ["OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O", "[H][H]"],
     "kiliani_cyanohydrin":
         ["OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O", "C#N"],
+    # Elements, oxides and salts: the backward rule is the forward
+    # one read right to left, and the round trip is what says so.
+    "so3_direct_hydration": ["O=S(=O)=O", "O"],
+    "oleum_formation": ["O=S(=O)=O", "OS(=O)(=O)O"],
+    "epoxide_carbonation": ["O=C=O", "CC1CO1"],
+    "cumene_autoxidation": ["c1ccccc1C(C)C", "O=O"],
+    "ozonide_formation": ["CC=CC", "O=[O+][O-]"],
+    "silver_chloride_precipitation": ["[Ag+]", "[Cl-]"],
+    "gold_chloride_complexation": ["[Au]", "[Cl]", "[Cl]", "[Cl]", "[Cl]"],
+    "carbon_combustion": ["[C]", "O=O"],
+    "sulfur_combustion": ["S", "O=O"],
+    "oxidative_addition": ["[Pd]", "Brc1ccccc1"],
+    "ozone_formation": ["O=O", "[O]"],
+    "rare_earth_hydroxide_precipitation": ["[La+3]", "[OH-]", "[OH-]", "[OH-]"],
+    "carboxylate_protonation": ["CC(=O)[O-]", "[H+]"],
+    "mineral_acid_neutralization": ["[H+]", "[OH-]"],
+    "copper_chlorination": ["[Cu]", "ClCl"],
+    "xenon_difluoride_formation": ["[Xe]", "FF"],
+    "uranium_tetrafluoride_fluorination": ["F[U](F)(F)F", "FF"],
+    "palladium_chlorination": ["[Pd]", "ClCl", "[Cl-]", "[Cl-]"],
+    "platinum_chlorination": ["[Pt]", "ClCl", "ClCl", "[Cl-]", "[Cl-]"],
+    "iron_sulfide_formation": ["[Fe]", "[S]"],
+    "mercury_sulfide_formation": ["[Hg]", "[S]"],
+    "osmium_oxidation": ["[Os]", "O=O", "O=O"],
+    "titanium_oxidation": ["[Ti]", "O=O"],
+    "zirconium_oxidation": ["[Zr]", "O=O"],
+    "hafnium_oxidation": ["[Hf]", "O=O"],
+    "iridium_oxidation": ["[Ir]", "O=O"],
+    "cerium_oxidation": ["[Ce]", "O=O"],
+    "thorium_oxidation": ["[Th]", "O=O"],
+    "uranium_oxidation": ["[U]", "O=O"],
+    "platinum_oxidation": ["[Pt]", "O=O"],
+    "ruthenium_oxidation": ["[Ru]", "O=O"],
+    "germanium_oxidation": ["[Ge]", "O=O"],
+    "tin_oxidation": ["[Sn]", "O=O"],
+    "selenium_oxidation": ["[Se]", "O=O"],
+    "silicon_oxidation": ["[Si]", "O=O"],
+    "tellurium_oxidation": ["[Te]", "O=O"],
+    "polonium_oxidation": ["[Po]", "O=O"],
+    "helium_protonation": ["[He]", "[H+]"],
+    "neon_protonation": ["[Ne]", "[H+]"],
+    "argon_protonation": ["[Ar]", "[H+]"],
+    "krypton_protonation": ["[Kr]", "[H+]"],
+    "radon_protonation": ["[Rn]", "[H+]"],
 }
 
 DISCONNECTING = [t for t in library.all_templates() if t.disconnection_smarts]
@@ -253,3 +305,68 @@ def test_the_aldehyde_oxidation_disconnection_needs_a_carbon_on_the_acid():
 
     assert acetic
     assert formic == []
+
+
+# ==========================================================================
+# Reverses whose recorded step does not balance
+# ==========================================================================
+
+#: The two reverses that decline to carry a small molecule, measured by
+#: what the route step they record is then short of. The declining itself is
+#: deliberate and declared -- `tests/test_reversibility.py` records it in
+#: FORWARD_INPUTS and names both in its docstring. What is measured here is
+#: the consequence: `synthesize` checks no step for balance, so the step
+#: reads as an equation that cannot be written. Fixing one means deleting
+#: its entry here.
+UNBALANCED_REVERSES = {
+    # Arity 1, so it consumes the ester alone and writes the water's atoms
+    # afresh. The step says acid + alcohol -> ester and the H2O the forward
+    # reaction makes is nowhere in it.
+    "fischer_esterification": (["CC(=O)O", "CCO"], "CCOC(C)=O", {"H": 2, "O": 1}),
+    # Arity 1 on the alcohol, giving back the ketone alone. The step says
+    # ketone -> alcohol, so two hydrogens appear from nothing -- the shape
+    # `ketone_reduction_implicit_hydride`, the first decoy in the registry,
+    # exists to catch in a template. Here it is a consequence of the
+    # declared allowance, not a template written wrong.
+    "ketone_reduction": (["CC(C)=O", "[H][H]"], "CC(C)O", {"H": -2}),
+}
+
+
+def atom_counts(molecules):
+    """Every atom in a list of molecules, hydrogens included."""
+    total = collections.Counter()
+    for m in molecules:
+        for element, count in re.findall(r"([A-Z][a-z]?)(\d*)", m.formula):
+            if element:
+                total[element] += int(count or 1)
+    return total
+
+
+def step_imbalance(template, starting_materials, target):
+    """What the first recorded step is short of, as reactants minus
+    products. Empty when the step balances."""
+    routes = ChemTransEngine([template]).synthesize(
+        starting_materials, target, max_steps=1)
+    assert routes, f"{template.name} found no route to {target}"
+    step = routes[0].steps[0]
+    delta = atom_counts(step.reactants)
+    delta.subtract(atom_counts(step.products))
+    return {k: v for k, v in delta.items() if v}
+
+
+@pytest.mark.parametrize("name", sorted(UNBALANCED_REVERSES))
+def test_the_two_reverses_whose_recorded_step_does_not_balance(name):
+    """Pins a known defect rather than hiding it. `synthesize` checks no
+    step for balance, so a route through either of these reads as an
+    equation that cannot be written. Recorded in FINDINGS.md."""
+    starting_materials, target, expected = UNBALANCED_REVERSES[name]
+    assert step_imbalance(library.template(name), starting_materials,
+                          target) == expected
+
+
+def test_a_sound_reverse_records_a_step_that_balances():
+    """The control. The same measurement over a reverse that carries its
+    atoms back gives nothing, so the test above is measuring a real
+    difference and not an artefact of how a step is recorded."""
+    assert step_imbalance(library.template("toluene_hydrogenation"),
+                          ["Cc1ccccc1", "[H][H]"], "CC1CCCCC1") == {}

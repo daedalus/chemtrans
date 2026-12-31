@@ -26,13 +26,13 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 376 | 2026-12-28, `noble-gas-protonation` |
+| Templates shipped | 377 | 2026-12-31, `missing-backwards` |
 | Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
 | Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
 | `KNOWN_REACTIONS` | 149 | 2026-12-28, `known-core-and-series` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
-| Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
+| Templates `synthesize` can expand | 104 — 48 reverse, 56 disconnection | 2026-12-31, `missing-backwards` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 18 findings, 8 templates | 2026-12-28, `imine-fix` |
 | All templates, same shelf | 24 findings, 14 templates | 2026-12-28, `imine-fix` |
@@ -52,6 +52,23 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-31 — the missing backward rules (`missing-backwards`)
+
+Not a discovery run: a sweep of the library for single-product templates
+with no backward rule, each candidate rule checked by the round-trip oracle
+before it shipped. 317 templates had none; 44 now do, taking the
+backward-reachable set from 60 to 104.
+
+| Finding | Status |
+|---------|--------|
+| 44 single-product templates took a backward rule that round-trips: 2 reverses (`ribulose_phosphate_epimerase`, `ammine_complexation`) and 42 disconnections, 22 of them element oxidations and sulfides, 5 noble-gas protonations, the rest salts, halides and the SO3/oleum/ozonide/cumene pairs. | fixed, this commit |
+| The reversal of a forward SMARTS does not round-trip when the product pattern leaves hydrogens implicit: `[Ge+0;X0:1]` as a product gives `[GeH4]`, not `[Ge]`. Six element oxidations and two sulfides failed this way until `H0` was pinned. The oracle caught every one; nothing else would have. | fixed, this commit |
+| `amine_protonation` cannot take a disconnection: it matches any amine class, so the backward rule cannot know how many hydrogens to give the nitrogen back. | deliberate |
+| `ethylenediamine_chelation` cannot take one either: its product closes a ring of two dative bonds, which the written-out reversal does not match. | deliberate |
+| `hydrogen_astatide_formation` and `hydroxide_co2_absorption` return nothing from the written-out reversal, on products (`[AtH]`, bicarbonate) that look like they should match. Not pursued further. | open |
+| Two shipped reverses record a route step the atoms do not support. `fischer_esterification` is arity 1 and writes the water's atoms afresh, so its step is short of an H2O (in C4H10O3, out C4H8O2). `ketone_reduction` gives back the ketone alone, so its step gains two hydrogens from nothing (in C3H6O, out C3H8O) -- the shape of `ketone_reduction_implicit_hydride`, the first decoy in the registry. Both allowances are deliberate and declared in `tests/test_reversibility.py`; what was not written down is that `synthesize` checks no step for balance, so the step reads as an equation that cannot be written. Pinned by `test_the_two_reverses_whose_recorded_step_does_not_balance`, with a sound reverse as the control. | recorded |
+| The README said `fischer_esterification` had an arity-2 reverse and was the reason a water-writing template needs one. Its reverse is arity 1. `fischer_glycosidation` is the template that actually has one. | fixed, this commit |
 
 ### 2026-12-28 — a bare proton is read as hydronium; five findings gain a verdict
 
@@ -876,12 +893,12 @@ there to show.
   shelves tried have a collision on them, and one of those two was not a
   defect, so such a sweep reports candidates for a curator rather than
   failures.
-- **224 templates are still unreachable backwards.** 198 of them write
-  three products or fewer, so a reverse is possible within
-  `MAX_REVERSE_ARITY`; only the 13 single-product ones have been done. A
-  reverse of arity 2 or more needs the forward reaction's other products in
-  the frontier, which is a different and more demanding rule to write than
-  a disconnection that consumes the target alone.
+- **273 templates are still unreachable backwards**, down from 317 on
+  2026-12-31. Every single-product template that could take a disconnection
+  now has one bar four (below), so what is left needs a reverse of arity 2
+  or more: the forward reaction's other products must be in the frontier,
+  which is a more demanding rule to write than a disconnection that
+  consumes the target alone.
 - **The two hydrogenations have no disconnection on purpose.**
   `alkene_hydrogenation` and `alkyne_semihydrogenation` would disconnect
   every C-C single bond to an alkene, because nothing in the product says

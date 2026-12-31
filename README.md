@@ -100,7 +100,7 @@ A reverse reaction should be curated explicitly. Automatically reversing arbitra
 ### Disconnections
 
 `synthesize` searches backwards, and for a long time it could only expand a
-template marked `reversible` -- 15 of 252. That tied retrosynthesis to a
+template marked `reversible` -- 15 of 252 at the time. That tied retrosynthesis to a
 chemical claim it does not need. Disconnecting aspirin to salicylic acid is
 not a claim that aspirin reverts; it is a claim that a forward reaction
 would give it. The two are now separate fields:
@@ -111,20 +111,29 @@ would give it. The two are now separate fields:
 | `disconnection_smarts` | a planning rule: a forward route to this product | yes |
 | neither | the search does not expand it | no |
 
-Fourteen templates carry a disconnection, which is what makes acetophenone,
+Fifty-six templates carry a disconnection, which is what makes acetophenone,
 biphenyl, cyclohexene, sorbitol and the rest reachable backwards at all --
 every one of them returned no route before, while the forward template made
-the target happily. A `ReactionStep` records which rule reached it in
+the target happily. Forty-two of the fifty-six are the elements, oxides and
+salts: an oxide back to the metal and oxygen, a sulfide back to the
+elements, a tetrahalide back to the halogen, protonated argon back to the
+gas and a bare proton. For these the backward rule is the forward one read
+right to left, and the round trip is what says so rather than the symmetry. A `ReactionStep` records which rule reached it in
 `step.rule`, and a route that used a disconnection says so in its warnings:
 the plan claims a forward route and not that the reaction reverses.
 
 Only single-product templates carry one. The rule then consumes the target
 alone and the forward step it records is balanced; a template that also
 writes water needs that water in the frontier, which is what a reverse of
-arity 2 does and why `fischer_esterification` has one rather than a
-disconnection.
+arity 2 does and why `fischer_glycosidation` has one rather than a
+disconnection. Two reverses decline to carry a small molecule instead --
+`fischer_esterification` writes the water's atoms afresh and
+`ketone_reduction` drops the hydrogen -- and the step either records is
+short of it. That is declared in `tests/test_reversibility.py`, measured in
+`tests/test_disconnections.py`, and recorded in `FINDINGS.md`: `synthesize`
+checks no step for balance.
 
-Twenty-eight more templates now carry a reverse, 46 of 276 in all, most of
+Twenty-eight more templates now carry a reverse, 48 of 377 in all, most of
 them equilibria their own notes already named: sulfonation and the
 Boudouard balance, the contact-process, water-gas and arc equilibria, the
 near-equilibrium enzymes of the Krebs and Calvin cycles, the imine, acetal,
@@ -136,6 +145,16 @@ nowhere in it. Templates whose backward direction already ships as another
 template's forward -- the ester and glycoside hydrolyses against the Fischer
 condensations, the ammonium deprotonations against `amine_protonation` --
 are left as they were.
+
+Four single-product templates were left without a backward rule on
+purpose. `amine_protonation` matches any amine class, so a disconnection
+would have to guess how many hydrogens to give the nitrogen back.
+`ethylenediamine_chelation` closes a ring of two dative bonds, which the
+backward pattern does not match. `hydrogen_astatide_formation` and
+`hydroxide_co2_absorption` return nothing from the written-out reversal and
+were not worth more attempts. A disconnection that would fire on every C--C
+single bond -- `alkene_hydrogenation`, `alkyne_semihydrogenation`,
+`refinery_alkylation`, `olefin_dimerization` -- is still refused on breadth.
 
 Each disconnection is checked by a round trip in
 `tests/test_disconnections.py`: run the forward reaction, apply the

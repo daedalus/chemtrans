@@ -4,6 +4,31 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Backward rules for the single-product templates
+
+- **44 templates gain a backward rule**, taking the set `synthesize` can
+  expand from 60 to 104 of 377. Two are reverses (`ribulose_phosphate_epimerase`,
+  `ammine_complexation`); 42 are disconnections, most of them the elements:
+  16 oxides back to the metal or element and oxygen, 2 sulfides back to the
+  elements, 5 noble gases back from their protonated form, the halides and
+  chlorometalates, and the SO3, oleum, ozonide, cumene hydroperoxide and
+  aryl-palladium pairs. Every one is checked by the round trip in
+  `tests/test_disconnections.py`, which is also where its forward input is
+  recorded.
+- **Four single-product templates are left without one, with reasons.**
+  `amine_protonation` matches any amine class; `ethylenediamine_chelation`
+  closes a ring of dative bonds; `hydrogen_astatide_formation` and
+  `hydroxide_co2_absorption` return nothing from the written-out reversal.
+  The C--C-breadth cases are still refused.
+- **Two reverses record a step that does not balance**, now measured rather
+  than only described: `fischer_esterification`'s step is short of an H2O
+  and `ketone_reduction`'s gains two hydrogens from nothing. Both allowances
+  were already declared in `tests/test_reversibility.py`; the consequence for
+  the recorded step was not. Pinned, with a sound reverse as the control.
+- **README correction**: `fischer_esterification`'s reverse is arity 1, not
+  the arity-2 example the Disconnections section gave for a template that
+  also writes water. That example is `fischer_glycosidation`.
+
 ### Deuterium combustion
 
 - **`hydrogen` adds `deuterium_combustion`**: `2 D2 + O2 -> 2 D2O`, with the

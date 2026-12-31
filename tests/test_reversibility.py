@@ -52,6 +52,7 @@ FORWARD_INPUTS = {
     "co2_hydrogenation_to_formic_acid": (["O=C=O", "[H][H]"], None),
     "dialkyl_carbonate_formation": (["O=C=O", "CO", "CO"], None),
     "enolate_formation": (["CC(C)=O", "[OH-]"], ["CC(C)=O"]),
+    "ammine_complexation": (["N", "[Cu+2]"], None),
     "fischer_esterification": (["CC(=O)O", "CCO"], None),
     "fischer_glycosidation": (["OC1C(O)C(O)C(O)C(CO)O1", "CO"], None),
     "fumarase": (["O=C(O)C=CC(=O)O", "O"], None),
@@ -74,6 +75,8 @@ FORWARD_INPUTS = {
     "primary_imine_formation": (["CC=O", "N"], None),
     "pyranose_ring_opening": (["OC1OCCCC1"], None),
     "ribose_phosphate_isomerase": (["O=CC(O)C(O)C(O)COP(=O)(O)O"], None),
+    "ribulose_phosphate_epimerase":
+        (["OCC(=O)[C@@H](O)[C@H](O)COP(=O)(O)O"], None),
     "silver_sulfide_cyanidation": (["[Ag]S[Ag]", "[C-]#N", "[C-]#N", "[C-]#N", "[C-]#N"], None),
     "so2_catalytic_oxidation": (["O=S=O", "O=S=O", "O=O"], None),
     "toluene_hydrogenation": (["Cc1ccccc1", "[H][H]", "[H][H]", "[H][H]"], None),
