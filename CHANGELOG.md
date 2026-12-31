@@ -4,6 +4,43 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### A seventh triage criterion, so the score can order something
+
+- **Fixed: `triage_is_a_stable_order_over_findings` asserted that an
+  unlimited report lists one entry per ranked finding.** The variant
+  grouping made that false, and the property was not updated with it: the
+  campaign that shipped the grouping passed only because no seed in it
+  produced a reactant set with more than one outcome. CI found it on the
+  next run, at seed 933776445, with "an unlimited report listed 2 of 4
+  ranked findings". The property now asserts that the grouped listing
+  *accounts for* every ranked finding through `variants`, that grouping
+  never invents entries, and that the ungrouped listing still carries one
+  entry each. Sabotaging the listing makes it fail on 15 of 60 seeds, so it
+  is still an oracle.
+
+- **`unambiguous_outcome`**: met when the template had one way to act on
+  these reactants, unmet when it had several differing only in which
+  position reacted. On the union of all ten shelves the other six criteria
+  are met by 95% of findings or more -- `fully_specified` and
+  `curated_transformation` by every single one -- and **74% of findings
+  scored a flat 1.0**, so the score ordered almost nothing and the tiebreak
+  did the work. The new criterion **takes the top band from 74% to 23%**,
+  121 findings over 70 templates.
+- `Discovery` carries `outcomes`: how many product sets the template gave
+  for that reactant set. `explore` counts it per reactant set, where it is
+  known, rather than from the finished list, which a caller may filter. It
+  counts what was kept, so `require_valid` and `novel_only` narrow it and
+  `per_combination` caps it. It defaults to 1, so a `Discovery` built
+  outside `explore` is not penalised for a count nobody recorded.
+- The score is still over seven criteria, so `5/6` became `6/7` wherever a
+  test pinned the arithmetic.
+- **What this does not fix**: the range is structurally narrow. Two criteria
+  are met by every finding of any sweep of the shipped library, so they
+  contribute a fixed two sevenths and can order nothing. They are kept
+  because they guard what the report claims. Three distinct scores came out
+  of the union, against three before -- the change is which findings sit in
+  the top band, not how many bands there are.
+
 ### The report lists reactions, not regiochemistry
 
 - **`triage_report` collapses a reactant set's regiochemical variants**, one

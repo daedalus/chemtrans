@@ -1153,7 +1153,7 @@ wrong.**
 
 A shelf of ten substrates produces more findings than anyone will read, and
 `explore` orders them only by the template's curated confidence. `triage`
-supplies a reading order from six criteria, each decidable from the finding
+supplies a reading order from seven criteria, each decidable from the finding
 itself:
 
 | Criterion | Met when |
@@ -1164,6 +1164,26 @@ itself:
 | `stable_products` | no product carries a motif that rearranges or decomposes on its own |
 | `curated_transformation` | the template cites literature, not a hypothesis |
 | `confident_template` | the template's curated confidence is at least 0.5 |
+| `unambiguous_outcome` | the template had one way to act on these reactants, not several differing only in which position reacted |
+
+`unambiguous_outcome` is the one that does most of the ordering. On the union
+of all ten shelves the other six are met by 95% of findings or more, two of
+them by every finding, and 74% of findings scored a flat 1.0: the score
+ordered almost nothing, and what order there was came from the tiebreak.
+This criterion splits that band, because a reactant set the library has five
+ways to act on -- a sugar's five hydroxyls, none of them preferred, since
+nothing here has regioselectivity -- is not what a curator reads first. It
+took the top band from 74% of findings to 23%. `explore` records the count
+on each finding as `outcomes`, where it is known; a `Discovery` built by
+hand defaults to 1.
+
+**The range is still narrow, and structurally so.** `fully_specified` and
+`curated_transformation` are met by every finding a sweep of the shipped
+library produces -- there is no wildcard template and no hypothesis template
+in it -- so they contribute a fixed two sevenths and can order nothing. They
+are kept because they guard what the report claims, not because they sort.
+Below the score the order is the template's confidence and then a
+deterministic key.
 
 ```python
 from chemtrans import explore, render_report, triage, triage_report

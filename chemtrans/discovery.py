@@ -11,7 +11,7 @@ library to each, then filtering hard. It is forward search where
 `synthesize` is backward search.
 
 `triage` ranks what comes out, because a shelf of ten substrates produces
-more findings than a person will read: it scores each by six criteria that
+more findings than a person will read: it scores each by seven criteria that
 are decidable from the finding itself, and `triage_report` and
 `render_report` present the ranking with the arithmetic and the caveats
 attached. A rank is a reading order, never a claim about the chemistry.
@@ -42,6 +42,7 @@ defect in the module rather than a limit of the library.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from itertools import product as _tuples
@@ -76,6 +77,13 @@ class Discovery:
     validation: ValidationReport
     novel: bool
     warnings: list[str] = field(default_factory=list)
+    #: How many product sets this template gave for this reactant set, as
+    #: `explore` recorded them -- 25, where a sugar's five hydroxyls each
+    #: give a different acetal and nothing in the library prefers one. It
+    #: counts what was kept, so `require_valid` and `novel_only` narrow it,
+    #: and `per_combination` caps it. Defaults to 1, so a `Discovery` built
+    #: outside `explore` is not penalised for a count nobody recorded.
+    outcomes: int = 1
 
     @property
     def key(self) -> tuple:
@@ -112,6 +120,7 @@ class Discovery:
             "confidence": self.confidence,
             "evidence": self.evidence,
             "novel": self.novel,
+            "outcomes": self.outcomes,
             "validation": {
                 "valid": self.validation.valid,
                 "checks": dict(self.validation.checks),
@@ -289,6 +298,7 @@ def explore(engine,
     def record(combination: Sequence[Molecule]) -> None:
         """Apply the library to one reactant set and keep what survives."""
         reactant_smiles = [m.canonical_smiles for m in combination]
+        kept = []
         for prediction in engine.predict(reactant_smiles,
                                          top_k=per_combination):
             if require_valid and not prediction.validation.valid:
@@ -301,6 +311,16 @@ def explore(engine,
                         for m in products)
             if novel_only and not novel:
                 continue
+            kept.append((prediction, products, novel))
+
+        # How many ways each template acted on this one reactant set. Counted
+        # here, where it is known, rather than from the finished list, which
+        # a caller may filter: a template with five hydroxyls to choose from
+        # returns a product per hydroxyl and the library prefers none of them.
+        outcomes = Counter(prediction.template_name
+                           for prediction, _, _ in kept)
+
+        for prediction, products, novel in kept:
             discovery = Discovery(
                 reactants=list(combination),
                 products=products,
@@ -311,6 +331,7 @@ def explore(engine,
                 validation=prediction.validation,
                 novel=novel,
                 warnings=list(prediction.warnings),
+                outcomes=outcomes[prediction.template_name],
             )
             discoveries.setdefault(
                 discovery.identity(unify_resonance), discovery)
@@ -408,6 +429,9 @@ TRIAGE_CRITERIA: dict[str, str] = {
                        "decomposes on its own (`chemtrans.sense`)",
     "curated_transformation": "the template cites literature, not a hypothesis",
     "confident_template": "the template's curated confidence is at least 0.5",
+    "unambiguous_outcome": "the template had one way to act on these "
+                           "reactants, not several that differ only in "
+                           "which position reacted",
 }
 
 #: The confidence at or above which `confident_template` is met. Curated per
@@ -458,6 +482,7 @@ def _criteria_met(discovery: Discovery,
         "stable_products": not concerns,
         "curated_transformation": discovery.evidence == "literature",
         "confident_template": discovery.confidence >= CONFIDENT_AT,
+        "unambiguous_outcome": discovery.outcomes == 1,
     }
 
 
