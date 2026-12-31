@@ -2192,6 +2192,52 @@ the open form, which in water is a fraction of a percent of the sugar and an
 equilibrium nothing here represents.
 
 
+## Steam
+
+The `steam` family is eight reactions in which water above its boiling point
+is the reagent rather than the solvent:
+
+| | |
+|---|---|
+| `methanol_steam_reforming` | CH3OH + H2O -> CO2 + 3 H2 |
+| `ethanol_steam_reforming` | C2H5OH + 3 H2O -> 2 CO2 + 6 H2 |
+| `ethane_steam_reforming` | C2H6 + 2 H2O -> 2 CO + 5 H2 |
+| `toluene_steam_dealkylation` | ArCH3 + H2O -> ArH + CO + 2 H2 |
+| `iron_steam_oxidation` | Fe + H2O <-> FeO + H2, the steam-iron process |
+| `zinc_steam_oxidation` | Zn + H2O -> ZnO + H2 |
+| `magnesium_steam_oxidation` | Mg + H2O -> MgO + H2 |
+| `calcium_carbide_hydrolysis` | CaC2 + 2 H2O -> acetylene + Ca(OH)2 |
+
+Most of the industrial steam chemistry was already in six other places and
+none of it is repeated: methane reforming is `fertilizer`, coke to water gas
+and dry reforming are `syngas`, the water-gas shift in both directions is
+`syngas` and `fischer_tropsch`, thermal cracking -- where steam is a diluent
+and not a reagent -- is `petrochemistry`, slaking quicklime is
+`solvay_process`, and calcium in liquid water is `elements`. Tests in
+`tests/test_steam.py` assert those still work and are not in this family,
+rather than leaving it to prose.
+
+**No template here carries its conditions**, and for this family that is the
+whole distinction it is named for. Each of these needs between 300 and
+1100 C and most need a catalyst; the SMARTS says none of it. Zinc reduces
+steam and not cold water, and `O` is the same graph either way, so a match
+here is the stoichiometry and nothing more. A test asserts that the
+templates cannot tell the phases apart.
+
+The reformers differ in where the carbon stops -- the oxygenates reach CO2,
+the alkane stops at CO, and the shift that follows is a separate template,
+so a library holding both reports the same hydrogen twice. The hydrogen
+counts are the balanced ones and a test pins all three.
+
+`iron_steam_oxidation` is the one reverse in the family, because the
+steam-iron process is a hydrogen store whose two halves run in the same
+vessel. Its reverse is arity 2: it consumes the oxide and the hydrogen, so
+the step it would record balances, and the search therefore cannot reach it
+from a bare oxide, because the hydrogen is not on the frontier. Writing it
+arity 1 would make it fire and would record two hydrogens out of nowhere.
+The test asserts the round trip and the empty search, with an arity-1
+reverse as the control.
+
 ## Precious metals
 
 `tests/test_precious_metals.py` covers the `precious_metals` family, eighteen

@@ -1304,6 +1304,40 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("[Cl-]", "[Cl-]", "[Cl-]", "[Cl-]", "[Cl-]", "[Cl-]",
                    "[Pt]", "[Zn+2]", "[Zn+2]"),
                   "zinc reduces hexachloroplatinate(II) to platinum"),
+    # --- steam: water above its boiling point as a reagent
+    KnownReaction("methanol_steam_reforming", ("CO", "O"),
+                  ("O=C=O", "[H][H]", "[H][H]", "[H][H]"),
+                  "methanol + water -> CO2 + 3 H2. The overall reaction; "
+                  "the usual path goes through CO and the shift."),
+    KnownReaction("ethanol_steam_reforming", ("CCO", "O", "O", "O"),
+                  ("O=C=O", "O=C=O", "[H][H]", "[H][H]", "[H][H]", "[H][H]", "[H][H]", "[H][H]"),
+                  "ethanol + 3 water -> 2 CO2 + 6 H2. The thermodynamic "
+                  "limit, not a yield."),
+    KnownReaction("ethane_steam_reforming", ("CC", "O", "O"),
+                  ("[C-]#[O+]", "[C-]#[O+]", "[H][H]", "[H][H]", "[H][H]", "[H][H]", "[H][H]"),
+                  "ethane + 2 water -> 2 CO + 5 H2. Ends at CO, as methane "
+                  "reforming does."),
+    KnownReaction("toluene_steam_dealkylation", ("Cc1ccccc1", "O"),
+                  ("c1ccccc1", "[C-]#[O+]", "[H][H]", "[H][H]"),
+                  "toluene + water -> benzene + CO + 2 H2. The methyl "
+                  "leaves as CO and the ring survives."),
+    KnownReaction("iron_steam_oxidation", ("[Fe]", "O"),
+                  ("[O]=[Fe]", "[H][H]"),
+                  "iron + steam -> iron oxide + H2, the steam-iron "
+                  "process. The real product is magnetite."),
+    KnownReaction("zinc_steam_oxidation", ("[Zn]", "O"),
+                  ("[O]=[Zn]", "[H][H]"),
+                  "zinc + steam -> zinc oxide + H2. Zinc does not do this "
+                  "with cold water."),
+    KnownReaction("magnesium_steam_oxidation", ("[Mg]", "O"),
+                  ("[O]=[Mg]", "[H][H]"),
+                  "magnesium + steam -> magnesia + H2, vigorous where cold "
+                  "water is very slow."),
+    KnownReaction("calcium_carbide_hydrolysis",
+                  ("[C-]#[C-]", "[Ca+2]", "O", "O"),
+                  ("C#C", "[OH][Ca][OH]"),
+                  "calcium carbide + 2 water -> acetylene + slaked lime, "
+                  "the carbide lamp."),
 )
 
 
@@ -1374,6 +1408,10 @@ SHELVES: tuple[Shelf, ...] = (
     Shelf("unsaturated", ("C=C", "C#C", "C=CC", "[H][H]", "BrBr", "O",
                           "c1ccccc1"),
           "ethene, ethyne and propene with H2, Br2, water and benzene"),
+    Shelf("steam", ("O", "CO", "CCO", "CC", "Cc1ccccc1", "[Fe]", "[Zn]",
+                    "[Mg]", "[C-]#[C-]", "[Ca+2]"),
+          "water with the oxygenates, alkane, arene, metals and carbide "
+          "that reform it or reduce it above 100 C"),
     Shelf("redox", ("[Cu+2]", "[Fe]", "[Zn]", "[H+]", "O", "O=O"),
           "two metals and a cation to be displaced, water and O2; the "
           "proton is a spectator"),
@@ -5366,6 +5404,176 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 )
 
 
+# --- steam: water above its boiling point as a reagent, not as a solvent.
+#     Written for tests/test_steam.py.
+#
+# Most of the industrial steam chemistry was already here and none of it is
+# repeated: methane reforming is `fertilizer` (`steam_methane_reforming`),
+# coke to water gas is `syngas` (`carbon_steam_gasification`), the shift in
+# both directions is `syngas` and `fischer_tropsch` (`water_gas_shift`,
+# `reverse_water_gas_shift`), dry reforming is `syngas`, and thermal
+# cracking -- which uses steam as a diluent and not as a reagent -- is
+# `petrochemistry` (`steam_cracking`). Slaking quicklime is
+# `solvay_process` (`lime_slaking`) and calcium metal in liquid water is
+# `elements` (`calcium_water_hydrogen`).
+#
+# What was missing: reforming an oxygenate or a higher alkane, a metal
+# reduced by steam rather than by liquid water, dealkylation, and the
+# carbide route to acetylene.
+#
+# **No template here carries its conditions.** Every one of these needs a
+# temperature between 300 and 1100 C and most need a catalyst -- copper-zinc
+# for methanol, nickel for the alkanes -- and the SMARTS says none of it. A
+# match is the stoichiometry and nothing else. The equilibria are not
+# represented either: reforming is run with excess steam and the shift that
+# follows it is a separate template.
+
+METHANOL_STEAM_REFORMING = ReactionTemplate(
+    name="methanol_steam_reforming",
+    # CH3OH + H2O -> CO2 + 3 H2. Matches methanol alone: [CH3][OH] with
+    # nothing else on the carbon. A longer alcohol is a different
+    # stoichiometry, which is why ethanol gets its own template below.
+    reaction_smarts="[CH3:1][OH:2].[OH2:3]"
+                    ">>[O:2]=[C:1]=[O:3].[H][H].[H][H].[H][H]",
+    reaction_class="reforming",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"temperature_C": "250-300", "catalyst": "Cu/ZnO/Al2O3",
+                "pressure_bar": "1-25"},
+    notes="The hydrogen route for a fuel cell that carries methanol rather "
+          "than hydrogen. Written as the overall reaction: the usual path "
+          "is decomposition to CO and H2 and then the shift, which are two "
+          "other templates, so a library holding all three reports the "
+          "same hydrogen twice. CO at the ppm level is what poisons the "
+          "fuel cell and no graph shows it.",
+)
+
+ETHANOL_STEAM_REFORMING = ReactionTemplate(
+    name="ethanol_steam_reforming",
+    # C2H5OH + 3 H2O -> 2 CO2 + 6 H2. Both carbons end up as CO2, which is
+    # the complete reaction and not what a real reformer returns.
+    reaction_smarts="[CH3:1][CH2:2][OH:3].[OH2:4].[OH2:5].[OH2:6]"
+                    ">>[O:3]=[C:2]=[O:4].[O:5]=[C:1]=[O:6]"
+                    ".[H][H].[H][H].[H][H].[H][H].[H][H].[H][H]",
+    reaction_class="reforming",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "400-700", "catalyst": "Ni, Co or Rh"},
+    notes="Six hydrogens per ethanol is the thermodynamic limit, not a "
+          "yield: real reformers return CO, methane and acetaldehyde too, "
+          "and coke on the catalyst is the reason this is hard. Ethanol "
+          "from fermentation is why it is attempted. Matches ethanol only.",
+)
+
+ETHANE_STEAM_REFORMING = ReactionTemplate(
+    name="ethane_steam_reforming",
+    # C2H6 + 2 H2O -> 2 CO + 5 H2. The alkane analogue of
+    # `steam_methane_reforming`, which matches CH4 alone.
+    reaction_smarts="[CH3:1][CH3:2].[OH2:3].[OH2:4]"
+                    ">>[C-:1]#[O+:3].[C-:2]#[O+:4]"
+                    ".[H][H].[H][H].[H][H].[H][H].[H][H]",
+    reaction_class="reforming",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "700-900", "catalyst": "Ni on alumina",
+                "steam_to_carbon": "2-3, to suppress coking"},
+    notes="Ethane alone: a propane or naphtha feed is the same chemistry "
+          "with different numbers and is not written. Ends at CO, as "
+          "`steam_methane_reforming` does -- the CO2 comes from the shift "
+          "afterwards. Says nothing about the coking that sets the real "
+          "steam-to-carbon ratio.",
+)
+
+TOLUENE_STEAM_DEALKYLATION = ReactionTemplate(
+    name="toluene_steam_dealkylation",
+    # ArCH3 + H2O -> ArH + CO + 2 H2. The methyl leaves as CO; the ring is
+    # untouched, which is the point of doing it with steam rather than
+    # cracking.
+    reaction_smarts="[c:1][CH3:2].[OH2:3]"
+                    ">>[cH:1].[C-:2]#[O+:3].[H][H].[H][H]",
+    reaction_class="dealkylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "400-650", "catalyst": "Rh or Ni"},
+    notes="Any aromatic methyl matches, not toluene only: xylene would be "
+          "dealkylated twice by two applications, and a methyl on a "
+          "heteroarene matches as readily as one on benzene. Selectivity "
+          "between the two methyls of a xylene is not represented. The "
+          "hydrodealkylation that industry actually runs uses H2, not "
+          "steam, and is a different reaction.",
+)
+
+IRON_STEAM_OXIDATION = ReactionTemplate(
+    name="iron_steam_oxidation",
+    # Fe + H2O -> FeO + H2, and back again: the steam-iron process, which
+    # is a hydrogen store rather than a one-way reaction.
+    reaction_smarts="[Fe+0;X0:1].[OH2:2]>>[Fe:1]=[O:2].[H][H]",
+    reaction_class="oxidation",
+    reversible=True,
+    # Reverse, arity 2: the regeneration half, FeO + H2 -> Fe + H2O. Both
+    # halves are run in the same vessel at temperature, which is the whole
+    # idea, so this is a reverse and not a disconnection.
+    reverse_smarts="[Fe:1]=[O:2].[H][H]>>[Fe+0;X0;H0:1].[OH2:2]",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "500-800"},
+    notes="Written as FeO because the real product is magnetite, Fe3O4, "
+          "which is three iron atoms in two oxidation states and not "
+          "something this template represents. The ratio of the two halves "
+          "and where the equilibrium sits are both absent. Iron in liquid "
+          "water rusts instead, which is a different reaction and not "
+          "here.",
+)
+
+ZINC_STEAM_OXIDATION = ReactionTemplate(
+    name="zinc_steam_oxidation",
+    # Zn + H2O -> ZnO + H2. Not reversible: hydrogen does not reduce zinc
+    # oxide back at any temperature a vessel survives.
+    reaction_smarts="[Zn+0;X0:1].[OH2:2]>>[Zn:1]=[O:2].[H][H]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "500-700"},
+    notes="Zinc reduces steam and not cold water, which is the distinction "
+          "this family exists for. The oxide is a lattice; this is one "
+          "formula unit. Carbon reduces the oxide back industrially, which "
+          "is `metallurgy`, not a reverse of this.",
+)
+
+MAGNESIUM_STEAM_OXIDATION = ReactionTemplate(
+    name="magnesium_steam_oxidation",
+    # Mg + H2O -> MgO + H2. The schoolroom demonstration, and the reason
+    # burning magnesium must not be put out with water.
+    reaction_smarts="[Mg+0;X0:1].[OH2:2]>>[Mg:1]=[O:2].[H][H]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"temperature_C": "> 100, as steam"},
+    notes="Magnesium reacts with cold water only very slowly and with "
+          "steam vigorously; the template carries neither rate. The oxide "
+          "is a lattice, written here as one formula unit.",
+)
+
+CALCIUM_CARBIDE_HYDROLYSIS = ReactionTemplate(
+    name="calcium_carbide_hydrolysis",
+    # CaC2 + 2 H2O -> C2H2 + Ca(OH)2. The carbide is written as the ions it
+    # is: an acetylide dianion and Ca2+, both of which must be neutralized
+    # in the products or the acetylene carbons carry a charge they cannot.
+    reaction_smarts="[C-:1]#[C-:2].[Ca+2:3].[OH2:4].[OH2:5]"
+                    ">>[C+0H1:1]#[C+0H1:2].[OH1:4][Ca+0:3][OH1:5]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"temperature_C": "ambient; strongly exothermic"},
+    notes="The acetylene lamp and the old route to vinyl chloride. Runs "
+          "with liquid water as readily as with steam and is here because "
+          "the carbide is what the water attacks: the reaction is violent "
+          "and self-heating, which no field records. Technical carbide "
+          "also releases phosphine and ammonia from its impurities, which "
+          "is why the gas smells, and that is not represented.",
+)
+
+
 # --- elements: what the bare elements do with the usual partners ----------
 #
 # H, P, K, Fe, Cu, Ag, Li, Na, Mg, Ca, Al, Zn, Si, S and the halogens, then
@@ -7211,6 +7419,16 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         GLYCOSYLAMINE_FORMATION,
         ALDOSE_REDUCTION_TO_ALDITOL,
         KILIANI_CYANOHYDRIN,
+    ),
+    "steam": (
+        METHANOL_STEAM_REFORMING,
+        ETHANOL_STEAM_REFORMING,
+        ETHANE_STEAM_REFORMING,
+        TOLUENE_STEAM_DEALKYLATION,
+        IRON_STEAM_OXIDATION,
+        ZINC_STEAM_OXIDATION,
+        MAGNESIUM_STEAM_OXIDATION,
+        CALCIUM_CARBIDE_HYDROLYSIS,
     ),
 }
 

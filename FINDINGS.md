@@ -26,18 +26,18 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 377 | 2026-12-31, `missing-backwards` |
-| Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
-| Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
+| Templates shipped | 385 | 2026-12-31, `steam` |
+| Shelves registered (`library.SHELVES`) | 10, over 17 runs | 2026-12-31, `steam` |
+| Families (`library.groups()`) | 37 | 2026-12-31, `steam` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 149 | 2026-12-28, `known-core-and-series` |
+| `KNOWN_REACTIONS` | 158 | 2026-12-31, `steam` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
-| Templates `synthesize` can expand | 104 — 48 reverse, 56 disconnection | 2026-12-31, `missing-backwards` |
+| Templates `synthesize` can expand | 105 — 49 reverse, 56 disconnection | 2026-12-31, `steam` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 18 findings, 8 templates | 2026-12-28, `imine-fix` |
 | All templates, same shelf | 24 findings, 14 templates | 2026-12-28, `imine-fix` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
-| All templates over `O=C=O CCO CO CN O OCCO` | 25 findings, 10 templates | 2026-12-28, `imine-fix` |
+| All templates over `O=C=O CCO CO CN O OCCO` | 27 findings, 12 templates | 2026-12-31, `steam` |
 | Template collisions on that CO2 shelf | 6, one pair | 2026-12-26, `f80365f` |
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
@@ -52,6 +52,22 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-31 — the steam family, and what it moved (`steam`)
+
+Eight new templates, then `explore` over all ten shelves. The new `steam`
+shelf (water with the oxygenates, alkane, arene, metals and carbide) returns
+16 findings over 14 templates with the whole library, 8 over 8 with the
+family alone -- every template in the family, which is what the shelf is for.
+
+| Finding | Status |
+|---------|--------|
+| The `co2` shelf moved from 25 findings over 10 templates to 27 over 12: `methanol_steam_reforming` on `CO` + `O` and `ethanol_steam_reforming` on `CCO` + 3 `O`. The shelf's `CO` is methanol, not carbon monoxide, which is why a reforming template fires on a CO2 shelf. | not a defect |
+| The `redox` shelf moved from 7 over 7 to 9 over 9: `iron_steam_oxidation` and `zinc_steam_oxidation` on the two metals and the water already on it. The metals were there to be displaced; steam oxidation is a second thing they do. | not a defect |
+| No collision anywhere on the steam shelf, and none added to any other shelf. The three known pairs are unchanged: `acetal_formation`/`dialkyl_carbonate_formation` (6 on `co2`), `imine_formation`/`maillard_schiff_base` (`sugar`), `copper_cementation`/`iron_displaces_copper` (`redox`). | recorded |
+| `calcium_carbide_hydrolysis` did not fire on the first version of the shelf, because the carbide was not on it. The shelf was written to exercise the family and did not; the carbide and its counter-ion were added, and a test now asserts all eight fire. | fixed, this commit |
+| The acetylide dianion keeps its charge through `RunReactants` unless the product pattern clears it: `[CH:1]#[CH:2]` on a C- gives a carbon of valence 4 that will not sanitize. `[C+0H1:1]` is what makes it acetylene. The same class as the implicit-hydrogen failures in the previous entry. | fixed, this commit |
+| `iron_steam_oxidation`'s reverse is arity 2 and so cannot be reached from a bare oxide: `_reverse_reactant_sets` draws the second molecule from the frontier and the hydrogen is not there. Arity 1 would fire and would record two hydrogens from nowhere -- the `ketone_reduction` defect above -- so it was left arity 2 and the test asserts the empty search. The standing gap below is what this is an instance of. | deliberate |
 
 ### 2026-12-31 — the missing backward rules (`missing-backwards`)
 

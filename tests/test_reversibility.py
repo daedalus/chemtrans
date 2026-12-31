@@ -62,6 +62,7 @@ FORWARD_INPUTS = {
     "hemiacetal_formation": (["CC=O", "CO"], None),
     "hydroxysteroid_17beta_dehydrogenase": (["CCC(=O)CC", "[H][H]"], ["CCC(=O)CC"]),
     "imine_formation": (["CC=O", "CN"], None),
+    "iron_steam_oxidation": (["[Fe]", "O"], None),
     "ketone_reduction": (["CCC(=O)CC", "[H][H]"], ["CCC(=O)CC"]),
     "kolbe_schmitt_carboxylation": (["O=C=O", "[O-]c1ccccc1"], None),
     "magnesium_hydride_formation": (["[Mg]", "[H][H]"], None),

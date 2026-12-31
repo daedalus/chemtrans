@@ -4,6 +4,27 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### Steam
+
+- **New `steam` family, eight templates**: water above its boiling point as a
+  reagent. Methanol, ethanol and ethane steam reforming; steam dealkylation of
+  an aromatic methyl; iron, zinc and magnesium reduced by steam; and calcium
+  carbide to acetylene. All eight in `KNOWN_REACTIONS`, a `steam` shelf that
+  reaches every one of them, and `tests/test_steam.py`.
+- **Nothing already shipped is repeated.** Methane reforming stays in
+  `fertilizer`, coke to water gas and dry reforming in `syngas`, the shift in
+  `syngas` and `fischer_tropsch`, thermal cracking in `petrochemistry`,
+  slaking in `solvay_process`, calcium in liquid water in `elements`. Tests
+  assert each still works and is not in the new family.
+- **`iron_steam_oxidation` is reversible**, with an arity-2 reverse: it
+  consumes the oxide and the hydrogen, so the step it records balances, and
+  the search cannot reach it from a bare oxide because the hydrogen is not on
+  the frontier. Written that way on purpose -- arity 1 would fire and record
+  two hydrogens out of nowhere.
+- Shelf baselines moved: `co2` 25 -> 27 findings over 12 templates,
+  `redox` 7 -> 9 over 9. Both from the new templates, both recorded in
+  `FINDINGS.md`.
+
 ### Backward rules for the single-product templates
 
 - **44 templates gain a backward rule**, taking the set `synthesize` can
