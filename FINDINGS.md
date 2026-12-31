@@ -30,15 +30,15 @@ Compare a run against these, and update them when they move.
 | Shelves registered (`library.SHELVES`) | 10, over 17 runs | 2026-12-31, `steam` |
 | Families (`library.groups()`) | 37 | 2026-12-31, `steam` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 158 | 2026-12-31, `steam` |
+| `KNOWN_REACTIONS` | 160 | 2026-12-31, `amadori-stereo` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 105 — 49 reverse, 56 disconnection | 2026-12-31, `steam` |
-| Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
+| Collision pairs found so far | 4, over 10 shelves; 2 fixed (`fumarase`, `acetal_formation`), 2 open | 2026-12-31, `all-shelves` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 18 findings, 8 templates | 2026-12-28, `imine-fix` |
 | All templates, same shelf | 24 findings, 14 templates | 2026-12-28, `imine-fix` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
-| All templates over `O=C=O CCO CO CN O OCCO` | 27 findings, 12 templates | 2026-12-31, `steam` |
-| Template collisions on that CO2 shelf | 6, one pair | 2026-12-26, `f80365f` |
+| All templates over `O=C=O CCO CO CN O OCCO` | 21 findings, 11 templates | 2026-12-31, `acetal-co2` |
+| Template collisions on that CO2 shelf | 0; was 6, one pair, fixed | 2026-12-31, `acetal-co2` |
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
 | All templates over the sugar shelf | 91 findings, 15 templates, 1 collision | 2026-12-26, `gap-three` |
@@ -52,6 +52,62 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-31 — all ten shelves, after the two scope fixes (`all-shelves`)
+
+Every shelf, all families, `max_reactants=2`, plus the seven
+family-scoped runs the baseline table carries. Run to see what the acetal
+and Amadori fixes moved. **Nothing new.** Every one of the eighteen rows
+reproduces its recorded baseline exactly, and every finding on every shelf
+validates.
+
+| Shelf | All families | Scoped | Collisions |
+|-------|--------------|--------|------------|
+| `organic` | 24 findings, 14 templates | 18 / 8 (`organic`) | 0 |
+| `ammonia` | 19, 16 | 12 / 9 (`organic`) | 0 |
+| `co2` | 21, 11 | — | 0 (was 6) |
+| `sugar` | 91, 15 | 14 / 4 (`sugars`) | 1 |
+| `gold` | 1, 1 | — | 0 |
+| `acid_base` | 18, 13 | 15 / 10 | 0 |
+| `strong_acid_base` | 13, 11 | 10 / 8 | 0 |
+| `unsaturated` | 12, 9 | — | 0 |
+| `steam` | 16, 14 | 8 / 8 (`steam`) | 0 |
+| `redox` | 9, 9 | — | 1 |
+
+| Finding | Status |
+|---------|--------|
+| The `co2` shelf is clean: 21 findings over 11 templates, no collisions, down from 27 over 12 with 6. `acetal_formation` is off the shelf entirely, which is correct -- it has no aldehyde or ketone to work on there. | fixed earlier today |
+| Two collisions remain, both already recorded, and neither is the shape fixed today. `imine_formation`/`maillard_schiff_base` on the sugar shelf are **tied at confidence 0.5**, not a general template outranking a specific one: both write the same Schiff base from D-glucose and methylamine, and the Maillard one exists to be the named entry point for that step. `copper_cementation`/`iron_displaces_copper` (0.7 against 0.8) are two names for one reaction, which is duplication in the library rather than an over-match. | recorded |
+| The Amadori fix does not show as a new finding anywhere. It cannot: `amadori_rearrangement` takes a glycosylamine, and no shelf carries one. The sugar shelf's 91 findings are unchanged. What the fix bought is that the second step now runs when it is reached, which the `KNOWN_REACTIONS` replay asserts and a shelf sweep cannot. | recorded |
+| Backward coverage is **105 of 385** (49 reverse, 56 disconnection), so 280 templates cannot be reached backwards. The standing-gaps entry said 273, taken before the `steam` family landed and never re-taken; corrected in this run. | fixed, this commit |
+
+### 2026-12-31 — the acetal/carbonate collision, fixed (`acetal-co2`)
+
+All templates over the `co2` shelf `O=C=O CCO CO CN O OCCO`, before and
+after. **21 findings over 11 templates, 0 collisions**, from 27 over 12 with
+6. The six were the one open pair, and all six were the same defect.
+
+| Finding | Status |
+|---------|--------|
+| `acetal_formation` acetalized CO2 into the dialkyl carbonate: the right molecule, under the wrong name, at confidence 0.5 against the 0.4 of `dialkyl_carbonate_formation`, which owns that transformation. The cause is one character. `_KETONE_OR_ALDEHYDE_C` opened with a bare `[C;` and then excluded `[CX3](=O)[OX2]` and `[CX3](=O)[NX3]`: both exclusions name CX3 carbons, so a carbon that is not CX3 was never reached by either. CO2's carbon is CX2. Anchoring the constant to `[CX3;` is what the sibling constant `_CARBONYL` already did. | fixed, this commit |
+| The constant's other three users -- `aldehyde_oxidation`, `cannizzaro`, `aldol_addition` -- never showed on this shelf, and a by-hand sweep said they were clean. They were not. Each also appends `;H1`, which CO2's carbon fails for an unrelated reason, and that is all that was stopping them. The extended fuzz mutator put CO2 in the *electrophile* slot, where no `;H1` applies, and `aldol_addition` wrote `CC=O + O=C=O -> O=CCC(=O)O`: a carboxylation reported as an aldol addition. The by-hand sweep had only tried CO2 in the first slot. | fixed, this commit |
+| Fourth instance of the over-match pattern (`aldol_addition` on acetic acid, `imine_formation` on acid derivatives, `fumarase` on any alkene, now this). Each time the shipped exclusions named the carbons they meant to exclude and left the ones nobody thought of. | recorded |
+| `carbonyl_templates_skip_acid_derivatives` now draws CO2, carbonic acid and bicarbonate alongside the acid, ester and amide. With the constant reverted it reports a failure on 7 of 120 seeds, naming both `acetal_formation` and `aldol_addition`; with it, 0 of 300. | fixed, this commit |
+| The `acetal_formation_any_carbonyl` decoy was not touched: its trigger is acetic acid, and `TRIGGERS` carries one input per decoy. The CO2 case is pinned by `test_regression_acetal_formation_refuses_co2` instead. | deliberate |
+
+### 2026-12-31 — the Amadori stereocentre bug, and what let it through (`amadori-stereo`)
+
+Not a shelf sweep: the open item from the `disconnections` run, fixed, then
+the library swept for the same shape. One token in the SMARTS, and three
+gaps around it that were the actual reason it survived.
+
+| Finding | Status |
+|---------|--------|
+| `amadori_rearrangement` returned nothing for any sugar carrying a configuration. `[C@H]` writes that hydrogen explicitly; the product pattern `[C:4]=[O:5]` kept it and added the double bond, so the carbon had five bonds and RDKit refused the product. The template matched, `execute_reaction` raised, and `predict` returned an empty list -- the same answer it gives for a substrate the template does not cover, which is why it read as scope rather than as a defect. `[CH0:4]` drops the hydrogen. | fixed, this commit |
+| Neither Maillard step was in `KNOWN_REACTIONS`. The suite replays those, so a template with an entry cannot quietly stop working; these two had none, and the family's own tests all used flat SMILES. Both are now there, written with open-chain D-glucose as it actually is. | fixed, this commit |
+| The first version of the regression mutator drew its substrates from `KNOWN_REACTIONS`, and caught nothing on 400 seeds. Neither that table nor the fuzz corpus holds a single molecule with an unassigned stereocentre: 0 of 158 and 0 of 29. A mutator for a stereochemistry bug had nothing to mutate. It builds its own substrates instead, and then caught the bug on 9 of 40 seeds with the fix reverted, 0 of 200 with it. | fixed, this commit |
+| A sweep of all 385 templates over 21 flat/stereo pairs and 10 partners found no other template that stops firing when a carbon is given a configuration. Templates whose own SMARTS names a tag were excluded: those ask for a configuration and may rightly decline the other one. | recorded |
+| The TLA+ models could not have found this (Rule 12). `Applicable` is an abstract relation over abstract molecules with no notion of valence, so a rule whose product will not sanitize is a rule that did not apply, and that behaviour violates nothing. The gap cannot be closed at that level of abstraction and is now written down as the third gap in `Retrosynthesis.tla`; it belongs to the fuzzer. | deliberate |
 
 ### 2026-12-31 — the steam family, and what it moved (`steam`)
 
@@ -761,10 +817,10 @@ reaction the library already performs.
 
   So the Maillard pair does not chain on real glucose: `maillard_schiff_base`
   gives the Schiff base and the Amadori step silently drops it. Every test
-  in `tests/test_maillard.py` uses flat SMILES, which is why three years of
-  green suite never showed it. The fix looks like one token (`[CH0:4]`).
-  **Open** -- recorded rather than fixed, to keep the disconnection change
-  surgical.
+  in `tests/test_maillard.py` uses flat SMILES, which is why the green
+  suite never showed it. The fix looks like one token (`[CH0:4]`).
+  **Fixed** on 2026-12-31; see the entry at the top of this file. It was
+  one token, and the entry records what else was missing around it.
 - A disconnection can be wrong in a way nothing catches: it balances, it
   sanitizes, and it plans a route that does not run. The round trip --
   forward, then disconnect, then require the forward reactants back -- is
@@ -812,7 +868,8 @@ whole library gives 89 over 13.
   places apart in the ranking. The acetal's carbonyl exclusions rule out `CX3`
   acid, ester and amide carbons; CO2's carbon is `CX2` and passes. The general
   template produces the specific family's product under the wrong name at the
-  higher confidence. Third instance of the pattern. **Open.**
+  higher confidence. Third instance of the pattern. **Fixed** on 2026-12-31;
+  see the entry at the top of this file.
 - **`imine_formation` on CO2 gives `CN=C=O`.** Methyl isocyanate from CO2 and
   methylamine, where `carbamic_acid_formation` gives the carbamic acid at 0.6.
   The same over-match recorded below, on a new substrate. **Deliberate** —
@@ -904,13 +961,15 @@ there to show.
   such a check the moment it was written.
 - **Nothing sweeps for collisions.** Two templates returning identical
   products from identical reactants is the signal that found two of the three
-  bugs, and it is read by hand each time. A sweep over all 252 templates would
+  bugs, and it is read by hand each time. A sweep over all 385 templates would
   find the siblings of these without anyone reading a SMARTS. Two of the four
   shelves tried have a collision on them, and one of those two was not a
   defect, so such a sweep reports candidates for a curator rather than
   failures.
-- **273 templates are still unreachable backwards**, down from 317 on
-  2026-12-31. Every single-product template that could take a disconnection
+- **280 templates are still unreachable backwards**, down from 317 on
+  2026-12-31. (It was recorded here as 273, which was 377 minus 104: the
+  count was taken before the `steam` family's eight templates landed and
+  was not re-taken. 385 minus 105 is 280.) Every single-product template that could take a disconnection
   now has one bar four (below), so what is left needs a reverse of arity 2
   or more: the forward reaction's other products must be in the frontier,
   which is a more demanding rule to write than a disconnection that

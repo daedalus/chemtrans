@@ -45,7 +45,14 @@ from .models import ReactionTemplate
 #: give a geminal diol -- a discovery run reported it as a finding. The map
 #: number is appended by the caller, so this fragment is deliberately left
 #: unclosed.
-_KETONE_OR_ALDEHYDE_C = "[C;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3])"
+#:
+#: CX3, not a bare C: the two exclusions below name CX3 carbons, so a carbon
+#: that is not CX3 matched everything. CO2 is CX2, and `acetal_formation`
+#: acetalized it into the dialkyl carbonate -- the right molecule under the
+#: wrong name, and at a higher confidence than the template that owns that
+#: transformation. The constant's other three users were spared only by the
+#: `;H1` each appends, which CO2's carbon fails for an unrelated reason.
+_KETONE_OR_ALDEHYDE_C = "[CX3;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3])"
 
 #: The carbon of a carboxylic acid, written as what it is not: carbonic acid,
 #: its monoanion and its monoesters, whose carbon carries a second oxygen. A
@@ -1338,6 +1345,21 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("C#C", "[OH][Ca][OH]"),
                   "calcium carbide + 2 water -> acetylene + slaked lime, "
                   "the carbide lamp."),
+    # --- maillard: neither step was replayed here, which is how the
+    #     Amadori stereocentre bug survived. Written with D-glucose as a
+    #     sugar actually is, so the replay covers the configuration.
+    KnownReaction("maillard_schiff_base",
+                  ("OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O", "CN"),
+                  ("CN=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO", "O"),
+                  "open-chain D-glucose + methylamine -> the aldosylamine. "
+                  "The amine stands in for a lysine side chain."),
+    KnownReaction("amadori_rearrangement",
+                  ("CN=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO",),
+                  ("CNCC(=O)[C@@H](O)[C@H](O)[C@H](O)CO",),
+                  "the aldosylamine -> the 1-amino-1-deoxy-2-ketose. C2 "
+                  "becomes the ketone and loses its configuration, which "
+                  "is what the Amadori product is; the other three "
+                  "centres carry through."),
 )
 
 
@@ -2099,8 +2121,13 @@ AMADORI_REARRANGEMENT = ReactionTemplate(
     name="amadori_rearrangement",
     # C1 takes a hydrogen and the nitrogen keeps one, C2 loses its hydrogen
     # to the new carbonyl: aldosylamine -> 1-amino-1-deoxy-2-ketose.
+    # [CH0:4] and not [C:4]: a sugar written with its configuration, as
+    # `[C@H](O)`, carries that hydrogen explicitly, and keeping it while
+    # adding the C=O gives carbon five bonds. The template then matched and
+    # the product would not sanitize, so `predict` returned nothing for
+    # every real sugar.
     reaction_smarts="[CH1:1](=[N:2][C:3])[CH1:4][OH:5]"
-                    ">>[CH2:1]([NH1:2][C:3])[C:4]=[O:5]",
+                    ">>[CH2:1]([NH1:2][C:3])[CH0:4]=[O:5]",
     reaction_class="rearrangement",
     evidence="literature",
     confidence=0.5,

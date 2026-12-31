@@ -155,8 +155,54 @@ def test_imine_formation_refuses_the_carbonyl_of_an_acid_derivative(
     """Regression. The template was `[C]=[O]`, so it matched every carbonyl
     carbon and wrote an imidic acid, an isocyanate or their anions where the
     real reaction gives an amide or a carbamic acid. Fails against the
-    bare pattern; `_CARBONYL` is what the acetal and hemiacetal use."""
+    bare pattern; `_CARBONYL` is what the hemiacetal uses. The acetal has
+    its own constant, `_KETONE_OR_ALDEHYDE_C`, which had the same hole for
+    CO2 until it was anchored to CX3; see the regression below."""
     assert not _products("imine_formation", [not_a_ketone, "CN"])
+
+
+@pytest.mark.parametrize("carbonyl,alcohol,expected", [
+    ("CC=O", "CO", "COC(C)OC"),            # acetaldehyde -> the acetal
+    ("CC(C)=O", "CO", "COC(C)(C)OC"),      # acetone -> the ketal
+])
+def test_acetal_formation_takes_an_aldehyde_or_a_ketone(
+        carbonyl, alcohol, expected):
+    """Control first, and the reason the refusal below means something."""
+    assert _products("acetal_formation", [carbonyl, alcohol, alcohol]) \
+        == {(expected, "O")}
+
+
+def test_regression_acetal_formation_refuses_co2():
+    """CO2 is not a carbonyl compound, and acetalizing it writes the
+    dialkyl carbonate -- the right molecule under the wrong name, at a
+    higher confidence (0.5) than `dialkyl_carbonate_formation` (0.4),
+    which is the template that transformation belongs to. On the `co2`
+    shelf the two returned identical products for six substrate pairs.
+
+    `_KETONE_OR_ALDEHYDE_C` opened with a bare `[C;` and excluded only
+    `[CX3](=O)[OX2]` and `[CX3](=O)[NX3]`, so an acid and an amide were
+    kept out and CO2, whose carbon is CX2, was not. Anchoring the constant
+    to CX3 is what `_CARBONYL` already did.
+    """
+    assert not _products("acetal_formation", ["O=C=O", "CO", "CO"])
+    assert not _products("acetal_formation", ["O=C=O", "CCO", "CCO"])
+    # The transformation itself is not lost: it belongs to the other one.
+    assert _products("dialkyl_carbonate_formation", ["O=C=O", "CO", "CO"]) \
+        == {("COC(=O)OC", "O")}
+
+
+@pytest.mark.parametrize("name", [
+    "acetal_formation", "aldehyde_oxidation", "cannizzaro", "aldol_addition",
+])
+def test_regression_no_weak_carbonyl_template_takes_co2(name):
+    """The other three users of the constant never fired on CO2, but only
+    because each also demands `;H1` and CO2's carbon has no hydrogen --
+    an accident of a different restriction, not the carbonyl pattern doing
+    its job. With the constant anchored they are refused by construction.
+    """
+    for alcohol in ("CO", "CCO", "O", "[OH-]"):
+        assert not _products(name, ["O=C=O", alcohol])
+        assert not _products(name, ["O=C=O", alcohol, alcohol])
 
 
 def test_n_methylation_does_not_touch_an_amide_nitrogen():
