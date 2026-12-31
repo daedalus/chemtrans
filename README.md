@@ -205,8 +205,9 @@ with an answer that does not depend on chemistry: a route's steps must chain
 together, `explore` must not depend on the order its substrates arrived in, a
 canonical SMILES must re-parse to itself, `max_nodes` must bound work rather
 than results, two identical searches must agree, and a validation report must
-not contradict itself. `tools/fuzzkit/regress.py` adds one mutator per past
-bug, regenerating its shape with fresh parameters.
+not contradict itself, and `explore` must report exactly the distinct
+applications its own enumeration produces. `tools/fuzzkit/regress.py` adds one
+mutator per past bug, regenerating its shape with fresh parameters.
 
 ```bash
 python tools/fuzz.py --cases 200            # a campaign
@@ -215,8 +216,32 @@ python tools/fuzz.py --replay route_connectivity:12345   # one saved case
 
 A failure prints the mutator and the case seed; those two rebuild the case
 exactly. `tests/test_metamorphic.py` runs a fixed seeded slice on every
-commit, with a planted-defect control: an `explore` made to truncate quietly
-must be caught by the order-invariance property.
+commit.
+
+### Fuzzing the fuzzer
+
+A property that cannot fail proves nothing, so the properties are run against
+an engine broken on purpose. `tools/fuzzkit/sabotage.py` holds one planted
+defect per thing they claim to catch -- a node budget that stops bounding, a
+canonical form that stops being canonical, a validation report that lies --
+and names the properties that must report it. `tools/metafuzz.py` runs each
+against the sound engine first, where it must stay clean, and then against the
+sabotaged one, where it must fail.
+
+```bash
+python tools/metafuzz.py                    # every sabotage
+python tools/metafuzz.py --survey           # which property notices what
+```
+
+Three properties could not fail when this was first run, and not because they
+were wrong: the cases never reached them. Random targets gave `synthesize` a
+route in 21 of 200 seeds and a route of more than one step in none, so the
+chaining, budget and determinism properties mostly examined an empty list;
+sweeps of the curated library produced no failing validation report at all.
+`tools/fuzzkit/corpus.py` now builds targets the library is recorded as
+making, targets reached by running the engine forwards, and toy cases that
+branch or chain, and `FINDINGS.md` records what each was worth.
+`tests/test_metafuzz.py` runs the whole catalogue on every commit.
 
 ### Decoy templates
 

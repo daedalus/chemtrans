@@ -20,6 +20,7 @@ if a change makes it untrue, the change is wrong, not the section.
 | `specs/Retrosynthesis.tla` | Touching `synthesize`, its budget, or its visited key. |
 | `chemtrans/library.py` | Adding or changing a template, a known reaction, or a decoy. |
 | `tools/spec_coverage.py` | Asking what is formally modelled and what is not. |
+| `tools/fuzzkit/sabotage.py` | Adding or changing a metamorphic property: each one needs the defect that proves it can fail. |
 | `chemtrans/query.py` | Adding a table or a clause to the query language. |
 | `tools/pubchem_refs.py` | Adding a molecule to `KNOWN_REACTIONS` or a shelf: `write`, then `check`. |
 
@@ -131,7 +132,8 @@ if a change makes it untrue, the change is wrong, not the section.
 4. If `synthesize`'s control structure changed, run TLC over every model and
    every decoy cfg (Rule 11).
 5. `python tools/fuzz.py --cases 100` for a change to the engine,
-   `discovery`, or the validators.
+   `discovery`, or the validators; `python tools/metafuzz.py` as well for a
+   change to a property or to what the fuzzer's cases are drawn from.
 6. Update `README.md` if anything user-visible changed.
 7. Commit and push.
 
@@ -177,6 +179,7 @@ if a change makes it untrue, the change is wrong, not the section.
 | `ruff check .` | Lint |
 | `tools/lint_ratchet.sh {mypy\|lizard}` | Type and complexity ratchets |
 | `python tools/fuzz.py [--cases N] [--seed N] [--only M] [--replay M:SEED]` | Fuzz campaign |
+| `python tools/metafuzz.py [--only S] [--survey]` | The properties against planted defects |
 | `python tools/spec_coverage.py [--strict]` | What is formally modelled |
 | `chemtrans parse CCO c1ccccc1` | CLI smoke check |
 | `chemtrans explore "CC(=O)O" CCO [--json]` | Explore a shelf and print the triage report |

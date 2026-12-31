@@ -5,10 +5,12 @@ schedule. This file is the part that runs on every commit: the same
 mutators, a handful of seeds each, so a regression in one of the properties
 fails a normal test run rather than waiting for someone to fuzz.
 
-The last two tests are the fuzzer's own control. A property-based check that
-cannot fail is worth nothing, so one case is run against a deliberately
-broken engine and must report the breakage, and a mutator that raises must
-be reported as a failure rather than quietly passing.
+The last three tests are this file's own control: a mutator that raises must
+be reported as a failure rather than quietly passing, and two properties are
+run against a deliberately broken engine and must report the breakage.
+`tests/test_metafuzz.py` does that for every property, from the catalogue in
+`tools/fuzzkit/sabotage.py`; these two stay because they plant their defect
+with `monkeypatch` inside the case rather than around it.
 """
 import random
 

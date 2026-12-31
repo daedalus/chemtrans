@@ -15,12 +15,13 @@ seed), so a reproducer is that pair and nothing else.
 from __future__ import annotations
 
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from itertools import product
 
 from chemtrans import explore, library, triage, triage_report
 from chemtrans.chemistry import parse_molecule
 
-from .corpus import CORPUS, engine, molecules, reversible_engine
+from .corpus import decoy_case, engine, molecules, retro_case, variant_case
 
 Check = Callable[[], "str | None"]
 
@@ -35,9 +36,7 @@ def route_connectivity(rng: random.Random) -> Check:
     bookkeeping (`_without`, the unresolved list) checked end to end, and it
     holds whatever the chemistry is.
     """
-    eng = reversible_engine(rng)
-    start = molecules(rng, rng.randint(1, 4))
-    target = rng.choice(CORPUS)
+    eng, start, target, how = retro_case(rng)
     max_steps = rng.randint(1, 3)
 
     def check() -> str | None:
@@ -51,15 +50,17 @@ def route_connectivity(rng: random.Random) -> Check:
                 missing = [m.canonical_smiles for m in step.reactants
                            if m.canonical_smiles not in have]
                 if missing:
-                    return (f"step {i} ({step.template_name}) consumes "
-                            f"{missing}, which no earlier step made and no "
-                            f"starting material supplies")
+                    return (f"[{how}] step {i} ({step.template_name}) "
+                            f"consumes {missing}, which no earlier step made "
+                            f"and no starting material supplies")
                 have.update(m.canonical_smiles for m in step.products)
             if route.steps and target_key not in have:
-                return f"route of {len(route.steps)} steps never makes {target_key}"
+                return (f"[{how}] route of {len(route.steps)} steps never "
+                        f"makes {target_key}")
             declared = {m.canonical_smiles for m in route.starting_materials}
             if not declared <= available:
-                return f"route claims starting materials {declared - available}"
+                return (f"[{how}] route claims starting materials "
+                        f"{declared - available}")
         return None
 
     return check
@@ -87,6 +88,80 @@ def explore_order_invariance(rng: random.Random) -> Check:
             return (f"permuting the substrates changed the findings: "
                     f"{only_first} only in one order, {only_second} only in "
                     f"the other")
+        return None
+
+    return check
+
+
+def explore_reports_every_distinct_application(rng: random.Random) -> Check:
+    """What `explore` returns must be exactly the distinct applications its
+    own enumeration produces -- nothing dropped, nothing invented.
+
+    Every other property here compares `explore` against itself, so the
+    deduplication key could lose a whole component and no property would
+    notice: both sides of the comparison would lose it together. This one
+    enumerates the combinations independently, applies the engine with
+    `predict`, and builds the identity out of the finding's own fields
+    rather than out of `Discovery.key`.
+
+    It mirrors `record()`: the pool is the substrates deduplicated by
+    canonical SMILES, `per_combination` is the `top_k` handed to `predict`,
+    and a template whose products are its reactants did nothing. `guided` is
+    off, because the second pass enumerates from the templates' own reactant
+    patterns rather than from the combinations, and reproducing that here
+    would be reproducing the thing under test.
+
+    A third of the cases are a regiochemistry case, where one template and
+    one reactant set give several distinct product sets. That is the only
+    input where the product half of the key carries any information, and
+    over 40 random corpus cases it never came up.
+    """
+    if rng.random() < 0.34:
+        eng, substrates = variant_case(rng)
+        max_reactants = 2
+    else:
+        eng = engine(rng)
+        substrates = molecules(rng, rng.randint(1, 3))
+        max_reactants = rng.randint(1, 2)
+
+    def identity(template_name: str, reactants: Sequence, products: Sequence
+                 ) -> tuple:
+        return (template_name,
+                tuple(sorted(m.canonical_smiles for m in reactants)),
+                tuple(sorted(m.canonical_smiles for m in products)))
+
+    def check() -> str | None:
+        pool: list = []
+        seen: set[str] = set()
+        for smiles in substrates:
+            molecule = parse_molecule(smiles)
+            if molecule.canonical_smiles not in seen:
+                seen.add(molecule.canonical_smiles)
+                pool.append(molecule)
+
+        expected = set()
+        for n in range(1, max_reactants + 1):
+            for combination in product(pool, repeat=n):
+                reactants = [m.canonical_smiles for m in combination]
+                for prediction in eng.predict(reactants, top_k=50):
+                    if sorted(m.canonical_smiles
+                              for m in prediction.products) == sorted(reactants):
+                        continue
+                    expected.add(identity(prediction.template_name,
+                                          combination, prediction.products))
+
+        found = explore(eng, substrates, max_reactants=max_reactants,
+                        require_valid=False, guided=False)
+        actual = {identity(d.template_name, d.reactants, d.products)
+                  for d in found}
+        if len(actual) != len(found):
+            return (f"{len(found)} findings collapse into {len(actual)} "
+                    f"distinct applications: a finding was reported twice")
+        if actual != expected:
+            dropped = sorted(str(k) for k in expected - actual)
+            invented = sorted(str(k) for k in actual - expected)
+            return (f"explore dropped {dropped} and invented {invented} "
+                    f"over {substrates} at max_reactants={max_reactants}")
         return None
 
     return check
@@ -128,10 +203,13 @@ def budgets_bound_what_they_say(rng: random.Random) -> Check:
     The monotonicity half is the interesting one: it fails if a budget is
     spent somewhere other than where it is counted, which is exactly the
     mistake the TLA+ model's NodesBounded invariant exists for.
+
+    Monotonicity alone does not catch a node budget that is simply ignored:
+    both searches then explore everything and agree. So the starved case is
+    checked too -- one node is one pop of the initial frontier, which can
+    resolve nothing that was not a starting material already.
     """
-    eng = reversible_engine(rng)
-    start = molecules(rng, rng.randint(1, 3))
-    target = rng.choice(CORPUS)
+    eng, start, target, how = retro_case(rng)
     top_k = rng.randint(1, 4)
     generous, tight = 200, rng.randint(1, 20)
 
@@ -139,12 +217,25 @@ def budgets_bound_what_they_say(rng: random.Random) -> Check:
         wide = eng.synthesize(start, target, max_steps=3, top_k=top_k,
                               max_nodes=generous)
         if len(wide) > top_k:
-            return f"top_k={top_k} returned {len(wide)} routes"
+            return f"[{how}] top_k={top_k} returned {len(wide)} routes"
+        # A cap that binds: asking for one route must return one, however
+        # many there are. `top_k` above is usually larger than the number of
+        # routes, so on its own it caps nothing.
+        capped = eng.synthesize(start, target, max_steps=3, top_k=1,
+                                max_nodes=generous)
+        if len(capped) > 1:
+            return f"[{how}] top_k=1 returned {len(capped)} routes"
         narrow = eng.synthesize(start, target, max_steps=3, top_k=top_k,
                                 max_nodes=tight)
         if len(narrow) > len(wide):
-            return (f"max_nodes={tight} found {len(narrow)} routes where "
-                    f"max_nodes={generous} found {len(wide)}")
+            return (f"[{how}] max_nodes={tight} found {len(narrow)} routes "
+                    f"where max_nodes={generous} found {len(wide)}")
+        starved = eng.synthesize(start, target, max_steps=3, top_k=top_k,
+                                 max_nodes=1)
+        available = {parse_molecule(s).canonical_smiles for s in start}
+        if starved and parse_molecule(target).canonical_smiles not in available:
+            return (f"[{how}] max_nodes=1 found {len(starved)} routes to a "
+                    f"target that is not a starting material")
         predictions = eng.predict(molecules(rng, 2), top_k=top_k)
         if len(predictions) > top_k:
             return f"predict(top_k={top_k}) returned {len(predictions)}"
@@ -160,9 +251,7 @@ def search_is_deterministic(rng: random.Random) -> Check:
     dictionary built from set iteration; either can turn into a run-to-run
     difference that no test asserting "some route exists" would notice.
     """
-    eng = reversible_engine(rng)
-    start = molecules(rng, rng.randint(1, 3))
-    target = rng.choice(CORPUS)
+    eng, start, target, how = retro_case(rng)
 
     def check() -> str | None:
         def fingerprint():
@@ -177,7 +266,8 @@ def search_is_deterministic(rng: random.Random) -> Check:
 
         first, second = fingerprint(), fingerprint()
         if first != second:
-            return f"two identical searches differed: {first} vs {second}"
+            return (f"[{how}] two identical searches differed: "
+                    f"{first} vs {second}")
         return None
 
     return check
@@ -233,9 +323,17 @@ def validation_reports_agree_with_themselves(rng: random.Random) -> Check:
     failing check is how a broken template reaches a caller unannounced.
     `_verdict_contradiction` and `_atom_delta_contradiction` say what counts
     as a contradiction.
+
+    Half the cases carry a decoy and the substrate it fires on, because a
+    contradiction needs a failing report and the curated library produces
+    none: 60 seeds over the corpus returned 12 findings and not one that
+    failed a check. The other half is the control -- a sound library must
+    not produce a contradiction either.
     """
-    eng = engine(rng)
-    substrates = molecules(rng, rng.randint(1, 3))
+    if rng.random() < 0.5:
+        eng, substrates = decoy_case(rng)
+    else:
+        eng, substrates = engine(rng), molecules(rng, rng.randint(1, 3))
 
     def check() -> str | None:
         for discovery in explore(eng, substrates, max_reactants=2,
@@ -328,6 +426,8 @@ def triage_is_a_stable_order_over_findings(rng: random.Random) -> Check:
 MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "route_connectivity": route_connectivity,
     "explore_order_invariance": explore_order_invariance,
+    "explore_reports_every_distinct_application":
+        explore_reports_every_distinct_application,
     "canonicalization_is_idempotent": canonicalization_is_idempotent,
     "budgets_bound_what_they_say": budgets_bound_what_they_say,
     "search_is_deterministic": search_is_deterministic,

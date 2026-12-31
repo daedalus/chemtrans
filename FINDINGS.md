@@ -68,6 +68,27 @@ Asked to fix the score's inability to discriminate, recorded as open in the
 | `outcomes` is recorded by `explore` per reactant set, where the count is known, not computed from the finished list in `triage`. A caller who filters findings before triaging would otherwise get a score that depends on what was filtered. It counts what was kept, so `require_valid`, `novel_only` and `per_combination` all narrow it, and it defaults to 1 for any `Discovery` built outside `explore`. | recorded |
 | **Still open, and structural.** The union still yields three distinct scores. `fully_specified` and `curated_transformation` are met by every finding of any sweep of the shipped library -- it holds no wildcard template and no hypothesis template -- so they contribute a fixed two sevenths and can order nothing. They are worth keeping because they guard what the report claims, not because they sort, but they mean the score's usable range is `[2/7, 1]` and the fine ordering is still the confidence tiebreak. Widening it means criteria that vary, and there was one good one available, not four. | open |
 
+### 2026-12-31 — the fuzzer's own properties, against planted defects (`metafuzz`)
+
+Asked to fuzz the fuzzer. Ten defects were planted in the engine, one per
+thing the metamorphic properties claim to catch, and the properties run
+against each (`tools/fuzzkit/sabotage.py`, `tools/metafuzz.py`). Five went
+unnoticed on the first run. None of the five was a wrong property: the cases
+the generator produced never reached them, which the sweeps below measure.
+
+| Finding | Status |
+|---------|--------|
+| **Four of the ten properties over routes were close to vacuous.** Drawing an engine and a target independently out of the corpus gave `synthesize` a route in **21 of 200 seeds** and a route of more than one step in **none**. A route of one step chains trivially, so `route_connectivity`'s frontier bookkeeping -- the thing it exists to check -- was never reached: a sabotage that hands back a route's steps in discovery order passed 120 seeds. | fixed, this commit: `corpus.retro_case` builds targets from `KNOWN_REACTIONS` and by running the engine forwards; route in 37 of 60 seeds, of which 5 need more than one step |
+| **The shipped library gives at most one route per target.** Over 60 generated cases and three hand-built ones, `synthesize` never returned two. Two disconnections of the same bond reach the same frontier and the second is skipped as visited, so `top_k`'s cap never bound and no two routes were ever ordered against each other. The whole library holds **one** pair of reverse templates that chain (`hemiacetal_formation` then `fischer_esterification`), so a route of two steps is nearly as rare. | fixed, this commit: two toy reverse templates in `corpus.py` -- not library chemistry, and said so in their notes -- give a case that branches and a case that chains; 6 of 60 seeds now return two routes |
+| **A node budget that is ignored is invisible to monotonicity.** `budgets_bound_what_they_say` compared a tight budget against a generous one; an engine that ignores `max_nodes` entirely explores everything both times and the two agree. | fixed, this commit: `max_nodes=1` is one pop of the initial frontier, so a route to a target that is not a starting material means the budget is not being spent where it is counted |
+| **A corpus sweep produces no failing validation report.** 60 seeds of the fuzzer's own `explore` cases returned **12 findings in 11 seeds**, and not one failed a check -- so `validation_reports_agree_with_themselves`, which compares `valid` against the checks it is derived from, had nothing to compare and could not have noticed `valid` being forced true. | fixed, this commit: half its cases now carry a validation-stage decoy and the substrate it fires on; the other half stays as the control |
+| **Nothing covered the product half of the deduplication key.** Every property compared `explore` against itself, so a key that dropped its products lost them on both sides of the comparison and no property noticed over 120 seeds. | fixed, this commit: `explore_reports_every_distinct_application` enumerates the combinations independently, applies the engine with `predict`, and builds the identity from the finding's own fields |
+| Regiochemistry is the only input where that key's product half carries information, and **`friedel_crafts_alkylation` is the only template that produces it** from the corpus: 3 product sets on a substituted arene with `CCl`, over every template and every one- and two-substrate combination of the 29-molecule corpus. A random case never hit it, so the new property draws one deliberately in a third of its cases. | recorded |
+| Twelve properties still have no planted defect: eleven regression mutators, which each assert in the same check that the sound input still reacts, and `inert_substrates_yield_nothing`, which is itself the control for every "explore found something" case. `tests/test_metafuzz.py` lists them, so adding a property without its defect fails. | recorded |
+
+The baselines above are untouched: `explore` itself did not change, and the
+suite replays every `KNOWN_REACTIONS` entry as before.
+
 ### 2026-12-31 — what `acetal_formation` was actually dominating (`variant-grouping`)
 
 Asked to fix the domination recorded in the cross-shelf entry below. What
