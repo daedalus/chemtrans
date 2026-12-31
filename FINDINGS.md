@@ -33,7 +33,7 @@ Compare a run against these, and update them when they move.
 | `KNOWN_REACTIONS` | 160 | 2026-12-31, `amadori-stereo` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 105 — 49 reverse, 56 disconnection | 2026-12-31, `steam` |
-| Collision pairs found so far | 4, over 10 shelves; 2 fixed (`fumarase`, `acetal_formation`) | 2026-12-31, `acetal-co2` |
+| Collision pairs found so far | 4, over 10 shelves; 2 fixed (`fumarase`, `acetal_formation`), 2 open | 2026-12-31, `all-shelves` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 18 findings, 8 templates | 2026-12-28, `imine-fix` |
 | All templates, same shelf | 24 findings, 14 templates | 2026-12-28, `imine-fix` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
@@ -52,6 +52,34 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-31 — all ten shelves, after the two scope fixes (`all-shelves`)
+
+Every shelf, all families, `max_reactants=2`, plus the seven
+family-scoped runs the baseline table carries. Run to see what the acetal
+and Amadori fixes moved. **Nothing new.** Every one of the eighteen rows
+reproduces its recorded baseline exactly, and every finding on every shelf
+validates.
+
+| Shelf | All families | Scoped | Collisions |
+|-------|--------------|--------|------------|
+| `organic` | 24 findings, 14 templates | 18 / 8 (`organic`) | 0 |
+| `ammonia` | 19, 16 | 12 / 9 (`organic`) | 0 |
+| `co2` | 21, 11 | — | 0 (was 6) |
+| `sugar` | 91, 15 | 14 / 4 (`sugars`) | 1 |
+| `gold` | 1, 1 | — | 0 |
+| `acid_base` | 18, 13 | 15 / 10 | 0 |
+| `strong_acid_base` | 13, 11 | 10 / 8 | 0 |
+| `unsaturated` | 12, 9 | — | 0 |
+| `steam` | 16, 14 | 8 / 8 (`steam`) | 0 |
+| `redox` | 9, 9 | — | 1 |
+
+| Finding | Status |
+|---------|--------|
+| The `co2` shelf is clean: 21 findings over 11 templates, no collisions, down from 27 over 12 with 6. `acetal_formation` is off the shelf entirely, which is correct -- it has no aldehyde or ketone to work on there. | fixed earlier today |
+| Two collisions remain, both already recorded, and neither is the shape fixed today. `imine_formation`/`maillard_schiff_base` on the sugar shelf are **tied at confidence 0.5**, not a general template outranking a specific one: both write the same Schiff base from D-glucose and methylamine, and the Maillard one exists to be the named entry point for that step. `copper_cementation`/`iron_displaces_copper` (0.7 against 0.8) are two names for one reaction, which is duplication in the library rather than an over-match. | recorded |
+| The Amadori fix does not show as a new finding anywhere. It cannot: `amadori_rearrangement` takes a glycosylamine, and no shelf carries one. The sugar shelf's 91 findings are unchanged. What the fix bought is that the second step now runs when it is reached, which the `KNOWN_REACTIONS` replay asserts and a shelf sweep cannot. | recorded |
+| Backward coverage is **105 of 385** (49 reverse, 56 disconnection), so 280 templates cannot be reached backwards. The standing-gaps entry said 273, taken before the `steam` family landed and never re-taken; corrected in this run. | fixed, this commit |
 
 ### 2026-12-31 — the acetal/carbonate collision, fixed (`acetal-co2`)
 
@@ -933,13 +961,15 @@ there to show.
   such a check the moment it was written.
 - **Nothing sweeps for collisions.** Two templates returning identical
   products from identical reactants is the signal that found two of the three
-  bugs, and it is read by hand each time. A sweep over all 252 templates would
+  bugs, and it is read by hand each time. A sweep over all 385 templates would
   find the siblings of these without anyone reading a SMARTS. Two of the four
   shelves tried have a collision on them, and one of those two was not a
   defect, so such a sweep reports candidates for a curator rather than
   failures.
-- **273 templates are still unreachable backwards**, down from 317 on
-  2026-12-31. Every single-product template that could take a disconnection
+- **280 templates are still unreachable backwards**, down from 317 on
+  2026-12-31. (It was recorded here as 273, which was 377 minus 104: the
+  count was taken before the `steam` family's eight templates landed and
+  was not re-taken. 385 minus 105 is 280.) Every single-product template that could take a disconnection
   now has one bar four (below), so what is left needs a reverse of arity 2
   or more: the forward reaction's other products must be in the frontier,
   which is a more demanding rule to write than a disconnection that
