@@ -279,6 +279,14 @@ def triage_is_a_stable_order_over_findings(rng: random.Random) -> Check:
     order the findings arrived in -- ties are broken by confidence and then
     the deduplication key for exactly that reason -- and every ranked
     finding plus every one set aside as invalid must account for the total.
+
+    An unlimited report must also account for every ranked finding, which
+    is not the same as listing one entry each: the listing groups a
+    reactant set's regiochemical variants and carries `variants` to say how
+    many it stands for. This asked for one entry per finding until the
+    grouping landed, and passed only because no seed in that campaign
+    produced a reactant set with more than one outcome. Both forms are
+    checked here now, so neither can drop a finding quietly.
     """
     eng = engine(rng)
     substrates = molecules(rng, rng.randint(2, 4))
@@ -300,9 +308,18 @@ def triage_is_a_stable_order_over_findings(rng: random.Random) -> Check:
                     f"{report['ranked']} ranked + "
                     f"{report['set_aside_invalid']} set aside != "
                     f"{report['total']} total")
-        if len(report["findings"]) != report["ranked"]:
-            return (f"an unlimited report listed {len(report['findings'])} "
+        listed = sum(f.get("variants", 1) for f in report["findings"])
+        if listed != report["ranked"]:
+            return (f"an unlimited grouped report accounted for {listed} "
                     f"of {report['ranked']} ranked findings")
+        if len(report["findings"]) > report["ranked"]:
+            return (f"grouping invented entries: {len(report['findings'])} "
+                    f"for {report['ranked']} ranked findings")
+        flat = triage_report(found, limit=None, group_variants=False)
+        if len(flat["findings"]) != flat["ranked"]:
+            return (f"an unlimited ungrouped report listed "
+                    f"{len(flat['findings'])} of {flat['ranked']} ranked "
+                    f"findings")
         return None
 
     return check
