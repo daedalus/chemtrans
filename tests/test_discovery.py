@@ -509,14 +509,15 @@ def test_the_order_is_stable_across_runs():
 def test_an_unstable_product_costs_one_criterion():
     """`paraffin_dehydrogenation` is written for alkanes and matches ethanol,
     giving vinyl alcohol. It balances and cites literature, so before the
-    sense check it scored 1.0. It is an enol, so it now scores 5/6."""
+    sense check it scored 1.0. It is an enol, so it now scores 6/7 -- one
+    criterion short of all seven."""
     found = explore(ChemTransEngine([PARAFFIN_DEHYDROGENATION]), [ETHANOL],
                     max_reactants=1)
     (item,) = triage(found)
     assert {m.canonical_smiles for m in item.discovery.products} == {
         "C=CO", "[H][H]"}
     assert item.unmet == ["stable_products"]
-    assert item.score == pytest.approx(5 / 6)
+    assert item.score == pytest.approx(6 / 7)
     assert item.concerns == {"C=CO": ["enol"]}
 
 
@@ -607,6 +608,60 @@ def test_the_wrong_reaction_scores_as_high_as_the_right_one():
 # ==========================================================================
 # Reporting
 # ==========================================================================
+
+def test_undistinguished_regiochemistry_is_a_criterion_and_a_control():
+    """The criterion that gives the score something to say.
+
+    Four of the other six are met by 98% or more of any real sweep, and two
+    of those by every finding, so on the cross-shelf union 74% of findings
+    scored 1.0 and the score ordered almost nothing. This one splits them:
+    a reactant set the template had one way to act on, against one it had
+    25 ways to act on because a sugar has five hydroxyls and the library
+    has no regioselectivity.
+
+    Both halves are here. A template with one way to act must still meet
+    it, or the criterion would just be a tax on three-reactant templates.
+    """
+    engine = ChemTransEngine([shipped_library.template("acetal_formation")])
+    many = explore(engine, ["CC=O", GLUCOSE, GLUCOPYRANOSE], max_reactants=2)
+    assert len({t.discovery.outcomes for t in triage(many)}) > 1
+    ambiguous = [t for t in triage(many) if t.discovery.outcomes > 1]
+    assert ambiguous
+    for item in ambiguous:
+        assert "unambiguous_outcome" in item.unmet
+
+    # The control: one carbonyl, one alcohol, one way to act.
+    one = explore(engine, ["CC=O", "CO"], max_reactants=2)
+    assert one
+    for item in triage(one):
+        assert item.discovery.outcomes == 1
+        assert "unambiguous_outcome" in item.met
+
+
+def test_the_criterion_moves_an_ambiguous_finding_below_a_clean_one():
+    """What the criterion is for. Two findings that meet every other
+    criterion are no longer tied: the one whose reactant set gave a single
+    product is read first."""
+    engine = ChemTransEngine([shipped_library.template("acetal_formation")])
+    found = explore(engine, ["CC=O", "CO", GLUCOPYRANOSE], max_reactants=2)
+    ranked = triage(found)
+    clean = [t for t in ranked if t.discovery.outcomes == 1]
+    ambiguous = [t for t in ranked if t.discovery.outcomes > 1]
+    assert clean and ambiguous
+    assert min(t.score for t in clean) > max(t.score for t in ambiguous)
+    assert ranked.index(clean[0]) < ranked.index(ambiguous[0])
+
+
+def test_a_hand_built_discovery_counts_as_unambiguous():
+    """`outcomes` defaults to 1, so a `Discovery` made outside `explore` --
+    every one in these tests, and anything a caller builds -- is not
+    penalised for a count nobody recorded."""
+    found = explore(ChemTransEngine([ESTERIFICATION]),
+                    [ACETIC_ACID, ETHANOL], max_reactants=2)
+    assert all(d.outcomes == 1 for d in found)
+    assert all("unambiguous_outcome" in t.met for t in triage(found))
+    assert found[0].to_dict()["outcomes"] == 1
+
 
 def test_the_report_carries_its_counts_criteria_and_limitations():
     found = explore(library(), [ACETIC_ACID, ETHANOL], max_reactants=2)
