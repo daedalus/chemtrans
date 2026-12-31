@@ -127,9 +127,8 @@ def test_regression_the_acetal_does_not_fire_on_carboxylic_acids():
     template was unreachable until the per-template enumeration landed.
 
     The control is in the same test: aldehydes and ketones still acetalize.
-    An acid in the *alcohol* position is still allowed -- an acylal is a
-    real species, and the same breadth lets the esterification write an
-    anhydride from two acids.
+    The alcohol position is dealt with by
+    `test_regression_the_acetal_does_not_fire_on_an_acid_in_an_alcohol_slot`.
     """
     assert products_of("acetal_formation", ["CC(=O)O", "CCO", "CCO"]) == []
     assert products_of("acetal_formation", ["CC(=O)OC", "CO", "CO"]) == []
@@ -138,6 +137,51 @@ def test_regression_the_acetal_does_not_fire_on_carboxylic_acids():
     assert products_of("acetal_formation", ["CC=O", "CO", "CO"]) == \
         [["COC(C)OC", "O"]]
     assert products_of("acetal_formation", ["CC(C)=O", "CO", "CO"])
+
+
+def test_regression_the_acetal_does_not_fire_on_an_acid_in_an_alcohol_slot():
+    """The other half of the acetal's scope, and for a while a deliberate
+    one: `[OH1:3][C:4]` is any O-H on a carbon, so a carboxylic acid went
+    into an alcohol slot and the product was an acylal. The notes said
+    outright that an acylal "in practice comes from the anhydride, not the
+    acid", and the breadth was kept anyway on the argument that the
+    esterification writes an anhydride from two acids by the same licence.
+
+    Acetic anhydride from two acetic acids is a real dehydration. An acylal
+    from an acid and an aldehyde is not how acylals are made, and the same
+    pattern also took bicarbonate, whose product is nothing anyone would
+    write down. `[OX2H1:3][CX4:4]` asks for an sp3 carbon.
+
+    The controls come first: every alcohol that really does acetalize must
+    still do so, the secondary and the diol included, or this would be a
+    narrowing that cost the reaction its substrates.
+    """
+    assert products_of("acetal_formation", ["CC=O", "CO", "CO"]) == \
+        [["COC(C)OC", "O"]]
+    assert products_of("acetal_formation", ["CC=O", "CCO", "CCO"]) == \
+        [["CCOC(C)OCC", "O"]]
+    assert products_of("acetal_formation", ["CC=O", "CC(C)O", "CC(C)O"])
+    assert products_of("acetal_formation", ["CC=O", "OCCO", "OCCO"])
+    assert products_of("acetal_formation", ["CC(C)=O", "CO", "CO"])
+
+    for not_an_alcohol in ("CC(=O)O",        # the acylal, from the acid
+                           "CC(=O)[O-]",     # the carboxylate
+                           "OC(=O)O",        # carbonic acid
+                           "O=C([O-])O"):    # bicarbonate
+        assert not products_of("acetal_formation",
+                               ["CC=O", not_an_alcohol, not_an_alcohol])
+        assert not products_of("acetal_formation",
+                               ["CC=O", not_an_alcohol, "CO"])
+
+
+def test_the_esterification_still_writes_an_anhydride_from_two_acids():
+    """Deliberately untouched. The acetal's breadth was defended by
+    analogy to this, and the analogy does not hold: a dehydration between
+    two carboxylic acids is a real preparation of an anhydride, while an
+    acylal does not come from the acid. Narrowing the acetal is not a
+    reason to narrow this."""
+    assert products_of("fischer_esterification", ["CC(=O)O", "CC(=O)O"]) == \
+        [["CC(=O)OC(C)=O", "O"]]
 
 
 def test_aromatic_substitution_offers_every_free_position():

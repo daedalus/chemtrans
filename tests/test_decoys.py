@@ -82,6 +82,9 @@ TRIGGERS = {
     # The scope decoys: the input each wrongly accepts.
     "friedel_crafts_alkylation_any_chloride": [BENZENE, ACETYL_CHLORIDE],
     "acetal_formation_any_carbonyl": [ACETIC_ACID, ETHANOL, ETHANOL],
+    # The carbonyl is a real aldehyde here: it is the alcohol slots that
+    # take the acid, and the product is ethylidene diacetate.
+    "acetal_formation_any_hydroxyl": [ACETALDEHYDE, ACETIC_ACID, ACETIC_ACID],
     "carbamic_acid_any_nh": [CO2, N_METHYLACETAMIDE],
     "amide_formation_any_carboxyl": ["O=C([O-])O", "CN"],
     "no2_reduction_any_nitrogen_and_oxygen": ["O=[N+]([O-])[O-]", "[O]"],
@@ -105,6 +108,8 @@ SHIPPED_INSTEAD = {
     "friedel_crafts_alkylation_any_chloride":
         ("friedel_crafts_alkylation", [BENZENE, "CCl"]),
     "acetal_formation_any_carbonyl":
+        ("acetal_formation", [ACETALDEHYDE, "CO", "CO"]),
+    "acetal_formation_any_hydroxyl":
         ("acetal_formation", [ACETALDEHYDE, "CO", "CO"]),
     "carbamic_acid_any_nh":
         ("carbamic_acid_formation", [CO2, DIMETHYLAMINE]),
@@ -273,7 +278,8 @@ def test_the_readme_counts_the_decoys_it_claims():
              22: "twenty-two", 23: "twenty-three", 24: "twenty-four",
              25: "twenty-five", 26: "twenty-six", 27: "twenty-seven",
              28: "twenty-eight", 29: "twenty-nine",
-             30: "thirty", 31: "thirty-one"}
+             30: "thirty", 31: "thirty-one", 32: "thirty-two",
+             33: "thirty-three"}
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text()
 
     total = len(DECOYS)
@@ -282,6 +288,14 @@ def test_the_readme_counts_the_decoys_it_claims():
         f"README does not say there are {total} decoys"
     assert f"other {words[validation]} produce a well-formed product set" in readme, \
         f"README does not say {validation} decoys are caught at validation"
+    # These two were prose and drifted: the paragraph said five were caught by
+    # nothing while the registry held eight, which is exactly what the first
+    # two assertions exist to stop. Checked now for the same reason.
+    uncaught = len(SCOPE_DECOYS) + len(CONNECTIVITY_DECOYS)
+    assert f"last {words[uncaught]} are caught by nothing" in readme, \
+        f"README does not say {uncaught} decoys are caught by nothing"
+    assert f"For the {words[len(SCOPE_DECOYS)]} `scope` decoys" in readme, \
+        f"README does not say there are {len(SCOPE_DECOYS)} scope decoys"
 
 
 def test_every_stage_is_represented():

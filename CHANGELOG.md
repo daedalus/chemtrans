@@ -4,6 +4,45 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### The acylal: both acetal alcohol slots must be alcohols
+
+- **`acetal_formation` took an acid in an alcohol position.** `[OH1][C]` is
+  any O-H on a carbon, so a carboxylic acid, a carboxylate, carbonic acid
+  and bicarbonate all stood in for an alcohol. Both slots are now
+  `[OX2H1][CX4]`.
+- The products were real molecules reached by a route that does not exist.
+  Ethylidene diacetate is a genuine compound, CAS 542-10-9, made from
+  acetaldehyde and acetic **anhydride**; the template made it from the acid.
+  Nothing was unbalanced or unsanitizable, which is why no validator
+  objected.
+- **The argument that kept it does not hold.** The breadth was defended by
+  analogy to the esterification writing an anhydride from two acids. That
+  dehydration is a real preparation; an acylal from the acid is not.
+  `fischer_esterification` is deliberately unchanged, with a test that says
+  why.
+- Two `KNOWN_REACTIONS` entries pinned the acylal and are removed. Both
+  described themselves as "a graph edit, not a route anyone has run", so
+  the suite was replaying as a known reaction something recorded as not
+  being one.
+- The rejected version is kept as the `acetal_formation_any_hydroxyl` scope
+  decoy, the registry's eighth, caught by nothing and refused by the shipped
+  template.
+- **What it cost: no template and no real substrate.** 95 templates fire on
+  the union of all ten shelves, the same 95 as before. Methanol, ethanol,
+  isopropanol and ethylene glycol all still acetalize, which the test
+  asserts first. Union findings 523 -> 465, `acetal_formation` 240 -> 182,
+  the grouped listing 218 -> 192 entries. Shelf baselines moved only where
+  acetic acid is on the shelf (organic, ammonia), and their template counts
+  did not move at all.
+- The sugar shelf is unchanged. A polyol's hydroxyls are sp3 alcohols and
+  all of them really do react; no local SMARTS separates a sugar from
+  ethylene glycol. That is the regiochemistry problem, handled by the
+  listing's grouping and `unambiguous_outcome`.
+- Three counts in README's decoy section had drifted -- it claimed five
+  decoys are caught by nothing where the registry held eight -- which is
+  what that section's own test exists to prevent. The drifted counts are
+  now checked against the registry too.
+
 ### A seventh triage criterion, so the score can order something
 
 - **Fixed: `triage_is_a_stable_order_over_findings` asserted that an

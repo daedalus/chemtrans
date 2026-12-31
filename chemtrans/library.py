@@ -309,11 +309,16 @@ IMINE_FORMATION = ReactionTemplate(
 ACETAL_FORMATION = ReactionTemplate(
     name="acetal_formation",
     # The carbonyl is a ketone or aldehyde, for the reason the aldol's is:
-    # `[C]=[O]` matched acetic acid's carboxyl and acetalized it. An acid in
-    # an alcohol position is still allowed -- that product is an acylal, and
-    # the esterification above is open the same way.
+    # `[C]=[O]` matched acetic acid's carboxyl and acetalized it.
+    #
+    # Both alcohol slots ask for an sp3 carbon. `[OH1][C]` is any O-H on a
+    # carbon, so an acid went in and the product was an acylal, which comes
+    # from the anhydride and not from the acid; bicarbonate went in too. The
+    # esterification writing an anhydride from two acids was the stated
+    # precedent for keeping that, and it does not carry: a dehydration
+    # between two acids is how anhydrides are made.
     reaction_smarts=f"{_KETONE_OR_ALDEHYDE_C}:1]=[O:2]"
-                    ".[OH1:3][C:4].[OH1:5][C:6]"
+                    ".[OX2H1:3][CX4:4].[OX2H1:5][CX4:6]"
                     ">>[C:1]([O:3][C:4])[O:5][C:6].[OH2:2]",
     reaction_class="protection",
     reversible=True,
@@ -330,8 +335,12 @@ ACETAL_FORMATION = ReactionTemplate(
     evidence="literature",
     confidence=0.5,
     notes="Both alcohol equivalents must be supplied; the hemiacetal is "
-          "skipped. An acid in an alcohol position gives an acylal, which in "
-          "practice comes from the anhydride, not the acid.",
+          "skipped. Both must be alcohols on an sp3 carbon: an acid in an "
+          "alcohol position would give an acylal, which comes from the "
+          "anhydride and not from the acid. Not represented: the acid "
+          "catalyst, the equilibrium, selectivity between a polyol's "
+          "hydroxyls -- every one of them reacts here and none is "
+          "preferred.",
 )
 
 ALKENE_HYDROGENATION = ReactionTemplate(
@@ -925,17 +934,6 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("CCOC(C)OCC", "O"),
                   "acetaldehyde + two ethanols -> 1,1-diethoxyethane + "
                   "water. The ethanol twin of the methanol entry above."),
-    KnownReaction("acetal_formation", ("CC=O", "CC(=O)O", "CCO"),
-                  ("CCOC(C)OC(C)=O", "O"),
-                  "acetaldehyde + acetic acid + ethanol -> 1-ethoxyethyl "
-                  "acetate + water. The template reads the acid's OH as an "
-                  "alcohol, so this is a graph edit, not a route anyone "
-                  "has run. Reactants go carbonyl first."),
-    KnownReaction("acetal_formation", ("CC=O", "CC(=O)O", "CC(=O)O"),
-                  ("CC(=O)OC(C)OC(C)=O", "O"),
-                  "acetaldehyde + two acetic acids -> ethylidene diacetate "
-                  "+ water. Same reading of the acid's OH as the entry "
-                  "above; no conditions or selectivity are modelled."),
 
     # --- the elements family, including the basic elements added later.
     # --- Each product was confirmed against RDKit.
@@ -8076,6 +8074,34 @@ DECOYS: tuple[Decoy, ...] = (
                        "charge-conserving, every species sanitizing. "
                        "ACETAL_FORMATION ships instead, with the carbonyl "
                        "written as a ketone or aldehyde.",
+    ),
+    Decoy(
+        ReactionTemplate(
+            name="acetal_formation_any_hydroxyl",
+            reaction_smarts=f"{_KETONE_OR_ALDEHYDE_C}:1]=[O:2]"
+                            ".[OH1:3][C:4].[OH1:5][C:6]"
+                            ">>[C:1]([O:3][C:4])[O:5][C:6].[OH2:2]",
+            reaction_class="protection",
+            evidence="literature",
+            confidence=0.5,
+            notes="Not usable: the carbonyl is right, but `[OH1][C]` is any "
+                  "O-H on a carbon, so an acid or bicarbonate stands in for "
+                  "an alcohol.",
+        ),
+        caught_by="",
+        stage="scope",
+        counterexample="Acetaldehyde with two acetic acids gives "
+                       "CC(=O)OC(C)OC(C)=O, ethylidene diacetate -- a real "
+                       "compound, made from the anhydride and not from the "
+                       "acid, so the molecule is right and the route is "
+                       "not. With bicarbonate it writes a product nobody "
+                       "would. This shipped on purpose for a while, on the "
+                       "argument that the esterification writes an "
+                       "anhydride from two acids by the same licence; that "
+                       "dehydration is real, so the analogy does not carry. "
+                       "Balanced and sanitizing either way, which is why no "
+                       "validator objects. ACETAL_FORMATION ships instead, "
+                       "with both alcohols on an sp3 carbon.",
     ),
     Decoy(
         ReactionTemplate(

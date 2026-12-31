@@ -54,6 +54,21 @@ Compare a run against these, and update them when they move.
 
 ## Runs
 
+### 2026-12-31 — the acylal in the alcohol position, fixed (`acylal-scope`)
+
+Swept: every shelf against all families, and the 40-substrate union, after
+narrowing both of `acetal_formation`'s alcohol slots to `[OX2H1][CX4]`.
+
+| Finding | Status |
+|---------|--------|
+| **The acid in an alcohol slot is gone.** `[OH1:3][C:4]` is any O-H on a carbon, so a carboxylic acid, a carboxylate, carbonic acid and bicarbonate all stood in for an alcohol. Union findings 523 -> 465, `acetal_formation` 240 -> 182, grouped listing 218 -> 192 entries with the acetal at 30 of them (15%, from 56 and 25%). **Zero** acetal findings now carry an acid or carboxylate reactant. | fixed, this commit |
+| **It cost no template its place and no real substrate.** 95 templates fire on the union, the same 95 as before. Methanol, ethanol, isopropanol and ethylene glycol all still acetalize, asserted as the control. Shelf baselines moved only where acetic acid is on the shelf: organic 18/8/0 -> 15/8/0 and 24/14/0 -> 21/14/0, ammonia 12/9/0 -> 10/9/0 and 19/16/0 -> 17/16/0. Template counts in all four are unchanged. The other six shelves are identical. | fixed, this commit |
+| Two `KNOWN_REACTIONS` entries pinned the acylal and were removed. Both said in their own description that the template "reads the acid's OH as an alcohol, so this is a graph edit, not a route anyone has run" -- the suite was replaying, as a known reaction, something recorded as not being one. | fixed, this commit |
+| The molecules were real; the route was not. Ethylidene diacetate is a genuine compound, CAS 542-10-9, made from acetaldehyde and acetic **anhydride**. The template made it from the acid. That is why no validator objected: balanced, charge-conserving, every species sanitizing. The now-rejected version is recorded as the `acetal_formation_any_hydroxyl` scope decoy, with the registry's eighth. | fixed, this commit |
+| **The argument that kept it does not hold.** The breadth was defended by analogy to the esterification writing an anhydride from two acids. A dehydration between two acids is a real preparation of an anhydride; an acylal from an acid is not. `fischer_esterification` is deliberately untouched, with a test saying why. | deliberate |
+| The sugar shelf is unchanged at 91/15/1. A polyol's hydroxyls are sp3 alcohols and every one of them really does react, so narrowing the slot cannot touch them -- that is the regiochemistry problem, which the listing's grouping and `unambiguous_outcome` handle instead of the SMARTS. | recorded |
+| Three README counts in the decoy section had drifted: it said five decoys are caught by nothing where the registry held eight, and "the four `scope` decoys" where it held seven. The section's own test exists to stop exactly that and checked only two of its numbers. Both drifted counts are now checked. | fixed, this commit |
+
 ### 2026-12-31 — the triage score, measured and given something to say (`triage-criterion`)
 
 Asked to fix the score's inability to discriminate, recorded as open in the
