@@ -6,6 +6,18 @@ Notable changes, newest first. Dates are UTC.
 
 ### A seventh triage criterion, so the score can order something
 
+- **Fixed: `triage_is_a_stable_order_over_findings` asserted that an
+  unlimited report lists one entry per ranked finding.** The variant
+  grouping made that false, and the property was not updated with it: the
+  campaign that shipped the grouping passed only because no seed in it
+  produced a reactant set with more than one outcome. CI found it on the
+  next run, at seed 933776445, with "an unlimited report listed 2 of 4
+  ranked findings". The property now asserts that the grouped listing
+  *accounts for* every ranked finding through `variants`, that grouping
+  never invents entries, and that the ungrouped listing still carries one
+  entry each. Sabotaging the listing makes it fail on 15 of 60 seeds, so it
+  is still an oracle.
+
 - **`unambiguous_outcome`**: met when the template had one way to act on
   these reactants, unmet when it had several differing only in which
   position reacted. On the union of all ten shelves the other six criteria
