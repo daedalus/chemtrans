@@ -222,7 +222,7 @@ must be caught by the order-invariance property.
 
 The validators are exercised throughout the suite by reactions that pass them,
 which shows they do not reject good chemistry. `library.DECOYS` is the other
-half: thirty-one templates curated to be **wrong**, each recorded with the
+half: thirty-two templates curated to be **wrong**, each recorded with the
 check that rejects it where one does, the input that exposes it, and the stage
 it fails at -- three
 half-reactions whose electrons cannot be written, two reductions with no
@@ -239,11 +239,13 @@ ring opened as if it were two molecules, a furan closed on carbons that keep a
 hydrogen too many, an ammonium deprotonation that drops the charge and keeps
 the hydrogens on a neutral nitrogen, a hydroxylase whose inserted oxygen has no
 source, and two edits, an aldose-to-ketose isomerization and a lignin cleavage, that build a
-five-valent carbon -- and seven whose substrate scope is wrong: a
+five-valent carbon -- and eight whose substrate scope is wrong: a
 Friedel-Crafts alkylation whose electrophile is any aliphatic carbon on a
 chlorine, so an acyl chloride acylates under the alkylation's name, an
 acetal formation whose `[C]=[O]` is any carbonyl, so a carboxylic acid is
-acetalized, and a carbamic acid formation whose nucleophile is any N-H
+acetalized, a second acetal formation whose alcohol is any `[OH1][C]`, so an
+acid stands in for an alcohol and the product is an acylal, and a carbamic
+acid formation whose nucleophile is any N-H
 nitrogen, so an amide takes CO2, and an amide formation whose acid is any
 `C(=O)OH`, so bicarbonate gives a methylcarbamate, and an NO2 reduction whose
 nitrogen is any `N+` with two oxygens, so nitrate gives nitrite and O2, an ozone
@@ -264,22 +266,32 @@ by a validator; those four are refused by RDKit before validation runs, so
 `predict` returns nothing at all and only `diagnose` separates them from a template that matched
 nothing. Their `stage` says so, and the test asks about them through `diagnose`.
 
-**The last five are caught by nothing, and their `caught_by` is empty to say
+**The last nine are caught by nothing, and their `caught_by` is empty to say
 so.** Their products sanitize, their charge balances and every atom is
 accounted for.
 
-For the four `scope` decoys what is wrong is which substrates the SMARTS
-accepts, and no validator has an opinion about that. The first two were found
-by reading what `explore` returned over a shelf -- the acetal one only once
+For the eight `scope` decoys what is wrong is which substrates the SMARTS
+accepts, and no validator has an opinion about that. They were found by
+reading what `explore` returned over a shelf -- the first acetal one only once
 the per-template enumeration could reach a three-reactant template at all --
-the third by writing the carbamic acid template and trying it on an amide,
-and the fourth by a run over acetic acid, methylamine, ammonia and
-bicarbonate, which ranked a carbamate beside the real findings.
+by writing the carbamic acid template and trying it on an amide, by a run over
+acetic acid, methylamine, ammonia and bicarbonate, which ranked a carbamate
+beside the real findings, and, for the acylal, by a run over the union of
+every shelf, where one template produced 45% of the listing.
+The acylal one had shipped deliberately: its product is a real compound, and
+the argument for keeping it was that the esterification writes an anhydride
+from two acids by the same licence. That dehydration is a real preparation
+and an acylal from the acid is not, so the analogy did not carry.
+
+Every count in this section is checked against the registry. Three of them
+were prose for a while and drifted: the paragraph said five decoys were caught
+by nothing when the registry held eight, which is the failure its own test
+exists to prevent.
 Recording them asserts the gap rather than closing it: the test checks that
 the shipped template of the same transformation refuses the input each of
 these accepts, and still fires on the sound one.
 
-The fourth, at `product_connectivity`, accepts the right substrate and writes
+The last, at `product_connectivity`, accepts the right substrate and writes
 the wrong graph. Conservation is blind to this by construction: moving a bond
 creates no atom, destroys none and shifts no charge, so the fragmenting aldose
 reduction returns two radicals with an empty atom delta and four passing
@@ -1237,11 +1249,13 @@ The listing makes the same bargain with regiochemistry. No template in this
 library has regioselectivity, so a reactant set with several reactive
 positions returns one finding per position: on the union of all ten
 shelves, one `acetal_formation` set returned 25 products that differ only
-in which of a sugar's hydroxyls reacted, and that template held 240 of the
-523 findings, all of them tied at the top score. Those are distinct
-molecules and `explore` returns every one. The listing shows one entry per
-template and reactant set, with `variants` saying how many it stands for,
-which cut it to 56 entries -- the number of reactant sets it really found.
+in which of a sugar's hydroxyls reacted, and that template held 182 of the
+465 findings. Those are distinct molecules and `explore` returns every one.
+The listing shows one entry per template and reactant set, with `variants`
+saying how many it stands for, which cuts it to 30 entries -- the number of
+reactant sets it really found. A polyol is why this cannot be fixed in the
+SMARTS: every one of a sugar's hydroxyls really does react, and nothing in
+a local pattern distinguishes it from ethylene glycol.
 `group_variants=False` restores one entry per finding. Every count in the
 report, `total` and `ranked` and `met_counts`, is still taken over every
 finding. From the CLI:
