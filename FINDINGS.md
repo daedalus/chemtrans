@@ -33,12 +33,12 @@ Compare a run against these, and update them when they move.
 | `KNOWN_REACTIONS` | 160 | 2026-12-31, `amadori-stereo` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 105 — 49 reverse, 56 disconnection | 2026-12-31, `steam` |
-| Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
+| Collision pairs found so far | 4, over 10 shelves; 2 fixed (`fumarase`, `acetal_formation`) | 2026-12-31, `acetal-co2` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 18 findings, 8 templates | 2026-12-28, `imine-fix` |
 | All templates, same shelf | 24 findings, 14 templates | 2026-12-28, `imine-fix` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
-| All templates over `O=C=O CCO CO CN O OCCO` | 27 findings, 12 templates | 2026-12-31, `steam` |
-| Template collisions on that CO2 shelf | 6, one pair | 2026-12-26, `f80365f` |
+| All templates over `O=C=O CCO CO CN O OCCO` | 21 findings, 11 templates | 2026-12-31, `acetal-co2` |
+| Template collisions on that CO2 shelf | 0; was 6, one pair, fixed | 2026-12-31, `acetal-co2` |
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
 | All templates over the sugar shelf | 91 findings, 15 templates, 1 collision | 2026-12-26, `gap-three` |
@@ -52,6 +52,20 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-31 — the acetal/carbonate collision, fixed (`acetal-co2`)
+
+All templates over the `co2` shelf `O=C=O CCO CO CN O OCCO`, before and
+after. **21 findings over 11 templates, 0 collisions**, from 27 over 12 with
+6. The six were the one open pair, and all six were the same defect.
+
+| Finding | Status |
+|---------|--------|
+| `acetal_formation` acetalized CO2 into the dialkyl carbonate: the right molecule, under the wrong name, at confidence 0.5 against the 0.4 of `dialkyl_carbonate_formation`, which owns that transformation. The cause is one character. `_KETONE_OR_ALDEHYDE_C` opened with a bare `[C;` and then excluded `[CX3](=O)[OX2]` and `[CX3](=O)[NX3]`: both exclusions name CX3 carbons, so a carbon that is not CX3 was never reached by either. CO2's carbon is CX2. Anchoring the constant to `[CX3;` is what the sibling constant `_CARBONYL` already did. | fixed, this commit |
+| The constant's other three users -- `aldehyde_oxidation`, `cannizzaro`, `aldol_addition` -- never showed on this shelf, and a by-hand sweep said they were clean. They were not. Each also appends `;H1`, which CO2's carbon fails for an unrelated reason, and that is all that was stopping them. The extended fuzz mutator put CO2 in the *electrophile* slot, where no `;H1` applies, and `aldol_addition` wrote `CC=O + O=C=O -> O=CCC(=O)O`: a carboxylation reported as an aldol addition. The by-hand sweep had only tried CO2 in the first slot. | fixed, this commit |
+| Fourth instance of the over-match pattern (`aldol_addition` on acetic acid, `imine_formation` on acid derivatives, `fumarase` on any alkene, now this). Each time the shipped exclusions named the carbons they meant to exclude and left the ones nobody thought of. | recorded |
+| `carbonyl_templates_skip_acid_derivatives` now draws CO2, carbonic acid and bicarbonate alongside the acid, ester and amide. With the constant reverted it reports a failure on 7 of 120 seeds, naming both `acetal_formation` and `aldol_addition`; with it, 0 of 300. | fixed, this commit |
+| The `acetal_formation_any_carbonyl` decoy was not touched: its trigger is acetic acid, and `TRIGGERS` carries one input per decoy. The CO2 case is pinned by `test_regression_acetal_formation_refuses_co2` instead. | deliberate |
 
 ### 2026-12-31 — the Amadori stereocentre bug, and what let it through (`amadori-stereo`)
 
@@ -826,7 +840,8 @@ whole library gives 89 over 13.
   places apart in the ranking. The acetal's carbonyl exclusions rule out `CX3`
   acid, ester and amide carbons; CO2's carbon is `CX2` and passes. The general
   template produces the specific family's product under the wrong name at the
-  higher confidence. Third instance of the pattern. **Open.**
+  higher confidence. Third instance of the pattern. **Fixed** on 2026-12-31;
+  see the entry at the top of this file.
 - **`imine_formation` on CO2 gives `CN=C=O`.** Methyl isocyanate from CO2 and
   methylamine, where `carbamic_acid_formation` gives the carbamic acid at 0.6.
   The same over-match recorded below, on a new substrate. **Deliberate** —

@@ -833,6 +833,18 @@ The `photosynthesis`, `human_hormones`, `fertilizer`, `wood_pyrolysis` and
 [Fertilizer production](#fertilizer-production) and
 [Wood pyrolysis and syngas](#wood-pyrolysis-and-syngas).
 
+A carbonyl pattern is written as what it is not, and what it is not is
+easy to under-state. `acetal_formation` excluded the acid and amide
+carbons and still acetalized CO2, because both exclusions name a `CX3`
+carbon and CO2's is `CX2`: the product was the dialkyl carbonate that
+`dialkyl_carbonate_formation` already makes, offered at a higher
+confidence than it. The shared constant is anchored to `CX3` now, which
+also closes the same hole in `aldehyde_oxidation`, `cannizzaro` and
+`aldol_addition` -- those three were protected only by the `;H1` each
+appends, which CO2 fails for an unrelated reason. This is the fourth
+template whose substrate scope was wider than its name; each was found by
+a discovery run or by the fuzzer, and `FINDINGS.md` records them.
+
 The `maillard` family was not lifted from a test file either. It holds the
 two steps of non-enzymatic browning that are single graph edits -- the
 aldose/amine Schiff base and the Amadori rearrangement to the

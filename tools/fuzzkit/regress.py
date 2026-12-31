@@ -146,11 +146,17 @@ def carbonyl_templates_skip_acid_derivatives(rng: random.Random) -> Check:
     fired on acetic acid with itself and `explore` reported the geminal diol
     as a discovery.
 
+    Commit "Anchor the ketone-or-aldehyde carbon to CX3" extended it to
+    CO2 and the carbonic acids: the constant excluded `[CX3](=O)[OX2]` and
+    `[CX3](=O)[NX3]` but opened with a bare `[C;`, so a carbon that is not
+    CX3 was never reached by either exclusion. acetal_formation acetalized
+    CO2 into the dialkyl carbonate.
+
     The shape: a template written for a ketone or aldehyde carbonyl must not
-    fire on an acid, ester or amide, whatever the rest of the molecule is.
-    The control runs in the same check -- the matching aldehyde or ketone
-    must still react -- because a pattern that matches nothing would satisfy
-    the first half on its own.
+    fire on an acid, ester or amide, nor on CO2 or a carbonic acid, whatever
+    the rest of the molecule is. The control runs in the same check -- the
+    matching aldehyde or ketone must still react -- because a pattern that
+    matches nothing would satisfy the first half on its own.
     """
     name = rng.choice(["aldol_addition", "aldehyde_oxidation", "cannizzaro",
                        "acetal_formation"])
@@ -158,7 +164,10 @@ def carbonyl_templates_skip_acid_derivatives(rng: random.Random) -> Check:
     eng = ChemTransEngine([template])
     alkyl = rng.choice(["C", "CC", "CCC", "CC(C)"])
     derivative = rng.choice([f"{alkyl}C(=O)O", f"{alkyl}C(=O)OC",
-                             f"{alkyl}C(=O)N"])
+                             f"{alkyl}C(=O)N",
+                             "O=C=O",        # CO2: a CX2 carbon
+                             "OC(=O)O",      # carbonic acid
+                             "O=C([O-])O"])  # bicarbonate
     # Each template declares a different reactant count, and a mismatched
     # count is rejected before any matching happens -- which would pass this
     # check for the wrong reason. So both sets are sized from the SMARTS.

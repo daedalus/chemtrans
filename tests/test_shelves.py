@@ -50,7 +50,7 @@ BASELINES = [
     ("organic", ["all"], 24, 14, 0),
     ("ammonia", ["organic"], 12, 9, 0),
     ("ammonia", ["all"], 19, 16, 0),
-    ("co2", ["all"], 27, 12, 6),
+    ("co2", ["all"], 21, 11, 0),
     ("sugar", ["all"], 91, 15, 1),
     ("sugar", ["sugars"], 14, 4, 0),
     ("gold", ["all"], 1, 1, 0),
@@ -67,7 +67,11 @@ BASELINES = [
 
 # The template pairs behind the collisions above.
 PAIRS = {
-    "co2": {frozenset({"acetal_formation", "dialkyl_carbonate_formation"})},
+    # co2 is here with nothing in it on purpose: it had six, all of them
+    # acetal_formation acetalizing CO2 into the carbonate that
+    # dialkyl_carbonate_formation already makes. Anchoring
+    # `_KETONE_OR_ALDEHYDE_C` to CX3 removed the template from the shelf.
+    "co2": set(),
     "sugar": {frozenset({"imine_formation", "maillard_schiff_base"})},
     "redox": {frozenset({"copper_cementation", "iron_displaces_copper"})},
 }

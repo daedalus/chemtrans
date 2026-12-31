@@ -45,7 +45,14 @@ from .models import ReactionTemplate
 #: give a geminal diol -- a discovery run reported it as a finding. The map
 #: number is appended by the caller, so this fragment is deliberately left
 #: unclosed.
-_KETONE_OR_ALDEHYDE_C = "[C;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3])"
+#:
+#: CX3, not a bare C: the two exclusions below name CX3 carbons, so a carbon
+#: that is not CX3 matched everything. CO2 is CX2, and `acetal_formation`
+#: acetalized it into the dialkyl carbonate -- the right molecule under the
+#: wrong name, and at a higher confidence than the template that owns that
+#: transformation. The constant's other three users were spared only by the
+#: `;H1` each appends, which CO2's carbon fails for an unrelated reason.
+_KETONE_OR_ALDEHYDE_C = "[CX3;!$([CX3](=[OX1])[OX2]);!$([CX3](=[OX1])[NX3])"
 
 #: The carbon of a carboxylic acid, written as what it is not: carbonic acid,
 #: its monoanion and its monoesters, whose carbon carries a second oxygen. A

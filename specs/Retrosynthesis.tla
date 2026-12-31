@@ -347,6 +347,11 @@ FrontierConstraint ==
 (*     abstraction: closing it means modelling valence, which is RDKit's     *)
 (*     job.  It belongs to the fuzzer, where                                 *)
 (*     a_defined_stereocentre_does_not_stop_a_template now covers it.        *)
+(*     The same holds in the other direction: a rule that fires where it     *)
+(*     should not -- acetal_formation on CO2 -- is, here, a rule that        *)
+(*     applied, which is also legal.  Applicable says nothing about which    *)
+(*     substrates a SMARTS pattern ought to match, so neither over- nor      *)
+(*     under-matching is a property this model can have an opinion about.    *)
 (***************************************************************************)
 
 -----------------------------------------------------------------------------

@@ -4,6 +4,26 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### The acetal/carbonate collision on the CO2 shelf
+
+- **Fixed: `acetal_formation` acetalized CO2 into the dialkyl carbonate.** Six
+  findings on the `co2` shelf came back twice, from this template at
+  confidence 0.5 and from `dialkyl_carbonate_formation`, which owns the
+  transformation, at 0.4. `_KETONE_OR_ALDEHYDE_C` opened with a bare `[C;`
+  and excluded only `[CX3](=O)[OX2]` and `[CX3](=O)[NX3]`: both name CX3
+  carbons, and CO2's carbon is CX2, so neither exclusion reached it. The
+  constant is anchored to `[CX3;`, as its sibling `_CARBONYL` already was.
+- **The same fix closes `aldol_addition`**, which wrote
+  `CC=O + O=C=O -> O=CCC(=O)O` -- a carboxylation reported as an aldol
+  addition. It, `aldehyde_oxidation` and `cannizzaro` were protected only by
+  the `;H1` each appends, not by the carbonyl pattern.
+- `carbonyl_templates_skip_acid_derivatives` now draws CO2, carbonic acid and
+  bicarbonate as well. Reverted, it reports a failure on 7 of 120 seeds and
+  names both templates; with the fix, 0 of 300. It found the aldol case,
+  which a by-hand sweep had missed by only putting CO2 in the first slot.
+- The `co2` shelf baseline moves to **21 findings over 11 templates, 0
+  collisions**, from 27 over 12 with 6.
+
 ### The Amadori rearrangement and a stereocentre
 
 - **Fixed: `amadori_rearrangement` returned nothing for any real sugar.** The
