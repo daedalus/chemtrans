@@ -67,6 +67,11 @@ ACETIC_ACID = "CC(=O)O"
 ETHANOL = "CCO"
 ACETALDEHYDE = "CC=O"
 METHYLAMINE = "CN"
+METHANOL = "CO"
+#: As `tests/test_sugars.py` writes them: open-chain D-glucose and the
+#: pyranose. Used here only for a carbonyl with many hydroxyls beside it.
+GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
+GLUCOPYRANOSE = "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O"
 
 
 def library():
@@ -630,6 +635,65 @@ def test_a_shortened_list_states_the_full_count():
     assert report["ranked"] > 2
     assert triage_report(found, limit=None)["truncated"] is False
     assert len(triage_report(found, limit=None)["findings"]) == report["ranked"]
+
+
+def test_the_listing_collapses_one_reactant_set_s_regiochemical_variants():
+    """A template with no regioselectivity returns one product per hydroxyl
+    it could have attacked. On the cross-shelf union `acetal_formation`
+    returned 240 findings over 56 reactant sets -- 25 of them from one set,
+    differing only in which of a sugar's hydroxyls reacted -- and filled
+    46% of the top score band with them.
+
+    They are distinct molecules, so `explore` is right to return them and
+    still refuses to truncate. The listing collapses them to one entry per
+    reactant set and says how many there were, which is what `limit`
+    already does: shorten, but state the full count beside it.
+    """
+    engine = ChemTransEngine([shipped_library.template("acetal_formation")])
+    found = explore(engine, ["CC=O", GLUCOSE, GLUCOPYRANOSE], max_reactants=2)
+    sets = {tuple(sorted(m.canonical_smiles for m in d.reactants))
+            for d in found}
+    assert len(found) > len(sets)              # the premise: variants exist
+
+    report = triage_report(found, limit=None)
+    assert report["total"] == len(found)       # nothing dropped from the count
+    assert report["ranked"] == len(triage(found))
+    assert len(report["findings"]) == len(sets)
+    assert sum(f["variants"] for f in report["findings"]) == report["ranked"]
+    assert max(f["variants"] for f in report["findings"]) > 1
+    assert report["grouped_variants"] is True
+
+
+def test_the_listing_keeps_distinct_reactant_sets_apart():
+    """The control. Collapsing by reactant set must not collapse two
+    different reactant sets of the same template, which are two findings
+    however alike their products look."""
+    engine = ChemTransEngine([ESTERIFICATION])
+    found = explore(engine, [ACETIC_ACID, ETHANOL, METHANOL],
+                    max_reactants=2)
+    report = triage_report(found, limit=None)
+    assert len(report["findings"]) == len(found) > 1
+    assert all(f["variants"] == 1 for f in report["findings"])
+
+
+def test_the_ungrouped_listing_is_still_available_unchanged():
+    """`group_variants=False` is what the report did before: one entry per
+    finding, in rank order."""
+    engine = ChemTransEngine([shipped_library.template("acetal_formation")])
+    found = explore(engine, ["CC=O", GLUCOSE, GLUCOPYRANOSE], max_reactants=2)
+    flat = triage_report(found, limit=None, group_variants=False)
+    assert len(flat["findings"]) == flat["ranked"] == len(found)
+    assert flat["grouped_variants"] is False
+    assert all("variants" not in f for f in flat["findings"])
+    # Grouping picks representatives out of the flat listing and keeps
+    # triage's order: the grouped equations are a subsequence of the flat
+    # ones, so nothing is reordered on the way.
+    grouped = triage_report(found, limit=None)
+    flat_eq = [f["discovery"]["products"] for f in flat["findings"]]
+    grouped_eq = [f["discovery"]["products"] for f in grouped["findings"]]
+    assert len(grouped_eq) < len(flat_eq)
+    it = iter(flat_eq)
+    assert all(any(x == y for y in it) for x in grouped_eq)
 
 
 def test_invalid_findings_are_counted_not_hidden():

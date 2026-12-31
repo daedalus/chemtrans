@@ -4,6 +4,29 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### The report lists reactions, not regiochemistry
+
+- **`triage_report` collapses a reactant set's regiochemical variants**, one
+  entry per template and reactant set, each carrying `variants`. No template
+  in the library has regioselectivity, so a reactant set with several
+  reactive positions returns one finding per position: on the cross-shelf
+  union one `acetal_formation` set gave 25 products differing only in which
+  of a sugar's hydroxyls reacted, and that template held 240 of 523
+  findings. The listing now shows its 56 reactant sets. 184 of the 240 were
+  one reaction's regiochemistry counted over again.
+- `group_variants=False` restores the previous listing. `total`, `ranked`
+  and `met_counts` are unchanged and still cover every finding, and
+  `truncated` now means the listing does not show every ranked finding,
+  whether shortened by `limit` or collapsed by grouping.
+- `render_report` says "N further products from these reactants, differing
+  only in which position reacted" instead of printing them. Its per-finding
+  body moved to `_finding_lines` to stay under the complexity ratchet.
+- Not changed: the acylal an acid in an alcohol position produces. It is
+  deliberate, argued in `test_regression_the_acetal_does_not_fire_on_carboxylic_acids`
+  on the same breadth that lets the esterification write an anhydride from
+  two acids, and pinned by two `KNOWN_REACTIONS` entries. It accounts for 58
+  of the 240 and narrowing it is a chemistry decision, not a reporting one.
+
 ### The acetal/carbonate collision on the CO2 shelf
 
 - **Fixed: `acetal_formation` acetalized CO2 into the dialkyl carbonate.** Six
