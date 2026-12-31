@@ -156,11 +156,11 @@ def test_regression_bare_pytest_can_import_tools():
     here rather than in prose: without it this module does not import at
     all under bare pytest, so the assertion below is the standing reason
     the key exists.
-    """
-    import tomllib
 
-    config = tomllib.loads(PYPROJECT.read_text())
-    assert config["tool"]["pytest"]["ini_options"]["pythonpath"] == ["."]
+    Asserted against the text, not a parsed table: the matrix includes
+    Python 3.10 and `tomllib` is stdlib only from 3.11.
+    """
+    assert 'pythonpath = ["."]' in PYPROJECT.read_text()
 
 
 def test_regression_the_lint_job_installs_the_extra_mypy_needs():
