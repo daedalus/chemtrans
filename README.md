@@ -1211,7 +1211,20 @@ table does not cover: the verdict is absent there, not favourable.
 `render_report` prints it with the limitations first. A report may shorten
 its list of findings, but says so and states the full count -- unlike
 `explore`, which refuses to truncate, because there the omission would be
-invisible. From the CLI:
+invisible.
+
+The listing makes the same bargain with regiochemistry. No template in this
+library has regioselectivity, so a reactant set with several reactive
+positions returns one finding per position: on the union of all ten
+shelves, one `acetal_formation` set returned 25 products that differ only
+in which of a sugar's hydroxyls reacted, and that template held 240 of the
+523 findings, all of them tied at the top score. Those are distinct
+molecules and `explore` returns every one. The listing shows one entry per
+template and reactant set, with `variants` saying how many it stands for,
+which cut it to 56 entries -- the number of reactant sets it really found.
+`group_variants=False` restores one entry per finding. Every count in the
+report, `total` and `ranked` and `met_counts`, is still taken over every
+finding. From the CLI:
 
 ```console
 $ chemtrans explore "CC(=O)O" "CCO" "CN" --limit 5

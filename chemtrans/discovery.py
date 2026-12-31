@@ -611,10 +611,40 @@ TRIAGE_LIMITATIONS: tuple[str, ...] = (
 )
 
 
+def _grouped_by_reactant_set(ranked: Sequence[Triaged]) -> list[dict[str, Any]]:
+    """One entry per (template, reactant set), highest-ranked first, each
+    carrying how many findings it stands for as `variants`.
+
+    No template in the library has regioselectivity, so a reactant set with
+    several reactive positions returns one finding per position: on the
+    cross-shelf union one `acetal_formation` set gave 25 products that
+    differ only in which of a sugar's hydroxyls reacted. They are distinct
+    molecules and `explore` returns all of them. Listing all of them lets
+    one template fill a report with a single reaction's regiochemistry.
+
+    Collapsing is for the listing alone. Every count in the report -- total,
+    ranked, met_counts -- is still taken over every finding.
+    """
+    groups: dict[tuple, dict[str, Any]] = {}
+    for item in ranked:
+        key = (item.discovery.template_name,
+               tuple(sorted(m.canonical_smiles
+                            for m in item.discovery.reactants)))
+        group = groups.get(key)
+        if group is None:
+            # First in rank order is the representative; the rest only add
+            # to its count, so the order the report lists is triage's.
+            groups[key] = {**item.to_dict(), "variants": 1}
+        else:
+            group["variants"] += 1
+    return list(groups.values())
+
+
 def triage_report(discoveries: Sequence[Discovery],
                   *,
                   min_score: float = 0.0,
-                  limit: int | None = 20) -> dict[str, Any]:
+                  limit: int | None = 20,
+                  group_variants: bool = True) -> dict[str, Any]:
     """A triage run with its counts, criteria and limitations attached.
 
     `limit` caps the findings listed, defaulting to 20; `ranked` always
@@ -622,6 +652,12 @@ def triage_report(discoveries: Sequence[Discovery],
     short. That is safe here in a way it is not in `explore`, which refuses
     to truncate: this report states the full count beside the shortened
     list, so nothing is silently dropped. Pass None for all of them.
+
+    `group_variants` applies the same bargain to regiochemistry: one entry
+    per template and reactant set, with `variants` saying how many findings
+    it stands for (see `_grouped_by_reactant_set`). `limit` then counts
+    entries, not findings. Pass False for one entry per finding, which is
+    what this report did before, and no `variants` key.
     """
     if limit is not None and limit < 1:
         raise ValueError("limit must be >= 1, or None for no limit")
@@ -631,7 +667,9 @@ def triage_report(discoveries: Sequence[Discovery],
         name: sum(1 for t in ranked if name in t.met)
         for name in TRIAGE_CRITERIA
     }
-    listed = ranked if limit is None else ranked[:limit]
+    entries = (_grouped_by_reactant_set(ranked) if group_variants
+               else [t.to_dict() for t in ranked])
+    listed = entries if limit is None else entries[:limit]
     return {
         "total": len(discoveries),
         "ranked": len(ranked),
@@ -640,8 +678,11 @@ def triage_report(discoveries: Sequence[Discovery],
         "min_score": min_score,
         "criteria": dict(TRIAGE_CRITERIA),
         "met_counts": met_counts,
-        "findings": [t.to_dict() for t in listed],
-        "truncated": len(listed) < len(ranked),
+        "findings": listed,
+        "grouped_variants": group_variants,
+        # True whenever the listing does not show every ranked finding,
+        # whether it was shortened by `limit` or collapsed by grouping.
+        "truncated": sum(e.get("variants", 1) for e in listed) < len(ranked),
         "limitations": list(TRIAGE_LIMITATIONS),
     }
 
@@ -656,6 +697,36 @@ def _equation(discovery: dict[str, Any]) -> str:
         " + ".join(sorted(m["canonical_smiles"]
                           for m in discovery["products"])),
     )
+
+
+def _finding_lines(position: int, finding: dict[str, Any]) -> list[str]:
+    """One listed finding as text: the equation, then what is known about
+    it and what it failed. Split out of `render_report` to keep that
+    function under the complexity ratchet."""
+    discovery = finding["discovery"]
+    lines = [
+        f"  {position:>3}. {finding['score']:.2f}  "
+        f"{discovery['template_name']}  {_equation(discovery)}"
+    ]
+    known = {s: n for s, n in discovery.get("cas", {}).items() if n}
+    if known:
+        lines.append("       CAS: "
+                     + ", ".join(f"{s} {n}" for s, n in sorted(known.items())))
+    for s, t in sorted(discovery.get("cas_tautomers", {}).items()):
+        lines.append(f"       tautomer: {s} is a tautomer of {t['smiles']} "
+                     f"(CAS {t['cas']}); it has no number of its own")
+    if finding.get("variants", 1) > 1:
+        # Same reactants, same template, a different hydroxyl or ring
+        # position each time. Said once rather than listed.
+        lines.append(f"       {finding['variants'] - 1} further product"
+                     f"{'s' if finding['variants'] > 2 else ''} from these "
+                     f"reactants, differing only in which position reacted")
+    lines.append("       unmet: " + (", ".join(finding["unmet"]) or "none"))
+    for smiles, names in sorted(finding["concerns"].items()):
+        lines.append(f"       concern: {smiles} {', '.join(names)}")
+    if finding.get("proton_transfer"):
+        lines.append("       " + _transfer_line(finding["proton_transfer"]))
+    return lines
 
 
 def render_report(report: dict[str, Any]) -> str:
@@ -678,25 +749,9 @@ def render_report(report: dict[str, Any]) -> str:
                      f"-- {description}")
     lines += ["", "Findings, in reading order:"]
     for position, finding in enumerate(report["findings"], start=1):
-        discovery = finding["discovery"]
-        lines.append(
-            f"  {position:>3}. {finding['score']:.2f}  "
-            f"{discovery['template_name']}  {_equation(discovery)}"
-        )
-        known = {s: n for s, n in discovery.get("cas", {}).items() if n}
-        if known:
-            lines.append("       CAS: "
-                         + ", ".join(f"{s} {n}" for s, n in sorted(known.items())))
-        for s, t in sorted(discovery.get("cas_tautomers", {}).items()):
-            lines.append(f"       tautomer: {s} is a tautomer of {t['smiles']} "
-                         f"(CAS {t['cas']}); it has no number of its own")
-        lines.append("       unmet: "
-                     + (", ".join(finding["unmet"]) or "none"))
-        for smiles, names in sorted(finding["concerns"].items()):
-            lines.append(f"       concern: {smiles} {', '.join(names)}")
-        if finding.get("proton_transfer"):
-            lines.append("       " + _transfer_line(finding["proton_transfer"]))
+        lines += _finding_lines(position, finding)
     if report["truncated"]:
-        lines.append(f"  ... {report['ranked'] - len(report['findings'])} "
+        shown = sum(f.get("variants", 1) for f in report["findings"])
+        lines.append(f"  ... {report['ranked'] - shown} "
                      f"more ranked findings not listed.")
     return "\n".join(lines) + "\n"
