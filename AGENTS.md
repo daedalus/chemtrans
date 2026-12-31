@@ -212,7 +212,9 @@ chemtrans/
 specs/            TLA+ model of the search, model cfgs and decoy cfgs
 tools/
   fuzz.py         fuzz campaign runner
-  fuzzkit/        corpus, metamorphic properties, regression mutators
+  metafuzz.py     the properties against defects planted on purpose
+  fuzzkit/        corpus, metamorphic properties, regression mutators,
+                  sabotage.py (the planted defects and what must catch them)
   lint_ratchet.sh mypy / lizard baselines
   spec_coverage.py what is modelled and what is not
 tests/            one file per reaction family, plus test_library,

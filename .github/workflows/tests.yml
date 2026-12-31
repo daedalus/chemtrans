@@ -107,6 +107,12 @@ jobs:
       - name: Fuzz
         run: python tools/fuzz.py --cases 120 --seed ${{ github.run_number }}
 
+      # The campaign says the properties pass; this says they can fail. Every
+      # seed, not the slice tests/test_metafuzz.py runs: a property that needs
+      # a rare case to notice its defect is worth knowing about here.
+      - name: Fuzz the fuzzer
+        run: python tools/metafuzz.py
+
   tlc:
     name: TLC model check
     runs-on: ubuntu-latest
