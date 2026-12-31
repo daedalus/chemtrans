@@ -33,11 +33,12 @@ Compare a run against these, and update them when they move.
 | `KNOWN_REACTIONS` | 160 | 2026-12-31, `amadori-stereo` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 105 — 49 reverse, 56 disconnection | 2026-12-31, `steam` |
-| Collision pairs found so far | 4, over 10 shelves; 2 fixed (`fumarase`, `acetal_formation`), 2 open | 2026-12-31, `all-shelves` |
+| Collision pairs found so far | 4, over 10 shelves and their 40-substrate union; 2 fixed (`fumarase`, `acetal_formation`), 2 open | 2026-12-31, `cross-shelf` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 18 findings, 8 templates | 2026-12-28, `imine-fix` |
 | All templates, same shelf | 24 findings, 14 templates | 2026-12-28, `imine-fix` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
 | All templates over `O=C=O CCO CO CN O OCCO` | 21 findings, 11 templates | 2026-12-31, `acetal-co2` |
+| All templates over the 40-substrate union of all ten shelves | 523 findings, 95 templates, 2 collisions | 2026-12-31, `cross-shelf` |
 | Template collisions on that CO2 shelf | 0; was 6, one pair, fixed | 2026-12-31, `acetal-co2` |
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
@@ -52,6 +53,26 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-31 — the first cross-shelf sweep (`cross-shelf`)
+
+The ten shelves merged into one list -- 40 distinct substrates of 65, the
+rest being duplicates across shelves -- and explored with all families at
+`max_reactants=2`. 1600 pairs, well inside `explore`'s 20000 limit.
+
+No new code was needed. `explore`, `chemtrans explore` and the query
+language's `--shelf` all take a list of substrates, not a shelf name; the
+named shelves in `library.SHELVES` are presets over the same argument.
+Verified through the shipped CLI on a co2+redox mixture.
+
+| Finding | Status |
+|---------|--------|
+| The union reaches **523 distinct findings over 95 templates**, against **180 distinct** from the ten single-shelf runs (224 before deduplicating substrates shared between shelves). It is a strict superset: it misses none of the 180, and **343 findings are reachable only across shelves**. | recorded |
+| **24 templates fire only across shelves** and on no single one: the CO2 hydrogenations, `benzene_sulfonation`, `cannizzaro`, `ammonia_oxidation`, the ammonium salts, `hydrocracking` and others. Each needs two reagents that the shelves keep apart -- the shelves are organized by topic, and these reactions cross topics. | recorded |
+| **No new collisions.** Two colliding reactant/product sets on the whole union, both already recorded: `imine_formation`/`maillard_schiff_base` and `copper_cementation`/`iron_displaces_copper`. A 40-substrate union is the widest sweep run so far, so the collision set is stable under it, which is evidence that today's two scope fixes did not move the problem somewhere else. | recorded |
+| Two templates produce **253 of the 343**, `acetal_formation` 168 and `dialkyl_carbonate_formation` 85. Both are three-reactant templates over a union rich in alcohols, so they enumerate rather than discover. This is the same domination already recorded for `acetal_formation` on the sugar shelf, now with a number against it. A cross-shelf sweep is worth having, but its output needs ranking by something other than count before it is readable. | open |
+| **95 of 385 templates fired; 290 never did.** Not a defect -- most of the library needs substrates no shelf carries -- but it bounds what any sweep over the current shelves can say. The earlier "all the library is reachable by Discovery" work was about reachability in principle, not about these ten shelves. | recorded |
+| A first classification of cross-shelf findings compared `canonical_smiles` against the raw shelf strings and so miscounted (it reported 438 and 85). The shelves store SMILES as written, not canonicalized -- the sugar shelf's pyranose is the clear case. The numbers above come from comparing finding keys between runs instead, which needs no such comparison. | fixed in the analysis |
 
 ### 2026-12-31 — all ten shelves, after the two scope fixes (`all-shelves`)
 
