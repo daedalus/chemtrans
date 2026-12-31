@@ -30,7 +30,7 @@ Compare a run against these, and update them when they move.
 | Shelves registered (`library.SHELVES`) | 10, over 17 runs | 2026-12-31, `steam` |
 | Families (`library.groups()`) | 37 | 2026-12-31, `steam` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 158 | 2026-12-31, `steam` |
+| `KNOWN_REACTIONS` | 160 | 2026-12-31, `amadori-stereo` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
 | Templates `synthesize` can expand | 105 — 49 reverse, 56 disconnection | 2026-12-31, `steam` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
@@ -52,6 +52,20 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-31 — the Amadori stereocentre bug, and what let it through (`amadori-stereo`)
+
+Not a shelf sweep: the open item from the `disconnections` run, fixed, then
+the library swept for the same shape. One token in the SMARTS, and three
+gaps around it that were the actual reason it survived.
+
+| Finding | Status |
+|---------|--------|
+| `amadori_rearrangement` returned nothing for any sugar carrying a configuration. `[C@H]` writes that hydrogen explicitly; the product pattern `[C:4]=[O:5]` kept it and added the double bond, so the carbon had five bonds and RDKit refused the product. The template matched, `execute_reaction` raised, and `predict` returned an empty list -- the same answer it gives for a substrate the template does not cover, which is why it read as scope rather than as a defect. `[CH0:4]` drops the hydrogen. | fixed, this commit |
+| Neither Maillard step was in `KNOWN_REACTIONS`. The suite replays those, so a template with an entry cannot quietly stop working; these two had none, and the family's own tests all used flat SMILES. Both are now there, written with open-chain D-glucose as it actually is. | fixed, this commit |
+| The first version of the regression mutator drew its substrates from `KNOWN_REACTIONS`, and caught nothing on 400 seeds. Neither that table nor the fuzz corpus holds a single molecule with an unassigned stereocentre: 0 of 158 and 0 of 29. A mutator for a stereochemistry bug had nothing to mutate. It builds its own substrates instead, and then caught the bug on 9 of 40 seeds with the fix reverted, 0 of 200 with it. | fixed, this commit |
+| A sweep of all 385 templates over 21 flat/stereo pairs and 10 partners found no other template that stops firing when a carbon is given a configuration. Templates whose own SMARTS names a tag were excluded: those ask for a configuration and may rightly decline the other one. | recorded |
+| The TLA+ models could not have found this (Rule 12). `Applicable` is an abstract relation over abstract molecules with no notion of valence, so a rule whose product will not sanitize is a rule that did not apply, and that behaviour violates nothing. The gap cannot be closed at that level of abstraction and is now written down as the third gap in `Retrosynthesis.tla`; it belongs to the fuzzer. | deliberate |
 
 ### 2026-12-31 — the steam family, and what it moved (`steam`)
 
@@ -761,10 +775,10 @@ reaction the library already performs.
 
   So the Maillard pair does not chain on real glucose: `maillard_schiff_base`
   gives the Schiff base and the Amadori step silently drops it. Every test
-  in `tests/test_maillard.py` uses flat SMILES, which is why three years of
-  green suite never showed it. The fix looks like one token (`[CH0:4]`).
-  **Open** -- recorded rather than fixed, to keep the disconnection change
-  surgical.
+  in `tests/test_maillard.py` uses flat SMILES, which is why the green
+  suite never showed it. The fix looks like one token (`[CH0:4]`).
+  **Fixed** on 2026-12-31; see the entry at the top of this file. It was
+  one token, and the entry records what else was missing around it.
 - A disconnection can be wrong in a way nothing catches: it balances, it
   sanitizes, and it plans a route that does not run. The round trip --
   forward, then disconnect, then require the forward reactants back -- is

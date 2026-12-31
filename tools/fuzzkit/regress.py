@@ -419,6 +419,65 @@ def carbonic_acid_is_neither_a_carboxylic_acid_nor_an_alcohol(rng: random.Random
     return check
 
 
+def a_defined_stereocentre_does_not_stop_a_template(rng: random.Random) -> Check:
+    """Commit "Fix amadori_rearrangement: a stereocentre made it return
+    nothing" -- `[C:4]=[O:5]` kept the explicit hydrogen that `[C@H]`
+    writes, so the product carried five bonds on that carbon and would not
+    sanitize. The template matched and `predict` returned nothing, for
+    every sugar written as a sugar actually is.
+
+    The shape: for any substrate, a template that fires on the flat form
+    must go on firing when a carbon is given a configuration.
+    `RunReactants` ignores stereochemistry when matching, so a tag can only
+    change the outcome through the product, and a product that will not
+    sanitize is the only way that happens. Checked over the whole library
+    at once, because the defect is a way of writing a product pattern and
+    not a fact about one template.
+
+    Templates whose own SMARTS names a tag are excluded: those ask for a
+    configuration and may rightly decline the other one. Neither
+    KNOWN_REACTIONS nor the corpus holds a molecule with a stereocentre, so
+    the substrates are built here.
+    """
+    from rdkit import Chem
+
+    tail = rng.choice(["CO", "C(O)CO", "C(O)C(O)CO", "CC", "C(=O)O"])
+    head = rng.choice(["CN=C", "O=C", "OC", "N#C", "C"])
+    #: (flat, the same molecule with one carbon given a configuration)
+    flat = f"{head}C(O){tail}"
+    molecule = Chem.MolFromSmiles(flat)
+    if molecule is None:
+        return lambda: None
+    centres = [i for i, tag in Chem.FindMolChiralCenters(
+        molecule, includeUnassigned=True, useLegacyImplementation=False)
+        if tag == "?"]
+    if not centres:
+        return lambda: None
+    atom = molecule.GetAtomWithIdx(rng.choice(centres))
+    atom.SetChiralTag(rng.choice([Chem.ChiralType.CHI_TETRAHEDRAL_CW,
+                                  Chem.ChiralType.CHI_TETRAHEDRAL_CCW]))
+    stereo = Chem.MolToSmiles(molecule)
+
+    templates = [t for t in library.all_templates()
+                 if "@" not in t.reaction_smarts]
+    partner = rng.choice(["CN", "O", "[H][H]", "CO"])
+
+    def check() -> str | None:
+        for template in templates:
+            eng = ChemTransEngine([template])
+            for inputs in ([flat], [flat, partner]):
+                if not eng.predict(inputs, top_k=3):
+                    continue
+                with_tag = [stereo if s == flat else s for s in inputs]
+                if not eng.predict(with_tag, top_k=3):
+                    return (f"{template.name} fires on {inputs} and returns "
+                            f"nothing once a carbon carries a "
+                            f"configuration: {with_tag}")
+        return None
+
+    return check
+
+
 REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
     "multi_molecule_reverse_arity": multi_molecule_reverse_arity,
     "no_op_templates_are_discarded": no_op_templates_are_discarded,
@@ -435,4 +494,6 @@ REGRESSION_MUTATORS: dict[str, Callable[[random.Random], Check]] = {
         fumarase_takes_only_a_dicarboxylic_alkene,
     "carbonic_acid_is_neither_a_carboxylic_acid_nor_an_alcohol":
         carbonic_acid_is_neither_a_carboxylic_acid_nor_an_alcohol,
+    "a_defined_stereocentre_does_not_stop_a_template":
+        a_defined_stereocentre_does_not_stop_a_template,
 }

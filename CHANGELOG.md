@@ -4,6 +4,33 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### The Amadori rearrangement and a stereocentre
+
+- **Fixed: `amadori_rearrangement` returned nothing for any real sugar.** The
+  product pattern `[C:4]=[O:5]` kept the hydrogen that `[C@H]` writes
+  explicitly and added the double bond on top, giving carbon five bonds, so
+  the product would not sanitize and `predict` returned an empty list -- the
+  same answer it gives for a substrate the template does not cover.
+  `[CH0:4]` drops the hydrogen. Step 1 handled stereochemistry fine, so the
+  two-step sequence stopped halfway and returned the Schiff base as if that
+  were the end of it.
+- **Both Maillard steps are now in `KNOWN_REACTIONS`**, which neither was.
+  Written with open-chain D-glucose as it actually is, so the replay covers
+  the configuration. Every test in `tests/test_maillard.py` used flat SMILES,
+  which is why this survived.
+- **New regression mutator `a_defined_stereocentre_does_not_stop_a_template`**:
+  a template that fires on a flat substrate must go on firing when a carbon
+  is given a configuration, swept over the whole library. It catches the bug
+  on 9 of 40 seeds with the fix reverted and is silent on 200 with it.
+  Neither `KNOWN_REACTIONS` nor the fuzz corpus held a molecule with a
+  stereocentre, so it builds its own substrates.
+- A sweep of all 385 templates over 21 flat/stereo pairs and 10 partners
+  found no other template with this defect.
+- `specs/Retrosynthesis.tla` records why the models could not have caught it:
+  a rule whose product will not sanitize is, in an abstract relation over
+  abstract molecules, a rule that did not apply, and that behaviour is legal
+  there. The gap cannot be closed at that level of abstraction.
+
 ### CI ran a different command than the docs
 
 - **`pythonpath = ["."]` in the pytest config.** `tests/test_cas.py` imports

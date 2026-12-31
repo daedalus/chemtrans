@@ -182,3 +182,74 @@ def test_dropping_the_sugar_tail_truncates_it_and_still_validates():
     assert sound.validation.valid
     assert sound.validation.checks["atoms_conserved"] is True
     assert sound.validation.warnings == []
+
+
+# ==========================================================================
+# A real sugar's stereocentres
+# ==========================================================================
+
+#: Open-chain D-glucose as `tests/test_sugars.py` writes it, and the two
+#: products derived by running the templates over it -- not written from
+#: memory.
+D_GLUCOSE = "OC[C@@H](O)[C@@H](O)[C@H](O)[C@@H](O)C=O"
+D_GLUCOSYLAMINE = "CN=C[C@H](O)[C@@H](O)[C@H](O)[C@H](O)CO"
+D_AMADORI_PRODUCT = "CNCC(=O)[C@@H](O)[C@H](O)[C@H](O)CO"
+
+
+def test_regression_amadori_fires_on_a_defined_stereocentre():
+    """Every other test in this file uses flat SMILES, which is why this
+    went unnoticed: with a configuration on the carbon the rearrangement
+    rewrites, the template matched and the product would not sanitize
+    (`AtomValenceException`: explicit valence 5), so `predict` returned
+    nothing at all.
+
+    `[C@H]` writes that hydrogen explicitly. The product pattern said
+    `[C:4]=[O:5]`, which keeps it and then adds the double bond, giving
+    carbon five bonds. `[CH0:4]` drops it.
+    """
+    out = products_of(AMADORI, [D_GLUCOSYLAMINE])
+    assert [sorted(m.canonical_smiles for m in p.products) for p in out] == \
+        [[D_AMADORI_PRODUCT]]
+    assert out[0].validation.valid
+    assert out[0].validation.atom_delta == {}
+
+
+def test_regression_amadori_still_fires_without_stereochemistry():
+    """The control. The flat substrate every other test here uses must go
+    on giving the flat product, so the fix is about the explicit hydrogen
+    and not about loosening what the template matches."""
+    out = products_of(AMADORI, [GLUCOSYLAMINE])
+    assert [sorted(m.canonical_smiles for m in p.products) for p in out] == \
+        [[AMADORI_PRODUCT]]
+
+
+def test_regression_both_steps_run_back_to_back_on_a_real_sugar():
+    """What the bug cost: step 1 handles a stereocentre perfectly well, so
+    the sequence stopped halfway for every sugar written as it actually
+    is, and returned the Schiff base as though that were the end of it."""
+    first = products_of(SCHIFF_BASE, [D_GLUCOSE, METHYLAMINE])[0]
+    assert sorted(m.canonical_smiles for m in first.products) == \
+        sorted([D_GLUCOSYLAMINE, WATER])
+
+    base = [m for m in first.products if m.canonical_smiles != WATER][0]
+    second = products_of(AMADORI, [base.canonical_smiles])[0]
+    assert [m.canonical_smiles for m in second.products] == \
+        [D_AMADORI_PRODUCT]
+
+
+def test_regression_the_rearranged_carbon_is_the_only_centre_lost():
+    """C2 becomes the ketone, so its configuration is gone -- which is what
+    the Amadori product is. The other three centres must survive
+    unchanged; a template that quietly flattened the whole sugar would
+    balance and sanitize just as well."""
+    from rdkit import Chem
+
+    def centres(smiles):
+        return Chem.FindMolChiralCenters(
+            Chem.MolFromSmiles(smiles), includeUnassigned=True,
+            useLegacyImplementation=False)
+
+    product = products_of(AMADORI, [D_GLUCOSYLAMINE])[0].products[0]
+    assert [tag for _, tag in centres(D_GLUCOSYLAMINE)] == ["S", "R", "R", "R"]
+    assert [tag for _, tag in centres(product.canonical_smiles)] == \
+        ["S", "R", "R"]
