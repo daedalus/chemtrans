@@ -67,7 +67,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[chemistry,dev,lint]"
+          pip install -e ".[chemistry,dev,lint,cas]"
 
       - name: Run ruff
         run: ruff check .

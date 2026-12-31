@@ -4,6 +4,22 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### CI ran a different command than the docs
+
+- **`pythonpath = ["."]` in the pytest config.** `tests/test_cas.py` imports
+  `tools.cas_numbers`, and the editable install exposes only `chemtrans`, so
+  `tools` resolved under `python -m pytest` -- the command `AGENTS.md` gives --
+  and not under the bare `pytest` CI runs. Three pytest jobs were failing at
+  collection while the suite was green locally. The key makes the two
+  invocations agree.
+- **The lint job installs the `cas` extra.** `chemtrans/cas.py` imports
+  `chemicals.identifiers`; without the extra, mypy reported an unresolvable
+  import that is not in the baseline and the ratchet failed. Running mypy
+  locally with `chemicals` present passed, which is why it was not seen first.
+- Both were red on `main` before this, and both are pinned by
+  `test_regression_bare_pytest_can_import_tools` and
+  `test_regression_the_lint_job_installs_the_extra_mypy_needs`.
+
 ### Steam
 
 - **New `steam` family, eight templates**: water above its boiling point as a

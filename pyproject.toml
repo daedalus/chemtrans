@@ -29,3 +29,8 @@ include = ["chemtrans*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# tests/test_cas.py imports tools.cas_numbers, and the editable install
+# exposes only `chemtrans`. Without this the repo root is on sys.path
+# under `python -m pytest` and not under bare `pytest`, which is what
+# CI runs, so the suite passed locally and failed there.
+pythonpath = ["."]

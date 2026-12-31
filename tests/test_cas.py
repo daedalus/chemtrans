@@ -3,6 +3,9 @@ import pytest
 from chemtrans.cas import cas, lookup, valid
 from tools.cas_numbers import LIBRARY, TABLE, check
 
+#: The repo root, for the two regression tests at the end of this file.
+PYPROJECT = LIBRARY.parent.parent / "pyproject.toml"
+
 
 def test_table_matches_library():
     assert check(LIBRARY.read_text(), TABLE.read_text()) == []
@@ -139,3 +142,34 @@ def test_report_flags_the_tautomer():
     assert flagged
     report = render_report(triage_report(found))
     assert "tautomer: CN=C(C)O is a tautomer of CNC(C)=O (CAS 79-16-3)" in report
+
+
+def test_regression_bare_pytest_can_import_tools():
+    """This module's own import -- `from tools.cas_numbers import ...` --
+    used to work locally and fail in CI. The editable install exposes only
+    `chemtrans`, so `tools` resolves just when the repo root is on
+    `sys.path`: `python -m pytest`, the command AGENTS.md gives, puts it
+    there and bare `pytest`, the command CI runs, does not. Three pytest
+    jobs failed at collection while the suite was green locally.
+
+    `pythonpath` in the pytest config is what makes the two agree. Pinned
+    here rather than in prose: without it this module does not import at
+    all under bare pytest, so the assertion below is the standing reason
+    the key exists.
+    """
+    import tomllib
+
+    config = tomllib.loads(PYPROJECT.read_text())
+    assert config["tool"]["pytest"]["ini_options"]["pythonpath"] == ["."]
+
+
+def test_regression_the_lint_job_installs_the_extra_mypy_needs():
+    """The sibling failure, same shape. `chemtrans/cas.py` imports
+    `chemicals.identifiers`, which the `cas` extra supplies; the lint job
+    installed `[chemistry,dev,lint]` and mypy reported an unresolvable
+    import that is not in the baseline, so the ratchet failed. Running
+    mypy locally with the extra present passed, which is why it was not
+    seen before CI.
+    """
+    workflow = (PYPROJECT.parent / ".github/workflows/tests.yml").read_text()
+    assert 'pip install -e ".[chemistry,dev,lint,cas]"' in workflow
