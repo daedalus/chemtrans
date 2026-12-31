@@ -50,7 +50,7 @@ BASELINES = [
     ("organic", ["all"], 24, 14, 0),
     ("ammonia", ["organic"], 12, 9, 0),
     ("ammonia", ["all"], 19, 16, 0),
-    ("co2", ["all"], 25, 10, 6),
+    ("co2", ["all"], 27, 12, 6),
     ("sugar", ["all"], 91, 15, 1),
     ("sugar", ["sugars"], 14, 4, 0),
     ("gold", ["all"], 1, 1, 0),
@@ -60,7 +60,9 @@ BASELINES = [
     ("strong_acid_base", ["strong_acid_base"], 10, 8, 0),
     ("strong_acid_base", ["all"], 13, 11, 0),
     ("unsaturated", ["all"], 12, 9, 0),
-    ("redox", ["all"], 7, 7, 1),
+    ("redox", ["all"], 9, 9, 1),
+    ("steam", ["all"], 16, 14, 0),
+    ("steam", ["steam"], 8, 8, 0),
 ]
 
 # The template pairs behind the collisions above.
@@ -78,7 +80,7 @@ PAIRS = {
 
 def test_shelf_names_are_unique():
     names = [s.name for s in SHELVES]
-    assert len(names) == len(set(names)) == 9
+    assert len(names) == len(set(names)) == 10
 
 
 def test_every_substrate_parses():

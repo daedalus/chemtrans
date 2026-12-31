@@ -100,7 +100,7 @@ A reverse reaction should be curated explicitly. Automatically reversing arbitra
 ### Disconnections
 
 `synthesize` searches backwards, and for a long time it could only expand a
-template marked `reversible` -- 15 of 252. That tied retrosynthesis to a
+template marked `reversible` -- 15 of 252 at the time. That tied retrosynthesis to a
 chemical claim it does not need. Disconnecting aspirin to salicylic acid is
 not a claim that aspirin reverts; it is a claim that a forward reaction
 would give it. The two are now separate fields:
@@ -111,20 +111,29 @@ would give it. The two are now separate fields:
 | `disconnection_smarts` | a planning rule: a forward route to this product | yes |
 | neither | the search does not expand it | no |
 
-Fourteen templates carry a disconnection, which is what makes acetophenone,
+Fifty-six templates carry a disconnection, which is what makes acetophenone,
 biphenyl, cyclohexene, sorbitol and the rest reachable backwards at all --
 every one of them returned no route before, while the forward template made
-the target happily. A `ReactionStep` records which rule reached it in
+the target happily. Forty-two of the fifty-six are the elements, oxides and
+salts: an oxide back to the metal and oxygen, a sulfide back to the
+elements, a tetrahalide back to the halogen, protonated argon back to the
+gas and a bare proton. For these the backward rule is the forward one read
+right to left, and the round trip is what says so rather than the symmetry. A `ReactionStep` records which rule reached it in
 `step.rule`, and a route that used a disconnection says so in its warnings:
 the plan claims a forward route and not that the reaction reverses.
 
 Only single-product templates carry one. The rule then consumes the target
 alone and the forward step it records is balanced; a template that also
 writes water needs that water in the frontier, which is what a reverse of
-arity 2 does and why `fischer_esterification` has one rather than a
-disconnection.
+arity 2 does and why `fischer_glycosidation` has one rather than a
+disconnection. Two reverses decline to carry a small molecule instead --
+`fischer_esterification` writes the water's atoms afresh and
+`ketone_reduction` drops the hydrogen -- and the step either records is
+short of it. That is declared in `tests/test_reversibility.py`, measured in
+`tests/test_disconnections.py`, and recorded in `FINDINGS.md`: `synthesize`
+checks no step for balance.
 
-Twenty-eight more templates now carry a reverse, 46 of 276 in all, most of
+Twenty-eight more templates now carry a reverse, 48 of 377 in all, most of
 them equilibria their own notes already named: sulfonation and the
 Boudouard balance, the contact-process, water-gas and arc equilibria, the
 near-equilibrium enzymes of the Krebs and Calvin cycles, the imine, acetal,
@@ -136,6 +145,16 @@ nowhere in it. Templates whose backward direction already ships as another
 template's forward -- the ester and glycoside hydrolyses against the Fischer
 condensations, the ammonium deprotonations against `amine_protonation` --
 are left as they were.
+
+Four single-product templates were left without a backward rule on
+purpose. `amine_protonation` matches any amine class, so a disconnection
+would have to guess how many hydrogens to give the nitrogen back.
+`ethylenediamine_chelation` closes a ring of two dative bonds, which the
+backward pattern does not match. `hydrogen_astatide_formation` and
+`hydroxide_co2_absorption` return nothing from the written-out reversal and
+were not worth more attempts. A disconnection that would fire on every C--C
+single bond -- `alkene_hydrogenation`, `alkyne_semihydrogenation`,
+`refinery_alkylation`, `olefin_dimerization` -- is still refused on breadth.
 
 Each disconnection is checked by a round trip in
 `tests/test_disconnections.py`: run the forward reaction, apply the
@@ -2172,6 +2191,52 @@ breadth `pyranose_ring_opening` declares -- and the two open-chain ones need
 the open form, which in water is a fraction of a percent of the sugar and an
 equilibrium nothing here represents.
 
+
+## Steam
+
+The `steam` family is eight reactions in which water above its boiling point
+is the reagent rather than the solvent:
+
+| | |
+|---|---|
+| `methanol_steam_reforming` | CH3OH + H2O -> CO2 + 3 H2 |
+| `ethanol_steam_reforming` | C2H5OH + 3 H2O -> 2 CO2 + 6 H2 |
+| `ethane_steam_reforming` | C2H6 + 2 H2O -> 2 CO + 5 H2 |
+| `toluene_steam_dealkylation` | ArCH3 + H2O -> ArH + CO + 2 H2 |
+| `iron_steam_oxidation` | Fe + H2O <-> FeO + H2, the steam-iron process |
+| `zinc_steam_oxidation` | Zn + H2O -> ZnO + H2 |
+| `magnesium_steam_oxidation` | Mg + H2O -> MgO + H2 |
+| `calcium_carbide_hydrolysis` | CaC2 + 2 H2O -> acetylene + Ca(OH)2 |
+
+Most of the industrial steam chemistry was already in six other places and
+none of it is repeated: methane reforming is `fertilizer`, coke to water gas
+and dry reforming are `syngas`, the water-gas shift in both directions is
+`syngas` and `fischer_tropsch`, thermal cracking -- where steam is a diluent
+and not a reagent -- is `petrochemistry`, slaking quicklime is
+`solvay_process`, and calcium in liquid water is `elements`. Tests in
+`tests/test_steam.py` assert those still work and are not in this family,
+rather than leaving it to prose.
+
+**No template here carries its conditions**, and for this family that is the
+whole distinction it is named for. Each of these needs between 300 and
+1100 C and most need a catalyst; the SMARTS says none of it. Zinc reduces
+steam and not cold water, and `O` is the same graph either way, so a match
+here is the stoichiometry and nothing more. A test asserts that the
+templates cannot tell the phases apart.
+
+The reformers differ in where the carbon stops -- the oxygenates reach CO2,
+the alkane stops at CO, and the shift that follows is a separate template,
+so a library holding both reports the same hydrogen twice. The hydrogen
+counts are the balanced ones and a test pins all three.
+
+`iron_steam_oxidation` is the one reverse in the family, because the
+steam-iron process is a hydrogen store whose two halves run in the same
+vessel. Its reverse is arity 2: it consumes the oxide and the hydrogen, so
+the step it would record balances, and the search therefore cannot reach it
+from a bare oxide, because the hydrogen is not on the frontier. Writing it
+arity 1 would make it fire and would record two hydrogens out of nowhere.
+The test asserts the round trip and the empty search, with an arity-1
+reverse as the control.
 
 ## Precious metals
 

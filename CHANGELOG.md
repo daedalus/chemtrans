@@ -4,6 +4,68 @@ Notable changes, newest first. Dates are UTC.
 
 ## Unreleased
 
+### CI ran a different command than the docs
+
+- **`pythonpath = ["."]` in the pytest config.** `tests/test_cas.py` imports
+  `tools.cas_numbers`, and the editable install exposes only `chemtrans`, so
+  `tools` resolved under `python -m pytest` -- the command `AGENTS.md` gives --
+  and not under the bare `pytest` CI runs. Three pytest jobs were failing at
+  collection while the suite was green locally. The key makes the two
+  invocations agree.
+- **The lint job installs the `cas` extra.** `chemtrans/cas.py` imports
+  `chemicals.identifiers`; without the extra, mypy reported an unresolvable
+  import that is not in the baseline and the ratchet failed. Running mypy
+  locally with `chemicals` present passed, which is why it was not seen first.
+- Both were red on `main` before this, and both are pinned by
+  `test_regression_bare_pytest_can_import_tools` and
+  `test_regression_the_lint_job_installs_the_extra_mypy_needs`.
+
+### Steam
+
+- **New `steam` family, eight templates**: water above its boiling point as a
+  reagent. Methanol, ethanol and ethane steam reforming; steam dealkylation of
+  an aromatic methyl; iron, zinc and magnesium reduced by steam; and calcium
+  carbide to acetylene. All eight in `KNOWN_REACTIONS`, a `steam` shelf that
+  reaches every one of them, and `tests/test_steam.py`.
+- **Nothing already shipped is repeated.** Methane reforming stays in
+  `fertilizer`, coke to water gas and dry reforming in `syngas`, the shift in
+  `syngas` and `fischer_tropsch`, thermal cracking in `petrochemistry`,
+  slaking in `solvay_process`, calcium in liquid water in `elements`. Tests
+  assert each still works and is not in the new family.
+- **`iron_steam_oxidation` is reversible**, with an arity-2 reverse: it
+  consumes the oxide and the hydrogen, so the step it records balances, and
+  the search cannot reach it from a bare oxide because the hydrogen is not on
+  the frontier. Written that way on purpose -- arity 1 would fire and record
+  two hydrogens out of nowhere.
+- Shelf baselines moved: `co2` 25 -> 27 findings over 12 templates,
+  `redox` 7 -> 9 over 9. Both from the new templates, both recorded in
+  `FINDINGS.md`.
+
+### Backward rules for the single-product templates
+
+- **44 templates gain a backward rule**, taking the set `synthesize` can
+  expand from 60 to 104 of 377. Two are reverses (`ribulose_phosphate_epimerase`,
+  `ammine_complexation`); 42 are disconnections, most of them the elements:
+  16 oxides back to the metal or element and oxygen, 2 sulfides back to the
+  elements, 5 noble gases back from their protonated form, the halides and
+  chlorometalates, and the SO3, oleum, ozonide, cumene hydroperoxide and
+  aryl-palladium pairs. Every one is checked by the round trip in
+  `tests/test_disconnections.py`, which is also where its forward input is
+  recorded.
+- **Four single-product templates are left without one, with reasons.**
+  `amine_protonation` matches any amine class; `ethylenediamine_chelation`
+  closes a ring of dative bonds; `hydrogen_astatide_formation` and
+  `hydroxide_co2_absorption` return nothing from the written-out reversal.
+  The C--C-breadth cases are still refused.
+- **Two reverses record a step that does not balance**, now measured rather
+  than only described: `fischer_esterification`'s step is short of an H2O
+  and `ketone_reduction`'s gains two hydrogens from nothing. Both allowances
+  were already declared in `tests/test_reversibility.py`; the consequence for
+  the recorded step was not. Pinned, with a sound reverse as the control.
+- **README correction**: `fischer_esterification`'s reverse is arity 1, not
+  the arity-2 example the Disconnections section gave for a template that
+  also writes water. That example is `fischer_glycosidation`.
+
 ### Deuterium combustion
 
 - **`hydrogen` adds `deuterium_combustion`**: `2 D2 + O2 -> 2 D2O`, with the

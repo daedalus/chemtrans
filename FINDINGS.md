@@ -26,18 +26,18 @@ Compare a run against these, and update them when they move.
 
 | Measure | Value | As of |
 |---------|-------|-------|
-| Templates shipped | 376 | 2026-12-28, `noble-gas-protonation` |
-| Shelves registered (`library.SHELVES`) | 9, over 15 runs | 2026-12-27, `strong-acid-base` |
-| Families (`library.groups()`) | 36 | 2026-12-28, `more-elements` |
+| Templates shipped | 385 | 2026-12-31, `steam` |
+| Shelves registered (`library.SHELVES`) | 10, over 17 runs | 2026-12-31, `steam` |
+| Families (`library.groups()`) | 37 | 2026-12-31, `steam` |
 | `default_engine()` (organic set) | 38 | 2026-12-26, `gap-three` |
-| `KNOWN_REACTIONS` | 149 | 2026-12-28, `known-core-and-series` |
+| `KNOWN_REACTIONS` | 158 | 2026-12-31, `steam` |
 | `DECOYS` | 31 — 19 validation, 4 sanitization, 7 scope, 1 connectivity | 2026-12-28, `fumarase-ozone` |
-| Templates `synthesize` can expand | 60 — 46 reverse, 14 disconnection | 2026-12-27, `reverse-directions` |
+| Templates `synthesize` can expand | 105 — 49 reverse, 56 disconnection | 2026-12-31, `steam` |
 | Collision pairs found so far | 4, over 9 shelves (15 runs); 1 fixed (`fumarase`) | 2026-12-27, `fumarase-ozone` |
 | Organic set over `CC(=O)O CCO CC=O CO CN c1ccccc1` | 18 findings, 8 templates | 2026-12-28, `imine-fix` |
 | All templates, same shelf | 24 findings, 14 templates | 2026-12-28, `imine-fix` |
 | All templates over `[Au] [N+](=O)([O-])[O-] [H+] [Cl-]` | 1 finding (`aqua_regia_dissolution`) | 2026-12-26, `f80365f` |
-| All templates over `O=C=O CCO CO CN O OCCO` | 25 findings, 10 templates | 2026-12-28, `imine-fix` |
+| All templates over `O=C=O CCO CO CN O OCCO` | 27 findings, 12 templates | 2026-12-31, `steam` |
 | Template collisions on that CO2 shelf | 6, one pair | 2026-12-26, `f80365f` |
 | Template collisions on the organic shelf | 0 | 2026-12-26, `f80365f` |
 | Sugars family over its own shelf | 14 findings, 4 templates, 0 collisions | 2026-12-26, `sugars` |
@@ -52,6 +52,39 @@ Compare a run against these, and update them when they move.
 | All templates over the `strong_acid_base` shelf | 13 findings, 11 templates, 0 collisions | 2026-12-27, `strong-acid-base` |
 
 ## Runs
+
+### 2026-12-31 — the steam family, and what it moved (`steam`)
+
+Eight new templates, then `explore` over all ten shelves. The new `steam`
+shelf (water with the oxygenates, alkane, arene, metals and carbide) returns
+16 findings over 14 templates with the whole library, 8 over 8 with the
+family alone -- every template in the family, which is what the shelf is for.
+
+| Finding | Status |
+|---------|--------|
+| The `co2` shelf moved from 25 findings over 10 templates to 27 over 12: `methanol_steam_reforming` on `CO` + `O` and `ethanol_steam_reforming` on `CCO` + 3 `O`. The shelf's `CO` is methanol, not carbon monoxide, which is why a reforming template fires on a CO2 shelf. | not a defect |
+| The `redox` shelf moved from 7 over 7 to 9 over 9: `iron_steam_oxidation` and `zinc_steam_oxidation` on the two metals and the water already on it. The metals were there to be displaced; steam oxidation is a second thing they do. | not a defect |
+| No collision anywhere on the steam shelf, and none added to any other shelf. The three known pairs are unchanged: `acetal_formation`/`dialkyl_carbonate_formation` (6 on `co2`), `imine_formation`/`maillard_schiff_base` (`sugar`), `copper_cementation`/`iron_displaces_copper` (`redox`). | recorded |
+| `calcium_carbide_hydrolysis` did not fire on the first version of the shelf, because the carbide was not on it. The shelf was written to exercise the family and did not; the carbide and its counter-ion were added, and a test now asserts all eight fire. | fixed, this commit |
+| The acetylide dianion keeps its charge through `RunReactants` unless the product pattern clears it: `[CH:1]#[CH:2]` on a C- gives a carbon of valence 4 that will not sanitize. `[C+0H1:1]` is what makes it acetylene. The same class as the implicit-hydrogen failures in the previous entry. | fixed, this commit |
+| `iron_steam_oxidation`'s reverse is arity 2 and so cannot be reached from a bare oxide: `_reverse_reactant_sets` draws the second molecule from the frontier and the hydrogen is not there. Arity 1 would fire and would record two hydrogens from nowhere -- the `ketone_reduction` defect above -- so it was left arity 2 and the test asserts the empty search. The standing gap below is what this is an instance of. | deliberate |
+
+### 2026-12-31 — the missing backward rules (`missing-backwards`)
+
+Not a discovery run: a sweep of the library for single-product templates
+with no backward rule, each candidate rule checked by the round-trip oracle
+before it shipped. 317 templates had none; 44 now do, taking the
+backward-reachable set from 60 to 104.
+
+| Finding | Status |
+|---------|--------|
+| 44 single-product templates took a backward rule that round-trips: 2 reverses (`ribulose_phosphate_epimerase`, `ammine_complexation`) and 42 disconnections, 22 of them element oxidations and sulfides, 5 noble-gas protonations, the rest salts, halides and the SO3/oleum/ozonide/cumene pairs. | fixed, this commit |
+| The reversal of a forward SMARTS does not round-trip when the product pattern leaves hydrogens implicit: `[Ge+0;X0:1]` as a product gives `[GeH4]`, not `[Ge]`. Six element oxidations and two sulfides failed this way until `H0` was pinned. The oracle caught every one; nothing else would have. | fixed, this commit |
+| `amine_protonation` cannot take a disconnection: it matches any amine class, so the backward rule cannot know how many hydrogens to give the nitrogen back. | deliberate |
+| `ethylenediamine_chelation` cannot take one either: its product closes a ring of two dative bonds, which the written-out reversal does not match. | deliberate |
+| `hydrogen_astatide_formation` and `hydroxide_co2_absorption` return nothing from the written-out reversal, on products (`[AtH]`, bicarbonate) that look like they should match. Not pursued further. | open |
+| Two shipped reverses record a route step the atoms do not support. `fischer_esterification` is arity 1 and writes the water's atoms afresh, so its step is short of an H2O (in C4H10O3, out C4H8O2). `ketone_reduction` gives back the ketone alone, so its step gains two hydrogens from nothing (in C3H6O, out C3H8O) -- the shape of `ketone_reduction_implicit_hydride`, the first decoy in the registry. Both allowances are deliberate and declared in `tests/test_reversibility.py`; what was not written down is that `synthesize` checks no step for balance, so the step reads as an equation that cannot be written. Pinned by `test_the_two_reverses_whose_recorded_step_does_not_balance`, with a sound reverse as the control. | recorded |
+| The README said `fischer_esterification` had an arity-2 reverse and was the reason a water-writing template needs one. Its reverse is arity 1. `fischer_glycosidation` is the template that actually has one. | fixed, this commit |
 
 ### 2026-12-28 — a bare proton is read as hydronium; five findings gain a verdict
 
@@ -876,12 +909,12 @@ there to show.
   shelves tried have a collision on them, and one of those two was not a
   defect, so such a sweep reports candidates for a curator rather than
   failures.
-- **224 templates are still unreachable backwards.** 198 of them write
-  three products or fewer, so a reverse is possible within
-  `MAX_REVERSE_ARITY`; only the 13 single-product ones have been done. A
-  reverse of arity 2 or more needs the forward reaction's other products in
-  the frontier, which is a different and more demanding rule to write than
-  a disconnection that consumes the target alone.
+- **273 templates are still unreachable backwards**, down from 317 on
+  2026-12-31. Every single-product template that could take a disconnection
+  now has one bar four (below), so what is left needs a reverse of arity 2
+  or more: the forward reaction's other products must be in the frontier,
+  which is a more demanding rule to write than a disconnection that
+  consumes the target alone.
 - **The two hydrogenations have no disconnection on purpose.**
   `alkene_hydrogenation` and `alkyne_semihydrogenation` would disconnect
   every C-C single bond to an alkene, because nothing in the product says

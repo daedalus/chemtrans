@@ -1304,6 +1304,40 @@ KNOWN_REACTIONS: tuple[KnownReaction, ...] = (
                   ("[Cl-]", "[Cl-]", "[Cl-]", "[Cl-]", "[Cl-]", "[Cl-]",
                    "[Pt]", "[Zn+2]", "[Zn+2]"),
                   "zinc reduces hexachloroplatinate(II) to platinum"),
+    # --- steam: water above its boiling point as a reagent
+    KnownReaction("methanol_steam_reforming", ("CO", "O"),
+                  ("O=C=O", "[H][H]", "[H][H]", "[H][H]"),
+                  "methanol + water -> CO2 + 3 H2. The overall reaction; "
+                  "the usual path goes through CO and the shift."),
+    KnownReaction("ethanol_steam_reforming", ("CCO", "O", "O", "O"),
+                  ("O=C=O", "O=C=O", "[H][H]", "[H][H]", "[H][H]", "[H][H]", "[H][H]", "[H][H]"),
+                  "ethanol + 3 water -> 2 CO2 + 6 H2. The thermodynamic "
+                  "limit, not a yield."),
+    KnownReaction("ethane_steam_reforming", ("CC", "O", "O"),
+                  ("[C-]#[O+]", "[C-]#[O+]", "[H][H]", "[H][H]", "[H][H]", "[H][H]", "[H][H]"),
+                  "ethane + 2 water -> 2 CO + 5 H2. Ends at CO, as methane "
+                  "reforming does."),
+    KnownReaction("toluene_steam_dealkylation", ("Cc1ccccc1", "O"),
+                  ("c1ccccc1", "[C-]#[O+]", "[H][H]", "[H][H]"),
+                  "toluene + water -> benzene + CO + 2 H2. The methyl "
+                  "leaves as CO and the ring survives."),
+    KnownReaction("iron_steam_oxidation", ("[Fe]", "O"),
+                  ("[O]=[Fe]", "[H][H]"),
+                  "iron + steam -> iron oxide + H2, the steam-iron "
+                  "process. The real product is magnetite."),
+    KnownReaction("zinc_steam_oxidation", ("[Zn]", "O"),
+                  ("[O]=[Zn]", "[H][H]"),
+                  "zinc + steam -> zinc oxide + H2. Zinc does not do this "
+                  "with cold water."),
+    KnownReaction("magnesium_steam_oxidation", ("[Mg]", "O"),
+                  ("[O]=[Mg]", "[H][H]"),
+                  "magnesium + steam -> magnesia + H2, vigorous where cold "
+                  "water is very slow."),
+    KnownReaction("calcium_carbide_hydrolysis",
+                  ("[C-]#[C-]", "[Ca+2]", "O", "O"),
+                  ("C#C", "[OH][Ca][OH]"),
+                  "calcium carbide + 2 water -> acetylene + slaked lime, "
+                  "the carbide lamp."),
 )
 
 
@@ -1374,6 +1408,10 @@ SHELVES: tuple[Shelf, ...] = (
     Shelf("unsaturated", ("C=C", "C#C", "C=CC", "[H][H]", "BrBr", "O",
                           "c1ccccc1"),
           "ethene, ethyne and propene with H2, Br2, water and benzene"),
+    Shelf("steam", ("O", "CO", "CCO", "CC", "Cc1ccccc1", "[Fe]", "[Zn]",
+                    "[Mg]", "[C-]#[C-]", "[Ca+2]"),
+          "water with the oxygenates, alkane, arene, metals and carbide "
+          "that reform it or reduce it above 100 C"),
     Shelf("redox", ("[Cu+2]", "[Fe]", "[Zn]", "[H+]", "O", "O=O"),
           "two metals and a cation to be displaced, water and O2; the "
           "proton is a spectator"),
@@ -1460,6 +1498,9 @@ BURN_SULFUR = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: SO2 back to sulfur, the contact process's first step
+    # read backwards.
+    disconnection_smarts="[O:2]=[S:1]=[O:3]>>[S:1].[O:2]=[O:3]",
     notes="S(0) to S(IV). Elemental sulfur is modelled as a single atom; the "
           "S8 ring it really burns as is not.",
 )
@@ -1489,6 +1530,11 @@ OLEUM_FORMATION = ReactionTemplate(
     reaction_class="absorption",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: oleum back to SO3 and sulfuric acid. `oleum_dilution`
+    # is the forward template for taking it apart with water, which is a
+    # different reaction from this one run backwards.
+    disconnection_smarts="[O:1]=[S:2](=[O:3])([O:4])[O:5][S:6](=[O:7])(=[O:8])[OH:9]"
+                          ">>[O:1]=[S:2](=[O:3])=[O:4].[OH:5][S:6](=[O:7])(=[O:8])[OH:9]",
     notes="This step exists to avoid direct hydration, for reasons the "
           "template cannot express.",
 )
@@ -1509,6 +1555,12 @@ DIRECT_HYDRATION = ReactionTemplate(
     reaction_class="hydration",
     evidence="literature",
     confidence=0.6,
+    # Disconnection only: sulfuric acid back to SO3 and water. The hydration
+    # is violent and is not an equilibrium anything here could run backwards
+    # -- the contact process absorbs SO3 in acid, not water, which is
+    # `oleum_formation`.
+    disconnection_smarts="[O:1]=[S:2](=[O:3])([O:4])[O:5]"
+                          ">>[O:1]=[S:2](=[O:3])=[O:4].[OH2:5]",
     notes="Correct on paper and avoided in practice: violently exothermic, "
           "and the acid mist it forms is not absorbable.",
 )
@@ -1680,7 +1732,12 @@ OXIDATIVE_ADDITION = ReactionTemplate(
     reaction_class="oxidative_addition",
     evidence="literature", confidence=0.7,
     conditions={"oxidation_state_before": "0", "oxidation_state_after": "II",
-                "ligands": "PPh3 (not represented)"})
+                "ligands": "PPh3 (not represented)"},
+    # Disconnection: the aryl palladium back to the aryl bromide.
+    # `reductive_elimination` is a separate forward template and is not this
+    # reversed: it couples two aryls off the metal.
+    disconnection_smarts="[Br:2][Pd:1][c:3]>>[Pd:1].[Br:2][c:3]",
+)
 
 TRANSMETALATION = ReactionTemplate(
     name="transmetalation",
@@ -1706,7 +1763,13 @@ COMPLEXATION = ReactionTemplate(
     reaction_smarts="[NH3:1].[Cu+2:2]>>[NH3:1]->[Cu+2:2]",
     reaction_class="complexation",
     evidence="literature", confidence=0.6,
-    conditions={"medium": "aqueous", "log_K": "4.1"})
+    conditions={"medium": "aqueous", "log_K": "4.1"},
+    # Reverse: an ammine complex gives its ammonia up to dilution or to
+    # acid, which is what a stepwise stability constant describes. How far
+    # it dissociates is not represented, and only the first ammonia is.
+    reversible=True,
+    reverse_smarts="[NH3:1]->[Cu+2:2]>>[NH3:1].[Cu+2:2]",
+)
 
 CHELATION = ReactionTemplate(
     name="ethylenediamine_chelation",
@@ -1864,6 +1927,11 @@ GOLD_CHLORIDE_COMPLEXATION = ReactionTemplate(
     reaction_class="coordination",
     evidence="literature",
     confidence=0.3,
+    # Disconnection: tetrachloroaurate back to the metal and chlorine. The
+    # oxidant aqua regia supplies is `aqua_regia_dissolution`, not this, and
+    # the complex is stable enough that no reverse is claimed.
+    disconnection_smarts="[Cl:2][Au-:1]([Cl:3])([Cl:4])[Cl:5]"
+                          ">>[Au+0;X0:1].[Cl;H0;+0:2].[Cl;H0;+0:3].[Cl;H0;+0:4].[Cl;H0;+0:5]",
     notes="Connectivity of the aurate only. The Au(0) -> Au(III) oxidation "
           "that makes dissolution happen is absent, as is the oxidant.",
 )
@@ -1894,6 +1962,11 @@ OZONE_FORMATION = ReactionTemplate(
     confidence=0.7,
     conditions={"third_body": "required", "source": "UV photolysis of O2, "
                                                     "or an electric discharge"},
+    # Disconnection: ozone back to oxygen and an oxygen atom.
+    # `ozone_photolysis` is the forward template for ozone coming apart and
+    # is not this reversed.
+    disconnection_smarts="[O:1]=[O+:2][O-:3]"
+                          ">>[OX1+0:1]=[OX1+0:2].[OX0H0+0:3]",
     notes="O + O2 -> O3. The third body M that carries off the excess energy "
           "is not represented, and without it the adduct redissociates; nor "
           "is the O2 photolysis that supplies the oxygen atom.",
@@ -1967,6 +2040,11 @@ OZONIDE_FORMATION = ReactionTemplate(
     evidence="literature",
     confidence=0.6,
     conditions={"temperature_C": "-78", "solvent": "CH2Cl2 or MeOH"},
+    # Disconnection: the ozonide back to the alkene. The carbonyl oxide the
+    # mechanism goes through is skipped either way, and
+    # `ozonide_reductive_cleavage` is what an ozonide is actually for.
+    disconnection_smarts="[C:1]1[O:3][O:4][C:2][O:5]1"
+                          ">>[C:1]=[C:2].[O:3]=[O+:4][O-:5]",
     notes="Gives the 1,2,4-trioxolane. Ozonides are explosive and are never "
           "isolated; aromatic rings are untouched because the SMARTS is "
           "aliphatic, which is right for benzene and wrong for the reason "
@@ -2406,6 +2484,10 @@ PLATINUM_CHLORINATION = ReactionTemplate(
     evidence="literature",
     confidence=0.6,
     conditions={"medium": "hydrochloric acid"},
+    # Disconnection: hexachloroplatinate back to the metal and chlorine, as
+    # for the palladium salt above.
+    disconnection_smarts="[Cl:2][Pt-2:1]([Cl:3])([Cl:4])([Cl:5])([Cl+0:6])[Cl+0:7]"
+                          ">>[Pt+0;X0:1].[Cl:2][Cl:3].[Cl:4][Cl:5].[Cl-:6].[Cl-:7]",
     notes="Pt + 2 Cl2 + 2 Cl- -> [PtCl6]2-. Octahedral geometry is not "
           "represented. Chloroplatinates are potent sensitizers, which the "
           "template does not express.",
@@ -2419,6 +2501,11 @@ PALLADIUM_CHLORINATION = ReactionTemplate(
     evidence="literature",
     confidence=0.6,
     conditions={"medium": "hydrochloric acid"},
+    # Disconnection: tetrachloropalladate back to the metal, chlorine and
+    # two chlorides. The chloride source is not distinguished from the
+    # oxidant in either direction.
+    disconnection_smarts="[Cl:2][Pd-2:1]([Cl:3])([Cl+0:4])[Cl+0:5]"
+                          ">>[Pd+0;X0:1].[Cl:2][Cl:3].[Cl-:4].[Cl-:5]",
     notes="Pd + Cl2 + 2 Cl- -> [PdCl4]2-. Further oxidation to [PdCl6]2- "
           "under excess chlorine is not represented.",
 )
@@ -2552,6 +2639,9 @@ HELIUM_PROTONATION = ReactionTemplate(
     evidence="literature",
     confidence=0.6,
     conditions={"phase": "gas"},
+    # Disconnection: protonated helium back to the gas and a proton. The
+    # proton is written bare, which is not a species that exists on its own.
+    disconnection_smarts="[He+;H1:1]>>[He+0;H0:1].[H+]",
     notes="He + H+ -> HeH+, radiative association: a photon carries the "
     "energy off and is not represented. Very slow; it matters in the early "
     "universe, where little else could form a bond.",
@@ -2899,6 +2989,12 @@ RIBULOSE_PHOSPHATE_EPIMERASE = ReactionTemplate(
     evidence="literature",
     confidence=0.6,
     conditions={"ec_number": "5.1.3.1"},
+    # Reverse: an epimerization is its own reverse with the two
+    # configurations swapped, and this one keeps its centre assigned because
+    # the template names both.
+    reversible=True,
+    reverse_smarts="[OH:1][CH2:2][C:3](=[O:4])[C@H:5]([OH:6])[CH1:7]([OH:8])[CH2:9][O:10][P:11]"
+                    ">>[OH:1][CH2:2][C:3](=[O:4])[C@@H:5]([OH:6])[CH1:7]([OH:8])[CH2:9][O:10][P:11]",
     notes="Xylulose 5-phosphate -> ribulose 5-phosphate. The enediolate is "
           "skipped, and so is the hydrogen exchange with solvent.",
 )
@@ -3132,6 +3228,10 @@ CUMENE_AUTOXIDATION = ReactionTemplate(
     confidence=0.6,
     conditions={"temperature_C": "80-130", "oxidant": "air",
                 "pH": "slightly alkaline"},
+    # Disconnection: the hydroperoxide back to cumene and oxygen. A radical
+    # chain written as one edit, in either direction.
+    disconnection_smarts="[c:1][C:2]([CH3:3])([CH3:4])[O:5][O:6]"
+                          ">>[c:1][CH1:2]([CH3:3])[CH3:4].[O:5]=[O:6]",
     notes="A radical chain, written as one graph edit: initiation, the "
           "peroxyl abstraction and the chain carriers are all absent. The "
           "hydroperoxide is shock-sensitive and is never isolated neat.",
@@ -3341,6 +3441,11 @@ SILVER_CHLORIDE_PRECIPITATION = ReactionTemplate(
     reaction_class="precipitation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection, not a reverse: silver chloride does not redissolve to
+    # any useful extent, and a reverse would claim it does. The solid is a
+    # lattice; this is one formula unit of it, and neither direction carries
+    # the temperature.
+    disconnection_smarts="[Ag+0:1][Cl+0:2]>>[Ag+:1].[Cl-:2]",
     notes="Net ionic. The product is a two-atom graph, not a lattice, and "
           "nothing here derives solubility: the engine cannot tell this from "
           "a metathesis that stays in solution.",
@@ -3380,6 +3485,10 @@ MINERAL_ACID_NEUTRALIZATION = ReactionTemplate(
     reaction_class="acid_base",
     evidence="literature",
     confidence=0.9,
+    # Disconnection: water back to hydroxide and a proton. True of any water
+    # in any route, so it is reachable from everything and informative about
+    # nothing -- kept for the arithmetic, not as a plan.
+    disconnection_smarts="[OX2H2:2]>>[OH-:2].[H+]",
     notes="H+ + OH- -> H2O, which is every strong acid with every strong base "
           "once the spectators are dropped. `acid_base_neutralization` is the "
           "carboxylic acid case, where the acid stays in the graph.",
@@ -3619,6 +3728,10 @@ CARBOXYLATE_PROTONATION = ReactionTemplate(
     reaction_class="acid_base",
     evidence="literature",
     confidence=0.8,
+    # Disconnection: the acid back to its carboxylate. Which way this sits
+    # is pKa and pH, which `acid_base` answers and a template cannot.
+    disconnection_smarts="[C:1](=[O:2])[OX2H1:3]"
+                          ">>[C:1](=[O:2])[O-:3].[H+]",
     notes="Carboxylate + proton -> acid: what `acid_base_neutralization` "
           "does, run from the other side. A carbonate matches and gives the "
           "bicarbonate. A weak acid's carboxylate needs only a weak acid "
@@ -4454,6 +4567,9 @@ CARBON_COMBUSTION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: CO2 back to carbon and oxygen. A true plan for making
+    # CO2 and a useless one for anything else, which no field here records.
+    disconnection_smarts="[O:2]=[C:1]=[O:3]>>[C;X0;H0:1].[O:2]=[O:3]",
     notes="C + O2 -> CO2. Supplies a gasifier's heat and competes with "
     "partial oxidation; the oxygen supply that decides is not weighed.",
 )
@@ -4549,6 +4665,12 @@ RARE_EARTH_HYDROXIDE_PRECIPITATION = ReactionTemplate(
     reaction_class="precipitation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: the hydroxide back to the aquo ion and three
+    # hydroxides, which is how a rare earth is taken out of solution. The
+    # solid is a lattice; this is one formula unit of it, and neither
+    # direction carries the temperature.
+    disconnection_smarts="[OH1+0:2][*+0:1]([OH1+0:3])[OH1+0:4]"
+                          ">>[#21,#39,#57,#58,#59,#60,#62,#63,#64,#65,#66,#67,#68,#69,#70,#71;+3:1].[OH1-:2].[OH1-:3].[OH1-:4]",
     notes="Ln3+ + 3 OH- -> Ln(OH)3. Also the net change when monazite is "
     "cracked with hot NaOH, its phosphate a spectator. The thorium that "
     "monazite carries, and its radioactivity, are not represented.",
@@ -5098,6 +5220,10 @@ EPOXIDE_CARBONATION = ReactionTemplate(
     evidence="literature",
     confidence=0.7,
     conditions={"catalyst": "halide salt or metal complex"},
+    # Disconnection: a cyclic carbonate back to the epoxide and CO2. The
+    # catalyst that opens the epoxide is absent in both directions.
+    disconnection_smarts="[O:3]=[C:2]1[O:1][C:4][C:6][O:5]1"
+                          ">>[O:1]=[C:2]=[O:3].[CX4:4]1[O:5][CX4:6]1",
     notes="Epoxide + CO2 -> cyclic carbonate. Needs a catalyst, not "
     "represented. Alternating copolymerization to the polycarbonate competes "
     "and cannot be written: a polymer has no single graph. Configuration is "
@@ -5278,6 +5404,176 @@ KILIANI_CYANOHYDRIN = ReactionTemplate(
 )
 
 
+# --- steam: water above its boiling point as a reagent, not as a solvent.
+#     Written for tests/test_steam.py.
+#
+# Most of the industrial steam chemistry was already here and none of it is
+# repeated: methane reforming is `fertilizer` (`steam_methane_reforming`),
+# coke to water gas is `syngas` (`carbon_steam_gasification`), the shift in
+# both directions is `syngas` and `fischer_tropsch` (`water_gas_shift`,
+# `reverse_water_gas_shift`), dry reforming is `syngas`, and thermal
+# cracking -- which uses steam as a diluent and not as a reagent -- is
+# `petrochemistry` (`steam_cracking`). Slaking quicklime is
+# `solvay_process` (`lime_slaking`) and calcium metal in liquid water is
+# `elements` (`calcium_water_hydrogen`).
+#
+# What was missing: reforming an oxygenate or a higher alkane, a metal
+# reduced by steam rather than by liquid water, dealkylation, and the
+# carbide route to acetylene.
+#
+# **No template here carries its conditions.** Every one of these needs a
+# temperature between 300 and 1100 C and most need a catalyst -- copper-zinc
+# for methanol, nickel for the alkanes -- and the SMARTS says none of it. A
+# match is the stoichiometry and nothing else. The equilibria are not
+# represented either: reforming is run with excess steam and the shift that
+# follows it is a separate template.
+
+METHANOL_STEAM_REFORMING = ReactionTemplate(
+    name="methanol_steam_reforming",
+    # CH3OH + H2O -> CO2 + 3 H2. Matches methanol alone: [CH3][OH] with
+    # nothing else on the carbon. A longer alcohol is a different
+    # stoichiometry, which is why ethanol gets its own template below.
+    reaction_smarts="[CH3:1][OH:2].[OH2:3]"
+                    ">>[O:2]=[C:1]=[O:3].[H][H].[H][H].[H][H]",
+    reaction_class="reforming",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"temperature_C": "250-300", "catalyst": "Cu/ZnO/Al2O3",
+                "pressure_bar": "1-25"},
+    notes="The hydrogen route for a fuel cell that carries methanol rather "
+          "than hydrogen. Written as the overall reaction: the usual path "
+          "is decomposition to CO and H2 and then the shift, which are two "
+          "other templates, so a library holding all three reports the "
+          "same hydrogen twice. CO at the ppm level is what poisons the "
+          "fuel cell and no graph shows it.",
+)
+
+ETHANOL_STEAM_REFORMING = ReactionTemplate(
+    name="ethanol_steam_reforming",
+    # C2H5OH + 3 H2O -> 2 CO2 + 6 H2. Both carbons end up as CO2, which is
+    # the complete reaction and not what a real reformer returns.
+    reaction_smarts="[CH3:1][CH2:2][OH:3].[OH2:4].[OH2:5].[OH2:6]"
+                    ">>[O:3]=[C:2]=[O:4].[O:5]=[C:1]=[O:6]"
+                    ".[H][H].[H][H].[H][H].[H][H].[H][H].[H][H]",
+    reaction_class="reforming",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "400-700", "catalyst": "Ni, Co or Rh"},
+    notes="Six hydrogens per ethanol is the thermodynamic limit, not a "
+          "yield: real reformers return CO, methane and acetaldehyde too, "
+          "and coke on the catalyst is the reason this is hard. Ethanol "
+          "from fermentation is why it is attempted. Matches ethanol only.",
+)
+
+ETHANE_STEAM_REFORMING = ReactionTemplate(
+    name="ethane_steam_reforming",
+    # C2H6 + 2 H2O -> 2 CO + 5 H2. The alkane analogue of
+    # `steam_methane_reforming`, which matches CH4 alone.
+    reaction_smarts="[CH3:1][CH3:2].[OH2:3].[OH2:4]"
+                    ">>[C-:1]#[O+:3].[C-:2]#[O+:4]"
+                    ".[H][H].[H][H].[H][H].[H][H].[H][H]",
+    reaction_class="reforming",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "700-900", "catalyst": "Ni on alumina",
+                "steam_to_carbon": "2-3, to suppress coking"},
+    notes="Ethane alone: a propane or naphtha feed is the same chemistry "
+          "with different numbers and is not written. Ends at CO, as "
+          "`steam_methane_reforming` does -- the CO2 comes from the shift "
+          "afterwards. Says nothing about the coking that sets the real "
+          "steam-to-carbon ratio.",
+)
+
+TOLUENE_STEAM_DEALKYLATION = ReactionTemplate(
+    name="toluene_steam_dealkylation",
+    # ArCH3 + H2O -> ArH + CO + 2 H2. The methyl leaves as CO; the ring is
+    # untouched, which is the point of doing it with steam rather than
+    # cracking.
+    reaction_smarts="[c:1][CH3:2].[OH2:3]"
+                    ">>[cH:1].[C-:2]#[O+:3].[H][H].[H][H]",
+    reaction_class="dealkylation",
+    evidence="literature",
+    confidence=0.6,
+    conditions={"temperature_C": "400-650", "catalyst": "Rh or Ni"},
+    notes="Any aromatic methyl matches, not toluene only: xylene would be "
+          "dealkylated twice by two applications, and a methyl on a "
+          "heteroarene matches as readily as one on benzene. Selectivity "
+          "between the two methyls of a xylene is not represented. The "
+          "hydrodealkylation that industry actually runs uses H2, not "
+          "steam, and is a different reaction.",
+)
+
+IRON_STEAM_OXIDATION = ReactionTemplate(
+    name="iron_steam_oxidation",
+    # Fe + H2O -> FeO + H2, and back again: the steam-iron process, which
+    # is a hydrogen store rather than a one-way reaction.
+    reaction_smarts="[Fe+0;X0:1].[OH2:2]>>[Fe:1]=[O:2].[H][H]",
+    reaction_class="oxidation",
+    reversible=True,
+    # Reverse, arity 2: the regeneration half, FeO + H2 -> Fe + H2O. Both
+    # halves are run in the same vessel at temperature, which is the whole
+    # idea, so this is a reverse and not a disconnection.
+    reverse_smarts="[Fe:1]=[O:2].[H][H]>>[Fe+0;X0;H0:1].[OH2:2]",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "500-800"},
+    notes="Written as FeO because the real product is magnetite, Fe3O4, "
+          "which is three iron atoms in two oxidation states and not "
+          "something this template represents. The ratio of the two halves "
+          "and where the equilibrium sits are both absent. Iron in liquid "
+          "water rusts instead, which is a different reaction and not "
+          "here.",
+)
+
+ZINC_STEAM_OXIDATION = ReactionTemplate(
+    name="zinc_steam_oxidation",
+    # Zn + H2O -> ZnO + H2. Not reversible: hydrogen does not reduce zinc
+    # oxide back at any temperature a vessel survives.
+    reaction_smarts="[Zn+0;X0:1].[OH2:2]>>[Zn:1]=[O:2].[H][H]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.7,
+    conditions={"temperature_C": "500-700"},
+    notes="Zinc reduces steam and not cold water, which is the distinction "
+          "this family exists for. The oxide is a lattice; this is one "
+          "formula unit. Carbon reduces the oxide back industrially, which "
+          "is `metallurgy`, not a reverse of this.",
+)
+
+MAGNESIUM_STEAM_OXIDATION = ReactionTemplate(
+    name="magnesium_steam_oxidation",
+    # Mg + H2O -> MgO + H2. The schoolroom demonstration, and the reason
+    # burning magnesium must not be put out with water.
+    reaction_smarts="[Mg+0;X0:1].[OH2:2]>>[Mg:1]=[O:2].[H][H]",
+    reaction_class="oxidation",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"temperature_C": "> 100, as steam"},
+    notes="Magnesium reacts with cold water only very slowly and with "
+          "steam vigorously; the template carries neither rate. The oxide "
+          "is a lattice, written here as one formula unit.",
+)
+
+CALCIUM_CARBIDE_HYDROLYSIS = ReactionTemplate(
+    name="calcium_carbide_hydrolysis",
+    # CaC2 + 2 H2O -> C2H2 + Ca(OH)2. The carbide is written as the ions it
+    # is: an acetylide dianion and Ca2+, both of which must be neutralized
+    # in the products or the acetylene carbons carry a charge they cannot.
+    reaction_smarts="[C-:1]#[C-:2].[Ca+2:3].[OH2:4].[OH2:5]"
+                    ">>[C+0H1:1]#[C+0H1:2].[OH1:4][Ca+0:3][OH1:5]",
+    reaction_class="hydrolysis",
+    evidence="literature",
+    confidence=0.8,
+    conditions={"temperature_C": "ambient; strongly exothermic"},
+    notes="The acetylene lamp and the old route to vinyl chloride. Runs "
+          "with liquid water as readily as with steam and is here because "
+          "the carbide is what the water attacks: the reaction is violent "
+          "and self-heating, which no field records. Technical carbide "
+          "also releases phosphine and ammonia from its impurities, which "
+          "is why the gas smells, and that is not represented.",
+)
+
+
 # --- elements: what the bare elements do with the usual partners ----------
 #
 # H, P, K, Fe, Cu, Ag, Li, Na, Mg, Ca, Al, Zn, Si, S and the halogens, then
@@ -5433,6 +5729,10 @@ COPPER_CHLORINATION = ReactionTemplate(
     reaction_class="synthesis",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: copper(II) chloride back to the metal and chlorine. The
+    # solid is a lattice; this is one formula unit of it, and neither
+    # direction carries the temperature.
+    disconnection_smarts="[Cl:2][Cu:1][Cl:3]>>[Cu+0;X0:1].[Cl:2][Cl:3]",
     notes="Cu + Cl2 -> CuCl2, as the covalent graph `metal_acid_displacement` "
           "uses for ZnCl2. Copper(II) chloride is a polymeric solid. The "
           "chloride goes to CuCl on heating, and neither the heat nor that "
@@ -5603,6 +5903,11 @@ SILICON_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: the oxide back to the element and oxygen, which is how
+    # it is made. The solid is a lattice; this is one formula unit of it,
+    # and neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Si:1]=[O:3]"
+                          ">>[Si+0;X0;H0:1].[O:2]=[O:3]",
     notes="Si + O2 -> SiO2, with silica as the molecule O=Si=O, which it "
           "is not: it is a network solid with four-coordinate silicon, "
           "and a graph cannot hold that. The oxide layer on a wafer is "
@@ -5615,6 +5920,10 @@ IRON_SULFIDE_FORMATION = ReactionTemplate(
     reaction_class="synthesis",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: iron sulfide back to the elements. The solid is a
+    # lattice; this is one formula unit of it, and neither direction carries
+    # the temperature.
+    disconnection_smarts="[Fe:1]=[S:2]>>[Fe+0;X0;H0:1].[S+0;X0;H0:2]",
     notes="Fe + S -> FeS, written Fe=S. Sulfur is the atom, not the S8 "
           "ring, and iron sulfide is a non-stoichiometric lattice. The "
           "reaction needs heating to start and then sustains itself; "
@@ -5737,6 +6046,11 @@ TITANIUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Ti:1]=[O:3]"
+                          ">>[Ti+0;X0;H0:1].[O:2]=[O:3]",
     notes="Ti + O2 -> TiO2, with TiO2 as the graph O=Ti=O, not the rutile "
           "lattice. Bulk titanium passivates; powder can burn. The Kroll "
           "reduction of the chloride is `kroll_reduction`.",
@@ -5797,6 +6111,11 @@ TIN_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Sn:1]=[O:3]"
+                          ">>[Sn+0;X0;H0:1].[O:2]=[O:3]",
     notes="Sn + O2 -> SnO2, with SnO2 as the graph O=Sn=O, not the "
           "cassiterite lattice. Tin also forms SnO at lower oxygen "
           "activity, which is not written; heating is required.",
@@ -5833,6 +6152,10 @@ MERCURY_SULFIDE_FORMATION = ReactionTemplate(
     reaction_class="synthesis",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: mercury sulfide back to the elements -- cinnabar, which
+    # is where the metal comes from. The solid is a lattice; this is one
+    # formula unit of it, and neither direction carries the temperature.
+    disconnection_smarts="[Hg:1]=[S:2]>>[Hg+0;X0;H0:1].[S+0;X0;H0:2]",
     notes="Hg + S -> HgS, written Hg=S. Sulfur is the atom, not the S8 "
           "ring, and the red and black polymorphs are not represented. "
           "The reaction is why sulfur is used on mercury spills, but its "
@@ -5948,6 +6271,11 @@ GERMANIUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: the oxide back to the element and oxygen, which is how
+    # it is made. The solid is a lattice; this is one formula unit of it,
+    # and neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Ge:1]=[O:3]"
+                          ">>[Ge+0;X0;H0:1].[O:2]=[O:3]",
     notes="Ge + O2 -> GeO2, with GeO2 as the graph O=Ge=O, not the "
           "germania network. Germanium also forms GeO, which is not "
           "written; heating is required.",
@@ -5960,6 +6288,11 @@ SELENIUM_OXIDATION = ReactionTemplate(
     evidence="literature",
     confidence=0.7,
     conditions={"hazard": "selenium dioxide is toxic"},
+    # Disconnection: the oxide back to the element and oxygen, which is how
+    # it is made. The solid is a lattice; this is one formula unit of it,
+    # and neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Se:1]=[O:3]"
+                          ">>[Se+0;X0;H0:1].[O:2]=[O:3]",
     notes="Se + O2 -> SeO2, with SeO2 as the graph O=Se=O, not the "
           "polymeric solid. Selenium burns with a blue flame; the flame "
           "and the toxicity of the dioxide are not represented.",
@@ -5971,6 +6304,11 @@ TELLURIUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: the oxide back to the element and oxygen, which is how
+    # it is made. The solid is a lattice; this is one formula unit of it,
+    # and neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Te:1]=[O:3]"
+                          ">>[Te+0;X0;H0:1].[O:2]=[O:3]",
     notes="Te + O2 -> TeO2, with TeO2 as the graph O=Te=O, not the "
           "polymeric solid. Tellurium also forms TeO3 under strong "
           "oxidants, which is not written.",
@@ -6010,6 +6348,11 @@ ZIRCONIUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Zr:1]=[O:3]"
+                          ">>[Zr+0;X0;H0:1].[O:2]=[O:3]",
     notes="Zr + O2 -> ZrO2, with ZrO2 as the graph O=Zr=O, not the "
           "zirconia lattice. Bulk zirconium passivates; powder can burn. "
           "Heating is required.",
@@ -6098,6 +6441,11 @@ HAFNIUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.7,
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Hf:1]=[O:3]"
+                          ">>[Hf+0;X0;H0:1].[O:2]=[O:3]",
     notes="Hf + O2 -> HfO2, with HfO2 as the graph O=Hf=O, not the hafnia "
           "lattice. Bulk hafnium passivates; powder can burn. Heating is "
           "required.",
@@ -6164,6 +6512,9 @@ XENON_DIFLUORIDE_FORMATION = ReactionTemplate(
     evidence="literature",
     confidence=0.6,
     conditions={"hazard": "xenon difluoride is a strong fluorinating agent"},
+    # Disconnection: xenon difluoride back to xenon and fluorine, which is
+    # how it is made -- heat and a nickel vessel, neither represented.
+    disconnection_smarts="[F:2][Xe:1][F:3]>>[Xe+0;X0:1].[F:2][F:3]",
     notes="Xe + F2 -> XeF2, the first binary noble-gas compound to be made. "
           "It needs heat or ultraviolet light and a sealed vessel; none of "
           "that is represented. Xenon tetrafluoride and hexafluoride are "
@@ -6176,6 +6527,11 @@ RUTHENIUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Ru:1]=[O:3]"
+                          ">>[Ru+0;X0;H0:1].[O:2]=[O:3]",
     notes="Ru + O2 -> RuO2, with RuO2 as the graph O=Ru=O, not the rutile "
           "lattice. Heating is required; ruthenium tetroxide is a separate "
           "oxidant and is not written.",
@@ -6201,6 +6557,11 @@ IRIDIUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Ir:1]=[O:3]"
+                          ">>[Ir+0;X0;H0:1].[O:2]=[O:3]",
     notes="Ir + O2 -> IrO2, with IrO2 as the graph O=Ir=O, not the rutile "
           "lattice. Heating is required.",
 )
@@ -6213,6 +6574,11 @@ OSMIUM_OXIDATION = ReactionTemplate(
     evidence="literature",
     confidence=0.6,
     conditions={"hazard": "osmium tetroxide is volatile and acutely toxic"},
+    # Disconnection: osmium tetroxide back to the metal and oxygen. This one
+    # is a molecule rather than a lattice, and it is volatile and poisonous
+    # -- neither fact is represented.
+    disconnection_smarts="[O:2]=[Os:1](=[O:3])(=[O:4])=[O:5]"
+                          ">>[Os+0;X0:1].[O:2]=[O:3].[O:4]=[O:5]",
     notes="Os + 2 O2 -> OsO4, with OsO4 as the graph O=Os(=O)(=O)=O. "
           "Finely divided osmium oxidises in air; the volatile, toxic "
           "tetroxide is the hazard and is not represented.",
@@ -6279,6 +6645,11 @@ PLATINUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Pt:1]=[O:3]"
+                          ">>[Pt+0;X0;H0:1].[O:2]=[O:3]",
     notes="Pt + O2 -> PtO2, with PtO2 as the graph O=Pt=O, not a lattice. "
           "The precious_metals family writes platinum chlorination, which "
           "is a different reaction; PtO2 decomposes on strong heating.",
@@ -6309,6 +6680,11 @@ CERIUM_OXIDATION = ReactionTemplate(
     reaction_class="oxidation",
     evidence="literature",
     confidence=0.6,
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Ce:1]=[O:3]"
+                          ">>[Ce+0;X0;H0:1].[O:2]=[O:3]",
     notes="Ce + O2 -> CeO2, with CeO2 as the graph O=Ce=O, not the fluorite "
           "lattice. Cerium is the exception among the lanthanides: it "
           "oxidises to Ce(IV) in air, and `cerium_air_oxidation` in "
@@ -6323,6 +6699,11 @@ THORIUM_OXIDATION = ReactionTemplate(
     confidence=0.6,
     conditions={"hazard": "thorium is radioactive and finely divided metal "
                            "is pyrophoric"},
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Th:1]=[O:3]"
+                          ">>[Th+0;X0;H0:1].[O:2]=[O:3]",
     notes="Th + O2 -> ThO2, with ThO2 as the graph O=Th=O, not the lattice. "
           "Thorium is a naturally occurring radioactive actinide; its "
           "decay and the radiation are not represented. Uranium has its own "
@@ -6395,6 +6776,11 @@ POLONIUM_OXIDATION = ReactionTemplate(
     evidence="literature",
     confidence=0.5,
     conditions={"hazard": "polonium is intensely radioactive and acutely toxic"},
+    # Disconnection: the oxide back to the element and oxygen, which is how
+    # it is made. The solid is a lattice; this is one formula unit of it,
+    # and neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[Po:1]=[O:3]"
+                          ">>[Po+0;X0;H0:1].[O:2]=[O:3]",
     notes="Po + O2 -> PoO2, with PoO2 as the graph O=Po=O, not a lattice. "
           "Polonium is a rare, intensely radioactive element; its radiation "
           "and decay are not represented.",
@@ -6420,6 +6806,9 @@ NEON_PROTONATION = ReactionTemplate(
     evidence="literature",
     confidence=0.5,
     conditions={"phase": "gas"},
+    # Disconnection: protonated neon back to the gas and a proton. The
+    # proton is written bare, which is not a species that exists on its own.
+    disconnection_smarts="[Ne+;H1:1]>>[Ne+0;H0:1].[H+]",
     notes="Ne + H+ -> NeH+, radiative association: a photon carries the energy off and is not represented. Neon has no stable neutral compounds, so only this gas-phase ion exists.",
 )
 
@@ -6430,6 +6819,9 @@ ARGON_PROTONATION = ReactionTemplate(
     evidence="literature",
     confidence=0.5,
     conditions={"phase": "gas"},
+    # Disconnection: protonated argon back to the gas and a proton. The
+    # proton is written bare, which is not a species that exists on its own.
+    disconnection_smarts="[Ar+;H1:1]>>[Ar+0;H0:1].[H+]",
     notes="Ar + H+ -> ArH+, radiative association: a photon carries the energy off and is not represented. Argon has no stable neutral compounds, so only this gas-phase ion exists.",
 )
 
@@ -6440,6 +6832,9 @@ KRYPTON_PROTONATION = ReactionTemplate(
     evidence="literature",
     confidence=0.5,
     conditions={"phase": "gas"},
+    # Disconnection: protonated krypton back to the gas and a proton. The
+    # proton is written bare, which is not a species that exists on its own.
+    disconnection_smarts="[Kr+;H1:1]>>[Kr+0;H0:1].[H+]",
     notes="Kr + H+ -> KrH+, radiative association: a photon carries the energy off and is not represented. Krypton has no stable neutral compounds under standard conditions; only this gas-phase ion exists.",
 )
 
@@ -6450,6 +6845,9 @@ RADON_PROTONATION = ReactionTemplate(
     evidence="literature",
     confidence=0.5,
     conditions={"phase": "gas"},
+    # Disconnection: protonated radon back to the gas and a proton. The
+    # proton is written bare, which is not a species that exists on its own.
+    disconnection_smarts="[Rn+;H1:1]>>[Rn+0;H0:1].[H+]",
     notes="Rn + H+ -> RnH+, radiative association: a photon carries the energy off and is not represented. Radon is radioactive and has no stable neutral compounds; its radiation and decay are not represented.",
 )
 
@@ -6529,6 +6927,10 @@ URANIUM_OXIDATION = ReactionTemplate(
     evidence="literature",
     confidence=0.5,
     conditions={"hazard": "finely divided uranium is pyrophoric and toxic"},
+    # Disconnection: the oxide back to the metal and oxygen, which is how it
+    # is made. The solid is a lattice; this is one formula unit of it, and
+    # neither direction carries the temperature.
+    disconnection_smarts="[O:2]=[U:1]=[O:3]>>[U+0;X0;H0:1].[O:2]=[O:3]",
     notes="U + O2 -> UO2, with UO2 as the graph O=U=O. Uranium in air "
           "mostly gives U3O8, which is not written, and the graph says "
           "nothing about a lattice or a stoichiometry range. Nothing "
@@ -6559,6 +6961,10 @@ URANIUM_TETRAFLUORIDE_FLUORINATION = ReactionTemplate(
     evidence="literature",
     confidence=0.8,
     conditions={"hazard": "fluorine and uranium hexafluoride are corrosive and toxic"},
+    # Disconnection: the hexafluoride back to the tetrafluoride and
+    # fluorine. Says nothing about the enrichment this compound exists for.
+    disconnection_smarts="[F:1][U:2]([F:3])([F:4])([F:5])([F:6])[F:7]"
+                          ">>[F:1][U;X4:2]([F:3])([F:4])[F:5].[F:6][F:7]",
     notes="UF4 + F2 -> UF6. The hexafluoride is the volatile compound; "
           "the template is a graph edit and says nothing of its "
           "volatility, its corrosiveness or the fluorine it needs. "
@@ -7013,6 +7419,16 @@ GROUPS: dict[str, tuple[ReactionTemplate, ...]] = {
         GLYCOSYLAMINE_FORMATION,
         ALDOSE_REDUCTION_TO_ALDITOL,
         KILIANI_CYANOHYDRIN,
+    ),
+    "steam": (
+        METHANOL_STEAM_REFORMING,
+        ETHANOL_STEAM_REFORMING,
+        ETHANE_STEAM_REFORMING,
+        TOLUENE_STEAM_DEALKYLATION,
+        IRON_STEAM_OXIDATION,
+        ZINC_STEAM_OXIDATION,
+        MAGNESIUM_STEAM_OXIDATION,
+        CALCIUM_CARBIDE_HYDROLYSIS,
     ),
 }
 
